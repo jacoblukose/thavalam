@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Pocket Garage",
+    "slug": "pocket-garage",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "pocketgarage",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "club.pocketgarage.app",
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Pocket Garage uses the camera to scan insurance policies, PUC certificates, and vehicle documents.",
+        "NSPhotoLibraryUsageDescription": "Pocket Garage accesses your photos to attach insurance policies, PUC certificates, and vehicle documents."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.563955314513-8r2tgmg0ao4veot73hmflofc60120iqi"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pocket Garage accesses your photos to attach insurance policies and PUC certificates.",
+          "cameraPermission": "Pocket Garage uses the camera to scan vehicle documents."
+        }
+      ],
+      [
+        "expo-document-picker",
+        {
+          "iCloudContainerEnvironment": "Production"
+        }
+      ],
+      "expo-notifications"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
