@@ -3,9 +3,10 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { z } from "zod";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema } from "@shared/schema";
 import { fromError } from "zod-validation-error";
-import { uploadToSupabase, deleteFromSupabase } from "./supabase-storage";
+import { uploadToSupabase, deleteFromSupabase, createSignedUrl } from "./supabase-storage";
+import { isRequestAuthenticated } from "./mobile-tokens";
 import crypto from "crypto";
 import path from "path";
 
@@ -60,7 +61,7 @@ const buildNoteSchema = z.object({
 });
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!req.isAuthenticated()) {
+  if (!isRequestAuthenticated(req)) {
     return res.status(401).json({ error: "Not authenticated" });
   }
   next();
@@ -392,6 +393,26 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/vehicles/:vehicleId/documents/:docId/url", async (req, res) => {
+    try {
+      const vehicle = await storage.getVehicle(req.params.vehicleId, req.user!.id);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+      const docs = await storage.getDocuments(req.params.vehicleId);
+      const doc = docs.find((d) => d.id === req.params.docId);
+      if (!doc || !doc.fileUrl) {
+        return res.status(404).json({ error: "Document file not found" });
+      }
+      const expiresIn = 300;
+      const url = await createSignedUrl(doc.fileUrl, expiresIn);
+      res.json({ url, expiresIn, fileName: doc.fileName });
+    } catch (error) {
+      console.error("Error generating signed document URL:", error);
+      res.status(500).json({ error: "Failed to generate document URL" });
+    }
+  });
+
   app.delete("/api/vehicles/:vehicleId/documents/:docId", async (req, res) => {
     try {
       if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
@@ -522,6 +543,45 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error clearing notifications:", error);
       res.status(500).json({ error: "Failed to clear notifications" });
+    }
+  });
+
+  // Push notification tokens (Expo Push)
+  app.post("/api/notifications/push-token", async (req, res) => {
+    try {
+      const result = insertPushTokenSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ error: fromError(result.error).toString() });
+      }
+      const saved = await storage.upsertPushToken(
+        req.user!.id,
+        result.data.token,
+        result.data.platform,
+        result.data.deviceName ?? null,
+      );
+      res.status(201).json({
+        id: saved.id,
+        platform: saved.platform,
+        deviceName: saved.deviceName,
+        createdAt: saved.createdAt,
+      });
+    } catch (error) {
+      console.error("Error saving push token:", error);
+      res.status(500).json({ error: "Failed to save push token" });
+    }
+  });
+
+  app.delete("/api/notifications/push-token", async (req, res) => {
+    try {
+      const { token } = req.body ?? {};
+      if (!token || typeof token !== "string") {
+        return res.status(400).json({ error: "token is required" });
+      }
+      await storage.deletePushToken(req.user!.id, token);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error("Error deleting push token:", error);
+      res.status(500).json({ error: "Failed to delete push token" });
     }
   });
 

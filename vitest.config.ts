@@ -16,6 +16,12 @@ export default defineConfig({
       provider: "v8",
       include: ["server/**/*.ts", "shared/**/*.ts"],
       exclude: ["server/index.ts", "server/db.ts", "server/vite.ts", "server/static.ts", "server/storage.ts", "server/supabase-storage.ts", "server/auth.ts"],
+      thresholds: {
+        statements: 90,
+        branches: 90,
+        functions: 90,
+        lines: 90,
+      },
     },
   },
 });

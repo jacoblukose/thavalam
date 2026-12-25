@@ -174,6 +174,12 @@ export async function createDocument(
   return res.json();
 }
 
+export async function fetchDocumentSignedUrl(vehicleId: string, docId: string): Promise<{ url: string; expiresIn: number; fileName: string | null }> {
+  const res = await fetch(`${API_BASE}/vehicles/${vehicleId}/documents/${docId}/url`);
+  if (!res.ok) throw new Error("Failed to get document URL");
+  return res.json();
+}
+
 export async function deleteDocument(vehicleId: string, docId: string): Promise<void> {
   const res = await fetch(`${API_BASE}/vehicles/${vehicleId}/documents/${docId}`, {
     method: "DELETE",

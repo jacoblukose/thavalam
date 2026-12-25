@@ -1,4 +1,5 @@
 import {
+  type User,
   type Vehicle,
   type InsertVehicle,
   type ServiceRecord,
@@ -10,6 +11,7 @@ import {
   type FuelLog,
   type InsertFuelLog,
   type Notification,
+  type PushToken,
   vehicles,
   serviceRecords,
   buildNotes,
@@ -18,9 +20,12 @@ import {
   fuelLogs,
   users,
   notifications,
+  authTokens,
+  pushTokens,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, desc, inArray } from "drizzle-orm";
+import { eq, and, or, desc, inArray, gt } from "drizzle-orm";
+import { generateAlias, generateAvatarColor } from "./alias";
 
 export interface IStorage {
   // Vehicles
@@ -66,6 +71,25 @@ export interface IStorage {
   markNotificationRead(id: string, userId: string): Promise<void>;
   markAllNotificationsRead(userId: string): Promise<void>;
   clearNotifications(userId: string): Promise<void>;
+
+  // Mobile auth tokens
+  createAuthToken(userId: string, tokenHash: string, expiresAt: Date, deviceName?: string | null): Promise<void>;
+  getUserByAuthTokenHash(tokenHash: string): Promise<User | undefined>;
+  revokeAuthToken(tokenHash: string): Promise<void>;
+  revokeAllUserAuthTokens(userId: string): Promise<void>;
+
+  // Push tokens
+  upsertPushToken(userId: string, token: string, platform: string, deviceName?: string | null): Promise<PushToken>;
+  deletePushToken(userId: string, token: string): Promise<void>;
+  getPushTokensForUser(userId: string): Promise<PushToken[]>;
+
+  // Mobile OAuth user upsert
+  findOrCreateGoogleUser(input: { googleId: string; email: string; name: string; picture: string | null }): Promise<User>;
+  findOrCreateAppleUser(input: { appleId: string; email: string | null; emailVerified: boolean; name: string | null }): Promise<User>;
+
+  // Account cleanup
+  getOwnedDocumentFileUrls(userId: string): Promise<string[]>;
+  deleteUserAccount(userId: string): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -325,6 +349,228 @@ export class DbStorage implements IStorage {
     await db.delete(notifications).where(eq(notifications.userId, userId));
   }
 
+  async createAuthToken(userId: string, tokenHash: string, expiresAt: Date, deviceName?: string | null): Promise<void> {
+    await db.insert(authTokens).values({
+      userId,
+      tokenHash,
+      expiresAt,
+      deviceName: deviceName ?? null,
+    });
+  }
+
+  async getUserByAuthTokenHash(tokenHash: string): Promise<User | undefined> {
+    const now = new Date();
+    const [row] = await db
+      .select({ user: users, tokenId: authTokens.id })
+      .from(authTokens)
+      .innerJoin(users, eq(authTokens.userId, users.id))
+      .where(and(eq(authTokens.tokenHash, tokenHash), gt(authTokens.expiresAt, now)));
+
+    if (!row) return undefined;
+
+    await db
+      .update(authTokens)
+      .set({ lastUsedAt: now })
+      .where(eq(authTokens.id, row.tokenId));
+
+    return row.user;
+  }
+
+  async revokeAuthToken(tokenHash: string): Promise<void> {
+    await db.delete(authTokens).where(eq(authTokens.tokenHash, tokenHash));
+  }
+
+  async revokeAllUserAuthTokens(userId: string): Promise<void> {
+    await db.delete(authTokens).where(eq(authTokens.userId, userId));
+  }
+
+  async upsertPushToken(userId: string, token: string, platform: string, deviceName?: string | null): Promise<PushToken> {
+    const [existing] = await db
+      .select()
+      .from(pushTokens)
+      .where(eq(pushTokens.token, token));
+
+    if (existing) {
+      const [updated] = await db
+        .update(pushTokens)
+        .set({
+          userId,
+          platform,
+          deviceName: deviceName ?? existing.deviceName,
+        })
+        .where(eq(pushTokens.id, existing.id))
+        .returning();
+      return updated;
+    }
+
+    const [created] = await db
+      .insert(pushTokens)
+      .values({ userId, token, platform, deviceName: deviceName ?? null })
+      .returning();
+    return created;
+  }
+
+  async deletePushToken(userId: string, token: string): Promise<void> {
+    await db
+      .delete(pushTokens)
+      .where(and(eq(pushTokens.userId, userId), eq(pushTokens.token, token)));
+  }
+
+  async getPushTokensForUser(userId: string): Promise<PushToken[]> {
+    return db.select().from(pushTokens).where(eq(pushTokens.userId, userId));
+  }
+
+  async findOrCreateGoogleUser(input: {
+    googleId: string;
+    email: string;
+    name: string;
+    picture: string | null;
+  }): Promise<User> {
+    let [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.googleId, input.googleId));
+
+    if (!user) {
+      const [byEmail] = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, input.email));
+
+      if (byEmail) {
+        const updates: Partial<typeof users.$inferInsert> = {
+          googleId: input.googleId,
+          name: input.name || byEmail.name,
+        };
+        if (input.picture) updates.picture = input.picture;
+        if (!byEmail.alias) updates.alias = generateAlias();
+        if (!byEmail.avatarColor) updates.avatarColor = generateAvatarColor();
+
+        [user] = await db
+          .update(users)
+          .set(updates)
+          .where(eq(users.id, byEmail.id))
+          .returning();
+        return user;
+      }
+
+      [user] = await db
+        .insert(users)
+        .values({
+          googleId: input.googleId,
+          email: input.email,
+          name: input.name,
+          picture: input.picture,
+          alias: generateAlias(),
+          avatarColor: generateAvatarColor(),
+        })
+        .returning();
+      return user;
+    }
+
+    const updates: Partial<typeof users.$inferInsert> = {
+      email: input.email,
+      name: input.name,
+    };
+    if (input.picture) updates.picture = input.picture;
+    if (!user.alias) updates.alias = generateAlias();
+    if (!user.avatarColor) updates.avatarColor = generateAvatarColor();
+
+    [user] = await db
+      .update(users)
+      .set(updates)
+      .where(eq(users.id, user.id))
+      .returning();
+    return user;
+  }
+
+  async findOrCreateAppleUser(input: {
+    appleId: string;
+    email: string | null;
+    emailVerified: boolean;
+    name: string | null;
+  }): Promise<User> {
+    let [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.appleId, input.appleId));
+
+    if (user) {
+      const updates: Partial<typeof users.$inferInsert> = {};
+      if (!user.alias) updates.alias = generateAlias();
+      if (!user.avatarColor) updates.avatarColor = generateAvatarColor();
+      if (input.email && input.emailVerified && user.email.endsWith("@privaterelay.local")) {
+        updates.email = input.email;
+      }
+      if (input.name && user.name === "Garage Member") {
+        updates.name = input.name;
+      }
+      if (Object.keys(updates).length > 0) {
+        [user] = await db
+          .update(users)
+          .set(updates)
+          .where(eq(users.id, user.id))
+          .returning();
+      }
+      return user;
+    }
+
+    // Link to an existing account only when Apple vouches for the email.
+    if (input.email && input.emailVerified) {
+      const [byEmail] = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, input.email));
+
+      if (byEmail) {
+        const updates: Partial<typeof users.$inferInsert> = {
+          appleId: input.appleId,
+        };
+        if (!byEmail.alias) updates.alias = generateAlias();
+        if (!byEmail.avatarColor) updates.avatarColor = generateAvatarColor();
+
+        [user] = await db
+          .update(users)
+          .set(updates)
+          .where(eq(users.id, byEmail.id))
+          .returning();
+        return user;
+      }
+    }
+
+    [user] = await db
+      .insert(users)
+      .values({
+        appleId: input.appleId,
+        googleId: null,
+        email: input.email || `${input.appleId}@privaterelay.local`,
+        name: input.name || "Garage Member",
+        picture: null,
+        alias: generateAlias(),
+        avatarColor: generateAvatarColor(),
+      })
+      .returning();
+    return user;
+  }
+
+  async getOwnedDocumentFileUrls(userId: string): Promise<string[]> {
+    const ownedVehicles = await db
+      .select({ id: vehicles.id })
+      .from(vehicles)
+      .where(eq(vehicles.userId, userId));
+    const vehicleIds = ownedVehicles.map((v) => v.id);
+    if (vehicleIds.length === 0) return [];
+
+    const docs = await db
+      .select({ fileUrl: vehicleDocuments.fileUrl })
+      .from(vehicleDocuments)
+      .where(inArray(vehicleDocuments.vehicleId, vehicleIds));
+
+    return docs
+      .map((d) => d.fileUrl)
+      .filter((u): u is string => typeof u === "string" && u.length > 0);
+  }
+
   async getUserDataExport(userId: string) {
     const [user] = await db.select().from(users).where(eq(users.id, userId));
     if (!user) return null;
@@ -386,6 +632,8 @@ export class DbStorage implements IStorage {
     // Remove shares where this user was a shared-to user
     await db.delete(vehicleShares).where(eq(vehicleShares.userId, userId));
     await db.delete(notifications).where(eq(notifications.userId, userId));
+    await db.delete(pushTokens).where(eq(pushTokens.userId, userId));
+    await db.delete(authTokens).where(eq(authTokens.userId, userId));
     await db.delete(vehicles).where(eq(vehicles.userId, userId));
     await db.delete(users).where(eq(users.id, userId));
   }

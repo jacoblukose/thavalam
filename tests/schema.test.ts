@@ -1,5 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema } from "../shared/schema";
+import { getTableConfig } from "drizzle-orm/pg-core";
+import {
+  users,
+  vehicles,
+  serviceRecords,
+  buildNotes,
+  vehicleShares,
+  vehicleDocuments,
+  fuelLogs,
+  notifications,
+  authTokens,
+  pushTokens,
+  insertVehicleSchema,
+  insertServiceRecordSchema,
+  insertVehicleDocumentSchema,
+  insertFuelLogSchema,
+} from "../shared/schema";
 
 describe("insertVehicleSchema", () => {
   it("accepts a minimal vehicle with only required fields", () => {
@@ -172,5 +188,32 @@ describe("Input length validation", () => {
       notes: "A".repeat(2001),
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("Database table foreign keys", () => {
+  it("cascades deletes from parent users and vehicles tables", () => {
+    const cases = [
+      { table: vehicles, parent: users, column: "id" },
+      { table: serviceRecords, parent: vehicles, column: "id" },
+      { table: buildNotes, parent: vehicles, column: "id" },
+      { table: vehicleShares, parent: vehicles, column: "id" },
+      { table: vehicleShares, parent: users, column: "id" },
+      { table: vehicleDocuments, parent: vehicles, column: "id" },
+      { table: fuelLogs, parent: vehicles, column: "id" },
+      { table: notifications, parent: users, column: "id" },
+      { table: authTokens, parent: users, column: "id" },
+      { table: pushTokens, parent: users, column: "id" },
+    ];
+
+    for (const c of cases) {
+      const config = getTableConfig(c.table);
+      const matched = config.foreignKeys.find((fk) => {
+        const ref = fk.reference();
+        return ref.foreignTable === c.parent && ref.foreignColumns[0]?.name === c.column;
+      });
+      expect(matched).toBeDefined();
+      expect(matched?.onDelete).toBe("cascade");
+    }
   });
 });

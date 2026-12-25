@@ -50,6 +50,7 @@ const authLimiter = rateLimit({
   message: { error: "Too many auth attempts, please try again later." },
 });
 app.use("/api/auth/google", authLimiter);
+app.use("/api/auth/mobile", authLimiter);
 
 app.use(
   express.json({

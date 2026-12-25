@@ -63,6 +63,7 @@ import {
   fetchServiceRecords,
   fetchBuildNotes,
   fetchDocuments,
+  fetchDocumentSignedUrl,
   fetchShares,
   fetchFuelLogs,
   fetchCurrentUser,
@@ -1135,9 +1136,20 @@ function DocumentRow({
       <td className={`whitespace-nowrap px-4 py-2.5 text-xs font-medium ${status.color}`}>{status.label}</td>
       <td className="px-4 py-2.5 text-xs">
         {doc.fileUrl ? (
-          <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+          <button
+            type="button"
+            className="text-primary hover:underline"
+            onClick={async () => {
+              try {
+                const { url } = await fetchDocumentSignedUrl(vehicleId, doc.id);
+                window.open(url, "_blank", "noopener,noreferrer");
+              } catch {
+                alert("Could not open document.");
+              }
+            }}
+          >
             {doc.fileName || "View"}
-          </a>
+          </button>
         ) : "—"}
       </td>
       <td className="px-4 py-2.5 text-xs text-muted-foreground">{doc.notes || "—"}</td>
