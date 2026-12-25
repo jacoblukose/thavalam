@@ -34,16 +34,22 @@ vi.mock("../server/storage", () => ({
     markNotificationRead: vi.fn(),
     markAllNotificationsRead: vi.fn(),
     clearNotifications: vi.fn(),
+    upsertPushToken: vi.fn(),
+    deletePushToken: vi.fn(),
   },
 }));
 
 vi.mock("../server/supabase-storage", () => ({
   uploadToSupabase: vi.fn(),
   deleteFromSupabase: vi.fn(),
+  createSignedUrl: vi.fn(),
 }));
 
 import { registerRoutes } from "../server/routes";
 import { storage } from "../server/storage";
+import { createSignedUrl } from "../server/supabase-storage";
+
+const mockCreateSignedUrl = createSignedUrl as unknown as ReturnType<typeof vi.fn>;
 
 const mockStorage = storage as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const testUser = { id: "user-1", email: "test@test.com", name: "Test" };
@@ -599,5 +605,108 @@ describe("Shared user read-only enforcement", () => {
     const app = buildApp();
     const res = await request(app, "PATCH", "/api/vehicles/v1", { nickname: "Hacked" });
     expect(res.status).toBe(403);
+  });
+});
+
+describe("Signed document URL and push token routes", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("GET /api/vehicles/:id/documents/:docId/url returns signed URL for owner/shared user", async () => {
+    mockStorage.getVehicle.mockResolvedValue({ id: "v1" });
+    mockStorage.getDocuments.mockResolvedValue([
+      { id: "d1", fileUrl: "user-1/v1/doc.pdf", fileName: "insurance.pdf" },
+    ]);
+    mockCreateSignedUrl.mockResolvedValue("https://supabase.co/storage/v1/object/sign/vehicle-documents/user-1/v1/doc.pdf?token=abc");
+
+    const app = buildApp();
+    const res = await request(app, "GET", "/api/vehicles/v1/documents/d1/url");
+    expect(res.status).toBe(200);
+    expect(res.body.expiresIn).toBe(300);
+    expect(res.body.fileName).toBe("insurance.pdf");
+    expect(res.body.url).toContain("token=abc");
+    expect(mockCreateSignedUrl).toHaveBeenCalledWith("user-1/v1/doc.pdf", 300);
+  });
+
+  it("GET /api/vehicles/:id/documents/:docId/url returns 404 when vehicle inaccessible", async () => {
+    mockStorage.getVehicle.mockResolvedValue(undefined);
+
+    const app = buildApp();
+    const res = await request(app, "GET", "/api/vehicles/v1/documents/d1/url");
+    expect(res.status).toBe(404);
+  });
+
+  it("GET /api/vehicles/:id/documents/:docId/url returns 404 when doc has no file", async () => {
+    mockStorage.getVehicle.mockResolvedValue({ id: "v1" });
+    mockStorage.getDocuments.mockResolvedValue([
+      { id: "d1", fileUrl: null, fileName: null },
+    ]);
+
+    const app = buildApp();
+    const res = await request(app, "GET", "/api/vehicles/v1/documents/d1/url");
+    expect(res.status).toBe(404);
+  });
+
+  it("POST /api/notifications/push-token saves a valid Expo push token", async () => {
+    mockStorage.upsertPushToken.mockResolvedValue({
+      id: "pt1",
+      userId: "user-1",
+      token: "ExponentPushToken[abc123]",
+      platform: "ios",
+      deviceName: "iPhone",
+      createdAt: new Date("2026-12-25T00:00:00.000Z"),
+    });
+
+    const app = buildApp();
+    const res = await request(app, "POST", "/api/notifications/push-token", {
+      token: "ExponentPushToken[abc123]",
+      platform: "ios",
+      deviceName: "iPhone",
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.id).toBe("pt1");
+    expect(mockStorage.upsertPushToken).toHaveBeenCalledWith(
+      "user-1",
+      "ExponentPushToken[abc123]",
+      "ios",
+      "iPhone",
+    );
+  });
+
+  it("POST /api/notifications/push-token rejects missing token", async () => {
+    const app = buildApp();
+    const res = await request(app, "POST", "/api/notifications/push-token", {
+      platform: "ios",
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("DELETE /api/notifications/push-token deletes token for user", async () => {
+    mockStorage.deletePushToken.mockResolvedValue(undefined);
+
+    const app = buildApp();
+    const res = await request(app, "DELETE", "/api/notifications/push-token", {
+      token: "ExponentPushToken[abc123]",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+    expect(mockStorage.deletePushToken).toHaveBeenCalledWith("user-1", "ExponentPushToken[abc123]");
+  });
+
+  it("allows Bearer-authenticated requests without passport session", async () => {
+    mockStorage.getVehicles.mockResolvedValue([{ id: "v1" }]);
+    const app = express();
+    app.use(express.json());
+    app.use((req: any, _res, next) => {
+      req.user = testUser;
+      req.authTokenHash = "sha256-hash";
+      req.isAuthenticated = () => false;
+      next();
+    });
+
+    const res = await request(app, "GET", "/api/vehicles");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ id: "v1" }]);
   });
 });
