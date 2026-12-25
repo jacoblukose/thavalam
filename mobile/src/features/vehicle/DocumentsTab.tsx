@@ -1,0 +1,264 @@
+import React, { useState } from "react";
+import { Alert, Linking, StyleSheet, Text, View } from "react-native";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
+import { createDocument, deleteDocument, fetchDocumentSignedUrl } from "@/api";
+import type { DocumentType, UploadFileAsset, VehicleDocument } from "@/api/types";
+import {
+  Badge,
+  Button,
+  Card,
+  ChipSelector,
+  EmptyState,
+  ErrorBanner,
+  ModalSheet,
+  TextField,
+  triggerSuccessHaptic,
+} from "@/components/ui";
+import { useTheme } from "@/theme/ThemeProvider";
+import { getDocExpiryStatus, todayIsoDate } from "@/utils/format";
+
+const DOC_TYPES: Array<{ value: DocumentType; label: string }> = [
+  { value: "insurance", label: "Insurance" },
+  { value: "puc", label: "PUC" },
+];
+
+export function DocumentsTab({
+  vehicleId,
+  documents,
+  isOwner,
+}: {
+  vehicleId: string;
+  documents: VehicleDocument[];
+  isOwner: boolean;
+}) {
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [docType, setDocType] = useState<DocumentType>("insurance");
+  const [label, setLabel] = useState("");
+  const [expiryDate, setExpiryDate] = useState(todayIsoDate());
+  const [notes, setNotes] = useState("");
+  const [file, setFile] = useState<UploadFileAsset | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["documents", vehicleId] });
+    void queryClient.invalidateQueries({ queryKey: ["allDocuments"] });
+  };
+
+  const createMut = useMutation({
+    mutationFn: () =>
+      createDocument(vehicleId, {
+        type: docType,
+        label: label.trim() || undefined,
+        expiryDate: expiryDate.trim(),
+        notes: notes.trim() || undefined,
+        file: file ?? undefined,
+      }),
+    onSuccess: () => {
+      triggerSuccessHaptic();
+      invalidate();
+      setModalOpen(false);
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (docId: string) => deleteDocument(vehicleId, docId),
+    onSuccess: () => {
+      triggerSuccessHaptic();
+      invalidate();
+    },
+  });
+
+  const openAdd = () => {
+    setDocType("insurance");
+    setLabel("");
+    setExpiryDate(todayIsoDate());
+    setNotes("");
+    setFile(null);
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const pickFromCamera = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      setError("Camera permission is required to scan documents.");
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      quality: 0.85,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setFile({
+        uri: asset.uri,
+        name: asset.fileName || `scan-${Date.now()}.jpg`,
+        mimeType: asset.mimeType || "image/jpeg",
+      });
+      setError(null);
+    }
+  };
+
+  const pickFromLibrary = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError("Photo Library permission is required to pick documents.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.85,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setFile({
+        uri: asset.uri,
+        name: asset.fileName || `photo-${Date.now()}.jpg`,
+        mimeType: asset.mimeType || "image/jpeg",
+      });
+      setError(null);
+    }
+  };
+
+  const pickPdf = async () => {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+      copyToCacheDirectory: true,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setFile({
+        uri: asset.uri,
+        name: asset.name,
+        mimeType: asset.mimeType || "application/pdf",
+      });
+      setError(null);
+    }
+  };
+
+  const handleOpenFile = async (doc: VehicleDocument) => {
+    setOpeningId(doc.id);
+    try {
+      const signed = await fetchDocumentSignedUrl(vehicleId, doc.id);
+      await Linking.openURL(signed.url);
+    } catch (err) {
+      Alert.alert("Could not open document", err instanceof Error ? err.message : "Try again.");
+    } finally {
+      setOpeningId(null);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!expiryDate.trim()) {
+      setError("Expiry date is required (YYYY-MM-DD).");
+      return;
+    }
+    setError(null);
+    try {
+      await createMut.mutateAsync();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload document.");
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      {isOwner ? <Button label="+ Upload Document" onPress={openAdd} /> : null}
+
+      {documents.length === 0 ? (
+        <EmptyState
+          title="No documents yet"
+          message={isOwner ? "Scan or upload insurance policies and PUC certificates." : "No documents attached."}
+          actionLabel={isOwner ? "Upload first document" : undefined}
+          onAction={isOwner ? openAdd : undefined}
+        />
+      ) : (
+        documents.map((doc) => {
+          const status = getDocExpiryStatus(doc.expiryDate);
+          return (
+            <Card key={doc.id}>
+              <View style={styles.row}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.title, { color: colors.text }]}>
+                    {doc.type === "insurance" ? "Insurance" : "PUC Certificate"}
+                    {doc.label ? ` • ${doc.label}` : ""}
+                  </Text>
+                  <Text style={[styles.meta, { color: colors.textMuted }]}>
+                    Expires {doc.expiryDate}
+                  </Text>
+                </View>
+                <Badge label={status.label} tone={status.tone} />
+              </View>
+              {doc.notes ? <Text style={[styles.notes, { color: colors.text }]}>{doc.notes}</Text> : null}
+              <View style={styles.actions}>
+                {doc.fileUrl ? (
+                  <Button
+                    label={doc.fileName ? `Open ${doc.fileName}` : "Open Document"}
+                    variant="secondary"
+                    loading={openingId === doc.id}
+                    onPress={() => void handleOpenFile(doc)}
+                    style={styles.actionBtn}
+                  />
+                ) : null}
+                {isOwner ? (
+                  <Button
+                    label="Delete"
+                    variant="danger"
+                    onPress={() =>
+                      Alert.alert("Delete document?", doc.label || doc.type.toUpperCase(), [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Delete", style: "destructive", onPress: () => deleteMut.mutate(doc.id) },
+                      ])
+                    }
+                    style={doc.fileUrl ? styles.deleteBtn : styles.actionBtn}
+                  />
+                ) : null}
+              </View>
+            </Card>
+          );
+        })
+      )}
+
+      <ModalSheet visible={modalOpen} title="Add Document" onClose={() => setModalOpen(false)}>
+        <ErrorBanner message={error} />
+        <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
+        <TextField label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Policy #12345" />
+        <TextField label="Expiry Date *" value={expiryDate} onChangeText={setExpiryDate} placeholder="YYYY-MM-DD" />
+        <TextField label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Optional" />
+
+        <Text style={[styles.attachLabel, { color: colors.textMuted }]}>Attachment (optional)</Text>
+        <View style={styles.pickerRow}>
+          <Button label="Camera" variant="secondary" onPress={() => void pickFromCamera()} style={styles.pickerBtn} />
+          <Button label="Photos" variant="secondary" onPress={() => void pickFromLibrary()} style={styles.pickerBtn} />
+          <Button label="PDF/File" variant="secondary" onPress={() => void pickPdf()} style={styles.pickerBtn} />
+        </View>
+        {file ? (
+          <Card>
+            <Text style={{ color: colors.text, fontSize: 13, fontWeight: "600" }}>{file.name}</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 12 }}>{file.mimeType}</Text>
+          </Card>
+        ) : null}
+
+        <Button label="Save Document" onPress={() => void handleSave()} loading={createMut.isPending} />
+      </ModalSheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: 12 },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
+  title: { fontSize: 16, fontWeight: "700" },
+  meta: { fontSize: 13 },
+  notes: { fontSize: 13 },
+  actions: { flexDirection: "row", gap: 8, marginTop: 6 },
+  actionBtn: { flex: 1, minHeight: 38, paddingVertical: 8 },
+  deleteBtn: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 14 },
+  attachLabel: { fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.4 },
+  pickerRow: { flexDirection: "row", gap: 8 },
+  pickerBtn: { flex: 1, minHeight: 40, paddingVertical: 8, paddingHorizontal: 8 },
+});
