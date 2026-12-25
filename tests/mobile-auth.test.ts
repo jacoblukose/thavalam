@@ -3,6 +3,7 @@ import crypto from "crypto";
 import {
   extractBearerToken,
   generateOpaqueToken,
+  getTokenExpiryDate,
   hashToken,
   isRequestAuthenticated,
 } from "../server/mobile-tokens";
@@ -72,6 +73,14 @@ describe("mobile-tokens helpers", () => {
     expect(isRequestAuthenticated({ isAuthenticated: () => true })).toBe(true);
     expect(isRequestAuthenticated({ authTokenHash: "h", user: undefined })).toBe(false);
     expect(isRequestAuthenticated({ isAuthenticated: () => false })).toBe(false);
+  });
+
+  it("computes token expiry dates in the future", () => {
+    const before = Date.now();
+    const expiry = getTokenExpiryDate(10);
+    const deltaDays = (expiry.getTime() - before) / (24 * 60 * 60 * 1000);
+    expect(deltaDays).toBeGreaterThan(9.9);
+    expect(deltaDays).toBeLessThan(10.1);
   });
 });
 
@@ -265,5 +274,104 @@ describe("oauth-verify", () => {
         nowMs,
       }),
     ).rejects.toThrow(/signature/i);
+  });
+
+  it("handles malformed tokens, missing config, invalid JWKS, unknown kid, future iat, and missing sub", async () => {
+    const { jwk, privateKey } = makeRsaKeypair("edge-k1");
+
+    await expect(verifyAppleIdentityToken("", ["club.pocketgarage.app"])).rejects.toThrow(/missing/i);
+    await expect(verifyAppleIdentityToken("a.b.c", [])).rejects.toThrow(/not configured/i);
+    await expect(verifyAppleIdentityToken("not-a-jwt", ["club.pocketgarage.app"])).rejects.toThrow(/malformed/i);
+    await expect(
+      verifyAppleIdentityToken("!!!.payload.sig", ["club.pocketgarage.app"]),
+    ).rejects.toThrow(/invalid jwt header/i);
+
+    const validShape = signJwt(
+      { iss: "https://appleid.apple.com", aud: "club.pocketgarage.app", sub: "a1", exp: nowSec + 600 },
+      privateKey,
+      { alg: "RS256", kid: "missing-kid" },
+    );
+
+    await expect(
+      verifyAppleIdentityToken(validShape, ["club.pocketgarage.app"], {
+        fetchImpl: async () => new Response("err", { status: 500 }),
+        nowMs,
+      }),
+    ).rejects.toThrow(/500/);
+
+    await expect(
+      verifyAppleIdentityToken(validShape, ["club.pocketgarage.app"], {
+        fetchImpl: async () => new Response(JSON.stringify({ nope: true }), { status: 200 }),
+        nowMs,
+      }),
+    ).rejects.toThrow(/invalid jwks/i);
+
+    await expect(
+      verifyAppleIdentityToken(validShape, ["club.pocketgarage.app"], {
+        fetchImpl: mockJwksFetch([jwk]),
+        nowMs,
+      }),
+    ).rejects.toThrow(/signing key not found/i);
+
+    const futureIat = signJwt(
+      { iss: "https://appleid.apple.com", aud: "club.pocketgarage.app", sub: "a1", iat: nowSec + 600, exp: nowSec + 1200 },
+      privateKey,
+      { alg: "RS256", kid: "edge-k1" },
+    );
+    await expect(
+      verifyAppleIdentityToken(futureIat, ["club.pocketgarage.app"], {
+        fetchImpl: mockJwksFetch([jwk]),
+        nowMs,
+      }),
+    ).rejects.toThrow(/future/i);
+
+    const missingSub = signJwt(
+      { iss: "https://appleid.apple.com", aud: "club.pocketgarage.app", exp: nowSec + 600 },
+      privateKey,
+      { alg: "RS256", kid: "edge-k1" },
+    );
+    await expect(
+      verifyAppleIdentityToken(missingSub, ["club.pocketgarage.app"], {
+        fetchImpl: mockJwksFetch([jwk]),
+        nowMs,
+      }),
+    ).rejects.toThrow(/subject/i);
+  });
+
+  it("handles Google token defaults without cache-control, name, or picture", async () => {
+    const { jwk, privateKey } = makeRsaKeypair("g-min");
+    const token = signJwt(
+      {
+        iss: "accounts.google.com",
+        aud: "ios-client-id",
+        sub: "g-sub-min",
+        email: "rider@example.com",
+        email_verified: "true",
+        exp: nowSec + 600,
+      },
+      privateKey,
+      { alg: "RS256", kid: "g-min" },
+    );
+
+    const identity = await verifyGoogleIdToken(token, ["ios-client-id"], {
+      fetchImpl: async () => new Response(JSON.stringify({ keys: [jwk] }), { status: 200 }),
+      nowMs,
+    });
+    expect(identity).toEqual({
+      googleId: "g-sub-min",
+      email: "rider@example.com",
+      name: "rider",
+      picture: null,
+    });
+
+    const badCacheHeader = await verifyGoogleIdToken(token, ["ios-client-id"], {
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ keys: [jwk] }), {
+          status: 200,
+          headers: { "cache-control": "no-store" },
+        }),
+      nowMs,
+    });
+    expect(badCacheHeader.googleId).toBe("g-sub-min");
   });
 });

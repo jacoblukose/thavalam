@@ -47,9 +47,11 @@ vi.mock("../server/supabase-storage", () => ({
 
 import { registerRoutes } from "../server/routes";
 import { storage } from "../server/storage";
-import { createSignedUrl } from "../server/supabase-storage";
+import { createSignedUrl, deleteFromSupabase, uploadToSupabase } from "../server/supabase-storage";
 
 const mockCreateSignedUrl = createSignedUrl as unknown as ReturnType<typeof vi.fn>;
+const mockDeleteFromSupabase = deleteFromSupabase as unknown as ReturnType<typeof vi.fn>;
+const mockUploadToSupabase = uploadToSupabase as unknown as ReturnType<typeof vi.fn>;
 
 const mockStorage = storage as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const testUser = { id: "user-1", email: "test@test.com", name: "Test" };
@@ -708,5 +710,260 @@ describe("Signed document URL and push token routes", () => {
     const res = await request(app, "GET", "/api/vehicles");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([{ id: "v1" }]);
+  });
+
+  it("handles GET /api/vehicles/:id, validation, and 500 error paths", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = buildApp();
+
+    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+    expect((await request(app, "GET", "/api/vehicles/v1")).status).toBe(200);
+
+    mockStorage.getVehicle.mockResolvedValueOnce(undefined);
+    expect((await request(app, "GET", "/api/vehicles/missing")).status).toBe(404);
+
+    mockStorage.getVehicle.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "GET", "/api/vehicles/v1")).status).toBe(500);
+
+    mockStorage.getVehicles.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "GET", "/api/vehicles")).status).toBe(500);
+
+    mockStorage.createVehicle.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "POST", "/api/vehicles", { nickname: "A", model: "B", year: "2024" })).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    expect((await request(app, "PATCH", "/api/vehicles/v1", { status: "invalid" })).status).toBe(400);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.updateVehicle.mockResolvedValueOnce(undefined);
+    expect((await request(app, "PATCH", "/api/vehicles/v1", { nickname: "New" })).status).toBe(404);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "PATCH", "/api/vehicles/v1", { nickname: "New" })).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "DELETE", "/api/vehicles/v1")).status).toBe(500);
+
+    errSpy.mockRestore();
+  });
+
+  it("covers service records create/update/delete validation and error paths", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = buildApp();
+
+    mockStorage.getVehicle.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "GET", "/api/vehicles/v1/services")).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.createServiceRecord.mockResolvedValueOnce({ id: "s1" });
+    expect((await request(app, "POST", "/api/vehicles/v1/services", {
+      title: "Oil",
+      date: "2026-01-01",
+      odometerKm: 1000,
+      workshop: "Shop",
+    })).status).toBe(201);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    expect((await request(app, "POST", "/api/vehicles/v1/services", { title: "" })).status).toBe(400);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "POST", "/api/vehicles/v1/services", {})).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(false);
+    expect((await request(app, "PATCH", "/api/vehicles/v1/services/s1", { title: "X" })).status).toBe(403);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    expect((await request(app, "PATCH", "/api/vehicles/v1/services/s1", { title: "" })).status).toBe(400);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "PATCH", "/api/vehicles/v1/services/s1", {})).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "DELETE", "/api/vehicles/v1/services/s1")).status).toBe(500);
+
+    errSpy.mockRestore();
+  });
+
+  it("covers build notes, shares, and fuel log error paths", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = buildApp();
+
+    mockStorage.getVehicle.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "GET", "/api/vehicles/v1/notes")).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "PUT", "/api/vehicles/v1/notes", [])).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.getShares.mockResolvedValueOnce([{ userId: "u2", email: "a@b.com" }]);
+    expect((await request(app, "GET", "/api/vehicles/v1/shares")).status).toBe(200);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "GET", "/api/vehicles/v1/shares")).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(false);
+    expect((await request(app, "POST", "/api/vehicles/v1/shares", { email: "a@b.com" })).status).toBe(403);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    expect((await request(app, "POST", "/api/vehicles/v1/shares", {})).status).toBe(400);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "POST", "/api/vehicles/v1/shares", { email: "a@b.com" })).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(false);
+    expect((await request(app, "DELETE", "/api/vehicles/v1/shares/u2")).status).toBe(403);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.unshareVehicle.mockResolvedValueOnce(undefined);
+    expect((await request(app, "DELETE", "/api/vehicles/v1/shares/u2")).status).toBe(204);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "DELETE", "/api/vehicles/v1/shares/u2")).status).toBe(500);
+
+    mockStorage.getVehicle.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "GET", "/api/vehicles/v1/fuel-logs")).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "POST", "/api/vehicles/v1/fuel-logs", {})).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(false);
+    expect((await request(app, "PATCH", "/api/vehicles/v1/fuel-logs/f1", { cost: 1 })).status).toBe(403);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    expect((await request(app, "PATCH", "/api/vehicles/v1/fuel-logs/f1", { cost: "bad" })).status).toBe(400);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "PATCH", "/api/vehicles/v1/fuel-logs/f1", {})).status).toBe(500);
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(false);
+    expect((await request(app, "DELETE", "/api/vehicles/v1/fuel-logs/f1")).status).toBe(403);
+
+    mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "DELETE", "/api/vehicles/v1/fuel-logs/f1")).status).toBe(500);
+
+    errSpy.mockRestore();
+  });
+
+  it("covers multipart document uploads, magic-byte validation, delete file cleanup, and error paths", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = buildApp();
+    const httpServer = createServer(app);
+    await registerRoutes(httpServer, app);
+
+    await new Promise<void>((resolve, reject) => {
+      httpServer.listen(0, async () => {
+        try {
+          const base = `http://127.0.0.1:${(httpServer.address() as any).port}`;
+
+          // No file, valid metadata
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.createDocument.mockResolvedValueOnce({ id: "d1", type: "insurance" });
+          const fdNoFile = new FormData();
+          fdNoFile.append("type", "insurance");
+          fdNoFile.append("expiryDate", "2027-01-01");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdNoFile })).status).toBe(201);
+
+          // Valid PDF upload
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/file.pdf");
+          mockStorage.createDocument.mockResolvedValueOnce({ id: "d2", fileUrl: "user-1/v1/file.pdf" });
+          const fdPdf = new FormData();
+          fdPdf.append("type", "puc");
+          fdPdf.append("expiryDate", "2027-01-01");
+          fdPdf.append("file", new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])], { type: "application/pdf" }), "puc.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdPdf })).status).toBe(201);
+          expect(mockUploadToSupabase).toHaveBeenCalled();
+
+          // Mismatched magic bytes
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          const fdBadBytes = new FormData();
+          fdBadBytes.append("type", "puc");
+          fdBadBytes.append("expiryDate", "2027-01-01");
+          fdBadBytes.append("file", new Blob([new Uint8Array([0x00, 0x01, 0x02, 0x03])], { type: "image/png" }), "fake.png");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdBadBytes })).status).toBe(400);
+
+          // Invalid document schema
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          const fdInvalid = new FormData();
+          fdInvalid.append("type", "passport");
+          fdInvalid.append("expiryDate", "2027-01-01");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdInvalid })).status).toBe(400);
+
+          // Non-owner
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(false);
+          const fdNonOwner = new FormData();
+          fdNonOwner.append("type", "insurance");
+          fdNonOwner.append("expiryDate", "2027-01-01");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdNonOwner })).status).toBe(403);
+
+          // Storage failure
+          mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("boom"));
+          const fdErr = new FormData();
+          fdErr.append("type", "insurance");
+          fdErr.append("expiryDate", "2027-01-01");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdErr })).status).toBe(500);
+
+          // Delete with fileUrl calls deleteFromSupabase
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d2", fileUrl: "user-1/v1/file.pdf" }]);
+          mockDeleteFromSupabase.mockResolvedValueOnce(undefined);
+          mockStorage.deleteDocument.mockResolvedValueOnce(undefined);
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, { method: "DELETE" })).status).toBe(204);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/file.pdf");
+
+          // Error paths for document GET/URL/DELETE
+          mockStorage.getVehicle.mockRejectedValueOnce(new Error("db"));
+          expect((await fetch(`${base}/api/vehicles/v1/documents`)).status).toBe(500);
+          mockStorage.getDocumentsByUser.mockRejectedValueOnce(new Error("db"));
+          expect((await fetch(`${base}/api/documents`)).status).toBe(500);
+          mockStorage.getVehicle.mockRejectedValueOnce(new Error("db"));
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2/url`)).status).toBe(500);
+          mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, { method: "DELETE" })).status).toBe(500);
+
+          resolve();
+        } catch (err) {
+          reject(err);
+        } finally {
+          httpServer.close();
+        }
+      });
+    });
+
+    errSpy.mockRestore();
+  });
+
+  it("covers notifications and push-token endpoints and error paths", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = buildApp();
+
+    mockStorage.getNotifications.mockResolvedValueOnce([{ id: "n1" }]);
+    expect((await request(app, "GET", "/api/notifications")).status).toBe(200);
+    mockStorage.getNotifications.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "GET", "/api/notifications")).status).toBe(500);
+
+    mockStorage.markNotificationRead.mockResolvedValueOnce(undefined);
+    expect((await request(app, "PATCH", "/api/notifications/n1/read")).status).toBe(200);
+    mockStorage.markNotificationRead.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "PATCH", "/api/notifications/n1/read")).status).toBe(500);
+
+    mockStorage.markAllNotificationsRead.mockResolvedValueOnce(undefined);
+    expect((await request(app, "POST", "/api/notifications/read-all")).status).toBe(200);
+    mockStorage.markAllNotificationsRead.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "POST", "/api/notifications/read-all")).status).toBe(500);
+
+    mockStorage.clearNotifications.mockResolvedValueOnce(undefined);
+    expect((await request(app, "DELETE", "/api/notifications")).status).toBe(200);
+    mockStorage.clearNotifications.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "DELETE", "/api/notifications")).status).toBe(500);
+
+    mockStorage.upsertPushToken.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "POST", "/api/notifications/push-token", { token: "t1" })).status).toBe(500);
+
+    expect((await request(app, "DELETE", "/api/notifications/push-token", {})).status).toBe(400);
+    mockStorage.deletePushToken.mockRejectedValueOnce(new Error("db"));
+    expect((await request(app, "DELETE", "/api/notifications/push-token", { token: "t1" })).status).toBe(500);
+
+    errSpy.mockRestore();
   });
 });
