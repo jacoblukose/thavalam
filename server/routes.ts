@@ -424,6 +424,70 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/vehicles/:vehicleId/documents/:docId", upload.single("file") as any, async (req: any, res) => {
+    try {
+      if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
+        return res.status(403).json({ error: "Only the owner can update documents" });
+      }
+      const docs = await storage.getDocuments(req.params.vehicleId);
+      const existing = docs.find((d) => d.id === req.params.docId);
+      if (!existing) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      const body = req.body ?? {};
+      const updates: Record<string, unknown> = {};
+      if (body.type !== undefined) updates.type = body.type;
+      if (body.label !== undefined) updates.label = body.label || null;
+      if (body.expiryDate !== undefined) updates.expiryDate = body.expiryDate;
+      if (body.notes !== undefined) updates.notes = body.notes || null;
+
+      let oldFileToDelete: string | null = null;
+      if (req.file) {
+        if (!validateMagicBytes(req.file.buffer, req.file.mimetype)) {
+          return res.status(400).json({ error: "File content does not match declared type" });
+        }
+        const nextFileName: string = req.file.originalname;
+        const safeName = sanitizeFilename(nextFileName);
+        updates.fileUrl = await uploadToSupabase(
+          req.file.buffer,
+          `${req.user!.id}/${req.params.vehicleId}/${Date.now()}-${safeName}`,
+          req.file.mimetype,
+        );
+        updates.fileName = nextFileName;
+        if (existing.fileUrl) oldFileToDelete = existing.fileUrl;
+      } else if (body.removeFile === "true" || body.removeFile === true) {
+        updates.fileUrl = null;
+        updates.fileName = null;
+        if (existing.fileUrl) oldFileToDelete = existing.fileUrl;
+      }
+
+      const result = insertVehicleDocumentSchema.omit({ vehicleId: true }).partial().safeParse(updates);
+      if (!result.success) {
+        return res.status(400).json({ error: fromError(result.error).toString() });
+      }
+
+      const updated = await storage.updateDocument(req.params.docId, req.params.vehicleId, result.data);
+      if (!updated) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      if (oldFileToDelete) {
+        deleteFromSupabase(oldFileToDelete).catch((err) => {
+          console.error("Failed to remove replaced document file:", err);
+        });
+      }
+
+      res.json(updated);
+    } catch (error: any) {
+      if (error?.message?.includes("File type")) {
+        return res.status(400).json({ error: error.message });
+      }
+      console.error("Error updating document:", error);
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
   app.delete("/api/vehicles/:vehicleId/documents/:docId", async (req, res) => {
     try {
       if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {

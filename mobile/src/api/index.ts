@@ -189,6 +189,38 @@ export function createDocument(
   });
 }
 
+export function updateDocument(
+  vehicleId: string,
+  docId: string,
+  data: {
+    type?: DocumentType;
+    label?: string;
+    expiryDate?: string;
+    notes?: string;
+    file?: UploadFileAsset;
+    removeFile?: boolean;
+  },
+): Promise<VehicleDocument> {
+  const formData = new FormData();
+  if (data.type !== undefined) formData.append("type", data.type);
+  if (data.label !== undefined) formData.append("label", data.label);
+  if (data.expiryDate !== undefined) formData.append("expiryDate", data.expiryDate);
+  if (data.notes !== undefined) formData.append("notes", data.notes);
+  if (data.removeFile) formData.append("removeFile", "true");
+  if (data.file) {
+    formData.append("file", {
+      uri: data.file.uri,
+      name: data.file.name,
+      type: data.file.mimeType,
+    } as unknown as Blob);
+  }
+
+  return apiJson<VehicleDocument>(`/vehicles/${vehicleId}/documents/${docId}`, {
+    method: "PATCH",
+    body: formData,
+  });
+}
+
 export function deleteDocument(vehicleId: string, docId: string): Promise<void> {
   return apiVoid(`/vehicles/${vehicleId}/documents/${docId}`, { method: "DELETE" });
 }

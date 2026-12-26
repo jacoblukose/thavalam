@@ -19,6 +19,7 @@ vi.mock("../server/storage", () => ({
     getDocuments: vi.fn(),
     getDocumentsByUser: vi.fn(),
     createDocument: vi.fn(),
+    updateDocument: vi.fn(),
     deleteDocument: vi.fn(),
     getFuelLogs: vi.fn(),
     createFuelLog: vi.fn(),
@@ -925,6 +926,81 @@ describe("Signed document URL and push token routes", () => {
           expect((await fetch(`${base}/api/vehicles/v1/documents/d2/url`)).status).toBe(500);
           mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
           expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, { method: "DELETE" })).status).toBe(500);
+
+          // PATCH document: non-owner, missing doc, metadata update, file replace, removeFile, bad magic bytes, validation, 404 on update, 500
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(false);
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ label: "New" }),
+          })).status).toBe(403);
+
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([]);
+          expect((await fetch(`${base}/api/vehicles/v1/documents/missing`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ label: "New" }),
+          })).status).toBe(404);
+
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d2", fileUrl: "old.pdf", fileName: "old.pdf" }]);
+          mockStorage.updateDocument.mockResolvedValueOnce({ id: "d2", label: "Renewed", expiryDate: "2028-01-01" });
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "insurance", label: "Renewed", expiryDate: "2028-01-01", notes: "ok" }),
+          })).status).toBe(200);
+
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d2", fileUrl: "old.pdf", fileName: "old.pdf" }]);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/new.pdf");
+          mockDeleteFromSupabase.mockResolvedValueOnce(undefined);
+          mockStorage.updateDocument.mockResolvedValueOnce({ id: "d2", fileUrl: "user-1/v1/new.pdf" });
+          const fdReplace = new FormData();
+          fdReplace.append("label", "Updated");
+          fdReplace.append("file", new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])], { type: "application/pdf" }), "new.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, { method: "PATCH", body: fdReplace })).status).toBe(200);
+
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d2", fileUrl: "old.pdf" }]);
+          const fdBadPatch = new FormData();
+          fdBadPatch.append("file", new Blob([new Uint8Array([0x00, 0x01, 0x02, 0x03])], { type: "image/png" }), "bad.png");
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, { method: "PATCH", body: fdBadPatch })).status).toBe(400);
+
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d2", fileUrl: "old.pdf" }]);
+          mockDeleteFromSupabase.mockRejectedValueOnce(new Error("storage down"));
+          mockStorage.updateDocument.mockResolvedValueOnce({ id: "d2", fileUrl: null });
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ removeFile: true }),
+          })).status).toBe(200);
+
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d2", fileUrl: null }]);
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "invalid_type" }),
+          })).status).toBe(400);
+
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d2", fileUrl: null }]);
+          mockStorage.updateDocument.mockResolvedValueOnce(undefined);
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ label: "Ghost" }),
+          })).status).toBe(404);
+
+          mockStorage.isVehicleOwner.mockRejectedValueOnce(new Error("db"));
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d2`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ label: "Err" }),
+          })).status).toBe(500);
 
           resolve();
         } catch (err) {

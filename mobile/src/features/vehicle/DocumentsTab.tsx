@@ -3,7 +3,7 @@ import { Alert, Linking, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
-import { createDocument, deleteDocument, fetchDocumentSignedUrl } from "@/api";
+import { createDocument, deleteDocument, fetchDocumentSignedUrl, updateDocument } from "@/api";
 import type { DocumentType, UploadFileAsset, VehicleDocument } from "@/api/types";
 import { DateField } from "@/components/DateField";
 import {
@@ -38,11 +38,13 @@ export function DocumentsTab({
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<VehicleDocument | null>(null);
   const [docType, setDocType] = useState<DocumentType>("insurance");
   const [label, setLabel] = useState("");
   const [expiryDate, setExpiryDate] = useState(todayIsoDate());
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<UploadFileAsset | null>(null);
+  const [removeExistingFile, setRemoveExistingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
 
@@ -51,15 +53,26 @@ export function DocumentsTab({
     void queryClient.invalidateQueries({ queryKey: ["allDocuments"] });
   };
 
-  const createMut = useMutation({
-    mutationFn: () =>
-      createDocument(vehicleId, {
+  const saveMut = useMutation({
+    mutationFn: () => {
+      if (editing) {
+        return updateDocument(vehicleId, editing.id, {
+          type: docType,
+          label: label.trim(),
+          expiryDate: expiryDate.trim(),
+          notes: notes.trim(),
+          file: file ?? undefined,
+          removeFile: removeExistingFile && !file,
+        });
+      }
+      return createDocument(vehicleId, {
         type: docType,
         label: label.trim() || undefined,
         expiryDate: expiryDate.trim(),
         notes: notes.trim() || undefined,
         file: file ?? undefined,
-      }),
+      });
+    },
     onSuccess: () => {
       triggerSuccessHaptic();
       invalidate();
@@ -76,11 +89,25 @@ export function DocumentsTab({
   });
 
   const openAdd = () => {
+    setEditing(null);
     setDocType("insurance");
     setLabel("");
     setExpiryDate(todayIsoDate());
     setNotes("");
     setFile(null);
+    setRemoveExistingFile(false);
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (doc: VehicleDocument) => {
+    setEditing(doc);
+    setDocType((doc.type === "puc" ? "puc" : "insurance"));
+    setLabel(doc.label ?? "");
+    setExpiryDate(doc.expiryDate);
+    setNotes(doc.notes ?? "");
+    setFile(null);
+    setRemoveExistingFile(false);
     setError(null);
     setModalOpen(true);
   };
@@ -161,9 +188,9 @@ export function DocumentsTab({
     }
     setError(null);
     try {
-      await createMut.mutateAsync();
+      await saveMut.mutateAsync();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload document.");
+      setError(err instanceof Error ? err.message : "Could not save document.");
     }
   };
 
@@ -199,6 +226,7 @@ export function DocumentsTab({
                     <MoreMenuButton
                       title={doc.label || (doc.type === "insurance" ? "Insurance" : "PUC Certificate")}
                       options={[
+                        { label: "Edit Document", onPress: () => openEdit(doc) },
                         {
                           label: "Delete Document",
                           destructive: true,
@@ -228,27 +256,53 @@ export function DocumentsTab({
         })
       )}
 
-      <ModalSheet visible={modalOpen} title="Add Document" onClose={() => setModalOpen(false)}>
+      <ModalSheet
+        visible={modalOpen}
+        title={editing ? "Edit Document" : "Add Document"}
+        onClose={() => setModalOpen(false)}
+      >
         <ErrorBanner message={error} />
         <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
         <TextField label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Policy #12345" />
         <DateField label="Expiry Date *" value={expiryDate} onChangeText={setExpiryDate} presets="expiry" />
         <TextField label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Optional" />
 
-        <Text style={[styles.attachLabel, { color: colors.textMuted }]}>Attachment (optional)</Text>
+        <Text style={[styles.attachLabel, { color: colors.textMuted }]}>
+          {editing ? "Replace Attachment (optional)" : "Attachment (optional)"}
+        </Text>
         <View style={styles.pickerRow}>
-          <Button label="Camera" variant="secondary" onPress={() => void pickFromCamera()} style={styles.pickerBtn} />
-          <Button label="Photos" variant="secondary" onPress={() => void pickFromLibrary()} style={styles.pickerBtn} />
-          <Button label="PDF/File" variant="secondary" onPress={() => void pickPdf()} style={styles.pickerBtn} />
+          <Button label="Camera" variant="secondary" onPress={() => { setRemoveExistingFile(false); void pickFromCamera(); }} style={styles.pickerBtn} />
+          <Button label="Photos" variant="secondary" onPress={() => { setRemoveExistingFile(false); void pickFromLibrary(); }} style={styles.pickerBtn} />
+          <Button label="PDF/File" variant="secondary" onPress={() => { setRemoveExistingFile(false); void pickPdf(); }} style={styles.pickerBtn} />
         </View>
         {file ? (
           <Card>
             <Text style={{ color: colors.text, fontSize: 13, fontWeight: "600" }}>{file.name}</Text>
             <Text style={{ color: colors.textMuted, fontSize: 12 }}>{file.mimeType}</Text>
           </Card>
+        ) : editing?.fileUrl && !removeExistingFile ? (
+          <Card style={{ gap: 8 }}>
+            <Text style={{ color: colors.text, fontSize: 13, fontWeight: "600" }}>
+              Current: {editing.fileName || "Attached file"}
+            </Text>
+            <Button
+              label="Remove Attachment"
+              variant="danger"
+              onPress={() => setRemoveExistingFile(true)}
+              style={{ minHeight: 36, paddingVertical: 6 }}
+            />
+          </Card>
+        ) : removeExistingFile ? (
+          <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+            Current attachment will be removed on save.
+          </Text>
         ) : null}
 
-        <Button label="Save Document" onPress={() => void handleSave()} loading={createMut.isPending} />
+        <Button
+          label={editing ? "Save Changes" : "Save Document"}
+          onPress={() => void handleSave()}
+          loading={saveMut.isPending}
+        />
       </ModalSheet>
     </View>
   );
