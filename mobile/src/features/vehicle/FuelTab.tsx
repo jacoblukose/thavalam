@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Alert, StyleSheet, Switch, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFuelLog, deleteFuelLog, updateFuelLog } from "@/api";
+import { createFuelLog, deleteFuelLog, parseReceiptEntry, updateFuelLog } from "@/api";
 import type { FuelLog, Vehicle } from "@/api/types";
 import { DateField } from "@/components/DateField";
+import { ReceiptAutoFillBanner, type AutoFillSummary } from "@/components/ReceiptAutoFillBanner";
 import {
   Badge,
   Button,
@@ -24,6 +25,11 @@ import {
   fuelUnit,
   todayIsoDate,
 } from "@/utils/format";
+import {
+  pickReceiptFromSource,
+  promptReceiptSource,
+  type ReceiptSource,
+} from "@/utils/receiptPicker";
 
 export function FuelTab({
   vehicleId,
@@ -54,6 +60,8 @@ export function FuelTab({
   const [station, setStation] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["fuelLogs", vehicleId] });
 
@@ -98,6 +106,7 @@ export function FuelTab({
     setStation("");
     setNotes("");
     setError(null);
+    setAutoFillInfo(null);
     setModalOpen(true);
   };
 
@@ -111,7 +120,75 @@ export function FuelTab({
     setStation(log.station ?? "");
     setNotes(log.notes ?? "");
     setError(null);
+    setAutoFillInfo(null);
     setModalOpen(true);
+  };
+
+  const handleScanReceipt = async (source: ReceiptSource) => {
+    setError(null);
+    setAutoFillInfo(null);
+    try {
+      const asset = await pickReceiptFromSource(source);
+      if (!asset) return;
+
+      // Open modal immediately so user sees live progress while parsing.
+      if (!modalOpen) {
+        setEditing(null);
+        setDate(todayIsoDate());
+        setAmount("");
+        setCost("");
+        setOdoKm(String(vehicle.odoKm || ""));
+        setFullTank(true);
+        setStation("");
+        setNotes("");
+        setModalOpen(true);
+      }
+
+      setScanning(true);
+      const parsed = await parseReceiptEntry("fuel", asset);
+      const filled: string[] = [];
+
+      if (parsed.fields.date) {
+        setDate(parsed.fields.date);
+        filled.push("date");
+      }
+      if (parsed.fields.amount) {
+        setAmount(parsed.fields.amount);
+        filled.push("quantity");
+      }
+      if (parsed.fields.cost !== null) {
+        setCost(String(parsed.fields.cost / 100));
+        filled.push("cost");
+      }
+      if (parsed.fields.odoKm !== null) {
+        setOdoKm(String(parsed.fields.odoKm));
+        filled.push("odometer");
+      }
+      if (parsed.fields.fullTank !== null) {
+        setFullTank(parsed.fields.fullTank);
+        filled.push("full tank");
+      }
+      if (parsed.fields.station) {
+        setStation(parsed.fields.station);
+        filled.push("station");
+      }
+      if (parsed.fields.notes) {
+        setNotes(parsed.fields.notes);
+        filled.push("notes");
+      }
+
+      triggerSuccessHaptic();
+      setAutoFillInfo({
+        fields: filled,
+        warnings: parsed.warnings,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not scan receipt.";
+      setError(msg);
+      if (!modalOpen) Alert.alert("Could not scan receipt", msg);
+    } finally {
+      setScanning(false);
+    }
   };
 
   const handleSave = async () => {
@@ -154,7 +231,22 @@ export function FuelTab({
         </Card>
       ) : null}
 
-      {isOwner ? <Button label={`+ Log ${vehicle.fuelType === "electric" ? "Charge" : "Fuel"}`} onPress={openAdd} /> : null}
+      {isOwner ? (
+        <View style={styles.topActions}>
+          <Button
+            label={`+ Log ${vehicle.fuelType === "electric" ? "Charge" : "Fuel"}`}
+            onPress={openAdd}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label="Scan Receipt"
+            variant="secondary"
+            loading={scanning}
+            onPress={() => promptReceiptSource((src) => void handleScanReceipt(src))}
+            style={{ flex: 1 }}
+          />
+        </View>
+      ) : null}
 
       {logs.length === 0 ? (
         <EmptyState
@@ -210,6 +302,16 @@ export function FuelTab({
         onClose={() => setModalOpen(false)}
       >
         <ErrorBanner message={error} />
+        {!editing ? (
+          <Button
+            label={scanning ? "Reading receipt..." : "Auto-fill from Receipt (max 10 MB)"}
+            variant="secondary"
+            loading={scanning}
+            disabled={scanning}
+            onPress={() => promptReceiptSource((src) => void handleScanReceipt(src))}
+          />
+        ) : null}
+        <ReceiptAutoFillBanner info={autoFillInfo} />
         <DateField label="Date" value={date} onChangeText={setDate} />
         <TextField label={`Quantity (${unit}) *`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
         <TextField label={`Total Cost (${currency}) *`} value={cost} onChangeText={setCost} keyboardType="decimal-pad" />
@@ -237,6 +339,7 @@ function Stat({ label, value, color, muted }: { label: string; value: string; co
 
 const styles = StyleSheet.create({
   container: { gap: 12 },
+  topActions: { flexDirection: "row", gap: 8 },
   statsRow: { flexDirection: "row", gap: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },

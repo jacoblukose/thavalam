@@ -52,6 +52,15 @@ const authLimiter = rateLimit({
 app.use("/api/auth/google", authLimiter);
 app.use("/api/auth/mobile", authLimiter);
 
+const parseLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many receipt scan requests, please try again shortly." },
+});
+app.use("/api/parse-entry", parseLimiter);
+
 app.use(
   express.json({
     verify: (req, _res, buf) => {

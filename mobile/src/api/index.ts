@@ -1,3 +1,4 @@
+import { File as ExpoFile } from "expo-file-system";
 import { apiJson, apiRequest, apiVoid } from "./client";
 import type {
   AuthUser,
@@ -10,6 +11,8 @@ import type {
   InsertVehicleInput,
   MobileAuthResponse,
   Notification,
+  ParseCategory,
+  ParseEntryResult,
   PushTokenInput,
   ServiceRecord,
   ShareInfo,
@@ -20,6 +23,19 @@ import type {
 } from "./types";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
+
+/**
+ * Expo SDK 58's WinterCG fetch rejects legacy `{ uri, name, type }` FormData parts
+ * and expects either a Blob or an object implementing `{ name, type, bytes() }`.
+ */
+function toFormDataFile(file: UploadFileAsset): Blob {
+  const expoFile = new ExpoFile(file.uri);
+  return {
+    name: file.name,
+    type: file.mimeType,
+    bytes: () => expoFile.bytes(),
+  } as unknown as Blob;
+}
 
 // Auth
 export function mobileGoogleSignIn(idToken: string, deviceName?: string): Promise<MobileAuthResponse> {
@@ -176,11 +192,7 @@ export function createDocument(
   if (data.label) formData.append("label", data.label);
   if (data.notes) formData.append("notes", data.notes);
   if (data.file) {
-    formData.append("file", {
-      uri: data.file.uri,
-      name: data.file.name,
-      type: data.file.mimeType,
-    } as unknown as Blob);
+    formData.append("file", toFormDataFile(data.file));
   }
 
   return apiJson<VehicleDocument>(`/vehicles/${vehicleId}/documents`, {
@@ -208,11 +220,7 @@ export function updateDocument(
   if (data.notes !== undefined) formData.append("notes", data.notes);
   if (data.removeFile) formData.append("removeFile", "true");
   if (data.file) {
-    formData.append("file", {
-      uri: data.file.uri,
-      name: data.file.name,
-      type: data.file.mimeType,
-    } as unknown as Blob);
+    formData.append("file", toFormDataFile(data.file));
   }
 
   return apiJson<VehicleDocument>(`/vehicles/${vehicleId}/documents/${docId}`, {
@@ -307,6 +315,21 @@ export function unregisterPushToken(token: string): Promise<void> {
     method: "DELETE",
     headers: JSON_HEADERS,
     body: JSON.stringify({ token }),
+  });
+}
+
+// Ephemeral receipt scanning / auto-fill
+export function parseReceiptEntry<C extends ParseCategory>(
+  category: C,
+  file: UploadFileAsset,
+): Promise<ParseEntryResult<C>> {
+  const formData = new FormData();
+  formData.append("category", category);
+  formData.append("file", toFormDataFile(file));
+
+  return apiJson<ParseEntryResult<C>>("/parse-entry", {
+    method: "POST",
+    body: formData,
   });
 }
 

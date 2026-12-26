@@ -8,6 +8,13 @@ import { fromError } from "zod-validation-error";
 import { uploadToSupabase, deleteFromSupabase, createSignedUrl } from "./supabase-storage";
 import { isRequestAuthenticated } from "./mobile-tokens";
 import { sendPushToUser } from "./push-notifications";
+import {
+  RECEIPT_MAX_BYTES,
+  SUPPORTED_PARSE_CATEGORIES,
+  ReceiptParseError,
+  isSupportedParseCategory,
+  parseReceiptEntry,
+} from "./receipt-parser";
 import crypto from "crypto";
 import path from "path";
 
@@ -53,6 +60,18 @@ const upload = multer({
   },
 });
 
+const receiptUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: RECEIPT_MAX_BYTES },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`File type ${file.mimetype} not allowed. Accepted: PDF, JPEG, PNG, WebP`));
+    }
+  },
+});
+
 const buildNoteSchema = z.object({
   key: z.string().min(1).max(200),
   value: z.string().max(2000),
@@ -78,6 +97,58 @@ export async function registerRoutes(
   // Non-vehicle API routes that also need auth
   app.use("/api/documents", requireAuth as RequestHandler);
   app.use("/api/notifications", requireAuth as RequestHandler);
+  app.use("/api/parse-entry", requireAuth as RequestHandler);
+
+  // Ephemeral receipt parsing (never stores uploaded image)
+  app.post("/api/parse-entry", (req, res, next) => {
+    (receiptUpload.single("file") as RequestHandler)(req, res, (err: any) => {
+      if (err) {
+        if (err.code === "LIMIT_FILE_SIZE") {
+          return res.status(413).json({
+            error: `Receipt file exceeds maximum size of ${RECEIPT_MAX_BYTES / (1024 * 1024)} MB`,
+          });
+        }
+        return res.status(400).json({ error: err.message || "Invalid upload" });
+      }
+      next();
+    });
+  }, async (req: any, res) => {
+    try {
+      const category = req.body?.category;
+      if (!isSupportedParseCategory(category)) {
+        return res.status(400).json({
+          error: `Unsupported category. Supported: ${SUPPORTED_PARSE_CATEGORIES.join(", ")}`,
+        });
+      }
+      if (!req.file) {
+        return res.status(400).json({ error: "file is required" });
+      }
+      if (!validateMagicBytes(req.file.buffer, req.file.mimetype)) {
+        return res.status(400).json({ error: "File content does not match declared type" });
+      }
+
+      const result = await parseReceiptEntry(
+        {
+          buffer: req.file.buffer,
+          mimeType: req.file.mimetype,
+          fileName: req.file.originalname,
+        },
+        category,
+      );
+      res.json(result);
+    } catch (err) {
+      if (err instanceof ReceiptParseError) {
+        return res.status(err.status).json({ error: err.message });
+      }
+      console.error("Receipt parse error:", err instanceof Error ? err.message : "unknown error");
+      res.status(500).json({ error: "Failed to parse receipt" });
+    } finally {
+      // Release ephemeral file buffer promptly after parsing.
+      if (req.file) {
+        req.file.buffer = undefined;
+      }
+    }
+  });
 
   // Vehicles
   app.get("/api/vehicles", async (req, res) => {
