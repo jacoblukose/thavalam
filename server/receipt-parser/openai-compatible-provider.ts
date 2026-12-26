@@ -1,43 +1,12 @@
-import { z } from "zod";
+import { getCategoryParserSpec } from "./categories";
 import {
   ReceiptParseError,
   type ParseCategory,
   type ParseEntryResult,
-  type ParsedFuelFields,
   type ReceiptFileInput,
+  type ReceiptParseLogEvent,
   type ReceiptParserProvider,
 } from "./types";
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-const rawFuelResponseSchema = z.object({
-  date: z.string().nullable().optional(),
-  quantity: z.union([z.number(), z.string()]).nullable().optional(),
-  totalAmount: z.union([z.number(), z.string()]).nullable().optional(),
-  odometerKm: z.union([z.number(), z.string()]).nullable().optional(),
-  fullTank: z.boolean().nullable().optional(),
-  station: z.string().nullable().optional(),
-  notes: z.string().nullable().optional(),
-  warnings: z.array(z.string()).optional(),
-});
-
-const FUEL_PROMPT = `You extract structured data from a vehicle fuel or charging receipt image/PDF.
-Return ONLY valid JSON with these keys (use null when not clearly visible):
-{
-  "date": "YYYY-MM-DD or null",
-  "quantity": number_in_liters_or_kWh_or_kg_or_null,
-  "totalAmount": final_total_paid_in_major_currency_units_or_null,
-  "odometerKm": integer_odometer_km_or_null,
-  "fullTank": boolean_or_null,
-  "station": "station name/brand or null (max 120 chars)",
-  "notes": "short extra detail like fuel grade or receipt number or null (max 300 chars)",
-  "warnings": ["short uncertainty notes if blurry or ambiguous"]
-}
-Rules:
-- Never guess missing values; return null.
-- For totalAmount, use the final net payable amount (not unit rate per liter).
-- Convert dates like "26/12/2026" or "26 Dec 2026" to ISO "2026-12-26".
-- Do not include markdown fences or extra text.`;
 
 export interface OpenAiCompatibleConfig {
   baseUrl: string;
@@ -46,13 +15,33 @@ export interface OpenAiCompatibleConfig {
   providerName: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  onLog?: (event: ReceiptParseLogEvent) => void;
 }
 
-function toFiniteNumber(value: number | string | null | undefined): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const cleaned = typeof value === "string" ? value.replace(/,/g, "").trim() : value;
-  const num = Number(cleaned);
-  return Number.isFinite(num) && num >= 0 ? num : null;
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+}
+
+function validateBaseUrl(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new ReceiptParseError("Invalid VISION_API_BASE_URL configuration", 503);
+  }
+
+  if (parsed.protocol === "https:") {
+    return rawUrl.replace(/\/+$/, "");
+  }
+  // Permit plain HTTP only for local loopback models (e.g. Ollama on localhost)
+  // so API keys and receipt images are never transmitted unencrypted over the network.
+  if (parsed.protocol === "http:" && isLoopbackHost(parsed.hostname)) {
+    return rawUrl.replace(/\/+$/, "");
+  }
+  throw new ReceiptParseError(
+    "VISION_API_BASE_URL must use https:// (http:// is allowed only for localhost)",
+    503,
+  );
 }
 
 export function extractJsonObject(text: string): string {
@@ -67,46 +56,16 @@ export function extractJsonObject(text: string): string {
   return body.slice(start, end + 1);
 }
 
-export function normalizeFuelPayload(raw: unknown): {
-  fields: ParsedFuelFields;
-  warnings: string[];
-} {
-  const parsed = rawFuelResponseSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new ReceiptParseError("Model returned invalid fuel receipt schema", 502);
-  }
+function defaultLogger(event: ReceiptParseLogEvent): void {
+  // Operational metadata only — never log receipt images, base64, API keys, or extracted PII.
+  console.info(JSON.stringify({ event: "receipt_parse", ...event }));
+}
 
-  const data = parsed.data;
-  const warnings: string[] = Array.isArray(data.warnings)
-    ? data.warnings.map((w) => w.trim()).filter(Boolean).slice(0, 5)
-    : [];
-
-  let date: string | null = null;
-  if (data.date && ISO_DATE_RE.test(data.date.trim())) {
-    date = data.date.trim();
-  } else if (data.date) {
-    warnings.push("Could not verify receipt date format.");
-  }
-
-  const quantityNum = toFiniteNumber(data.quantity);
-  const totalNum = toFiniteNumber(data.totalAmount);
-  const odoNum = toFiniteNumber(data.odometerKm);
-
-  const station = data.station?.trim() ? data.station.trim().slice(0, 120) : null;
-  const notes = data.notes?.trim() ? data.notes.trim().slice(0, 300) : null;
-
-  return {
-    fields: {
-      date,
-      amount: quantityNum !== null && quantityNum > 0 ? String(Number(quantityNum.toFixed(3))) : null,
-      cost: totalNum !== null && totalNum > 0 ? Math.round(totalNum * 100) : null,
-      odoKm: odoNum !== null && odoNum > 0 ? Math.round(odoNum) : null,
-      fullTank: typeof data.fullTank === "boolean" ? data.fullTank : null,
-      station,
-      notes,
-    },
-    warnings,
-  };
+function isTimeoutError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === "TimeoutError" || err.name === "AbortError")
+  );
 }
 
 /**
@@ -115,6 +74,9 @@ export function normalizeFuelPayload(raw: unknown): {
  * - OpenRouter:       https://openrouter.ai/api/v1  (e.g. qwen/qwen2.5-vl-72b-instruct:free)
  * - Local Ollama:     http://localhost:11434/v1     (e.g. qwen2.5vl:7b)
  * - vLLM / DeepInfra / Together / OpenAI
+ *
+ * Completely category-agnostic: delegates prompt selection and output
+ * validation/normalization to CategoryParserSpec via getCategoryParserSpec().
  */
 export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
   readonly name: string;
@@ -123,20 +85,24 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
   private readonly apiKey?: string;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
+  private readonly onLog: (event: ReceiptParseLogEvent) => void;
 
   constructor(config: OpenAiCompatibleConfig) {
     this.name = config.providerName;
     this.model = config.model;
-    this.baseUrl = config.baseUrl.replace(/\/+$/, "");
+    this.baseUrl = validateBaseUrl(config.baseUrl);
     this.apiKey = config.apiKey;
     this.timeoutMs = config.timeoutMs ?? 25_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
+    this.onLog = config.onLog ?? defaultLogger;
   }
 
-  async parse(input: ReceiptFileInput, category: ParseCategory): Promise<ParseEntryResult> {
-    if (category !== "fuel") {
-      throw new ReceiptParseError(`Unsupported category: ${category}`, 400);
-    }
+  async parse<C extends ParseCategory>(
+    input: ReceiptFileInput,
+    category: C,
+  ): Promise<ParseEntryResult<C>> {
+    const startedAt = Date.now();
+    const spec = getCategoryParserSpec(category);
 
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -147,53 +113,83 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
 
     const dataUri = `data:${input.mimeType};base64,${input.buffer.toString("base64")}`;
 
-    const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers,
-      signal: AbortSignal.timeout(this.timeoutMs),
-      body: JSON.stringify({
-        model: this.model,
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: FUEL_PROMPT },
-              { type: "image_url", image_url: { url: dataUri } },
-            ],
-          },
-        ],
-      }),
-    });
-
-    if (!res.ok) {
-      throw new ReceiptParseError(`Vision provider error (HTTP ${res.status})`, 502);
-    }
-
-    const payload = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string | null } }>;
-    };
-    const content = payload.choices?.[0]?.message?.content;
-    if (!content || typeof content !== "string") {
-      throw new ReceiptParseError("Vision provider returned an empty response", 502);
-    }
-
-    let decoded: unknown;
     try {
-      decoded = JSON.parse(extractJsonObject(content));
-    } catch (err) {
-      if (err instanceof ReceiptParseError) throw err;
-      throw new ReceiptParseError("Failed to parse JSON from vision provider", 502);
-    }
+      const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers,
+        signal: AbortSignal.timeout(this.timeoutMs),
+        body: JSON.stringify({
+          model: this.model,
+          temperature: 0,
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: spec.prompt },
+                { type: "image_url", image_url: { url: dataUri } },
+              ],
+            },
+          ],
+        }),
+      });
 
-    const normalized = normalizeFuelPayload(decoded);
-    return {
-      category,
-      provider: this.name,
-      model: this.model,
-      fields: normalized.fields,
-      warnings: normalized.warnings,
-    };
+      if (!res.ok) {
+        // Never forward raw provider response bodies to clients.
+        throw new ReceiptParseError(`Vision provider error (HTTP ${res.status})`, 502);
+      }
+
+      const payload = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string | null } }>;
+      };
+      const content = payload.choices?.[0]?.message?.content;
+      if (!content || typeof content !== "string") {
+        throw new ReceiptParseError("Vision provider returned an empty response", 502);
+      }
+
+      let decoded: unknown;
+      try {
+        decoded = JSON.parse(extractJsonObject(content));
+      } catch (err) {
+        if (err instanceof ReceiptParseError) throw err;
+        throw new ReceiptParseError("Failed to parse JSON from vision provider", 502);
+      }
+
+      const normalized = spec.normalize(decoded);
+      this.onLog({
+        category,
+        provider: this.name,
+        model: this.model,
+        durationMs: Date.now() - startedAt,
+        outcome: "ok",
+        status: 200,
+        warningCount: normalized.warnings.length,
+      });
+
+      return {
+        category,
+        provider: this.name,
+        model: this.model,
+        fields: normalized.fields,
+        warnings: normalized.warnings,
+      };
+    } catch (err) {
+      const mapped =
+        err instanceof ReceiptParseError
+          ? err
+          : isTimeoutError(err)
+            ? new ReceiptParseError("Vision provider request timed out", 504)
+            : new ReceiptParseError("Vision provider request failed", 502);
+
+      this.onLog({
+        category,
+        provider: this.name,
+        model: this.model,
+        durationMs: Date.now() - startedAt,
+        outcome: "error",
+        status: mapped.status,
+      });
+      throw mapped;
+    }
   }
 }

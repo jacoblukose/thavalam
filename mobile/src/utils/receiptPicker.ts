@@ -63,13 +63,22 @@ export async function pickReceiptFile(): Promise<UploadFileAsset | null> {
   };
 }
 
+export type ReceiptSource = "camera" | "photos" | "file";
+
+export async function pickReceiptFromSource(source: ReceiptSource): Promise<UploadFileAsset | null> {
+  if (source === "camera") return pickReceiptFromCamera();
+  if (source === "photos") return pickReceiptFromLibrary();
+  return pickReceiptFile();
+}
+
 export function promptReceiptSource(
-  onPicked: (source: "camera" | "photos" | "file") => void,
+  onPicked: (source: ReceiptSource) => void,
+  title = "Scan Fuel Receipt (max 5 MB)",
 ): void {
   if (Platform.OS === "ios") {
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        title: "Scan Fuel Receipt (max 5 MB)",
+        title,
         options: ["Take Photo", "Choose from Photos", "Pick PDF / File", "Cancel"],
         cancelButtonIndex: 3,
       },
@@ -80,7 +89,7 @@ export function promptReceiptSource(
       },
     );
   } else {
-    Alert.alert("Scan Fuel Receipt (max 5 MB)", "Choose a source", [
+    Alert.alert(title, "Choose a source", [
       { text: "Take Photo", onPress: () => onPicked("camera") },
       { text: "Photos", onPress: () => onPicked("photos") },
       { text: "PDF / File", onPress: () => onPicked("file") },

@@ -10,6 +10,7 @@ import { isRequestAuthenticated } from "./mobile-tokens";
 import { sendPushToUser } from "./push-notifications";
 import {
   RECEIPT_MAX_BYTES,
+  SUPPORTED_PARSE_CATEGORIES,
   ReceiptParseError,
   isSupportedParseCategory,
   parseReceiptEntry,
@@ -115,7 +116,9 @@ export async function registerRoutes(
     try {
       const category = req.body?.category;
       if (!isSupportedParseCategory(category)) {
-        return res.status(400).json({ error: "Unsupported category. Currently supported: fuel" });
+        return res.status(400).json({
+          error: `Unsupported category. Supported: ${SUPPORTED_PARSE_CATEGORIES.join(", ")}`,
+        });
       }
       if (!req.file) {
         return res.status(400).json({ error: "file is required" });
@@ -137,8 +140,13 @@ export async function registerRoutes(
       if (err instanceof ReceiptParseError) {
         return res.status(err.status).json({ error: err.message });
       }
-      console.error("Receipt parse error:", err);
+      console.error("Receipt parse error:", err instanceof Error ? err.message : "unknown error");
       res.status(500).json({ error: "Failed to parse receipt" });
+    } finally {
+      // Release ephemeral file buffer promptly after parsing.
+      if (req.file) {
+        req.file.buffer = undefined;
+      }
     }
   });
 

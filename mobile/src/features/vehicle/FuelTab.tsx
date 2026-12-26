@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFuelLog, deleteFuelLog, parseReceiptEntry, updateFuelLog } from "@/api";
 import type { FuelLog, Vehicle } from "@/api/types";
 import { DateField } from "@/components/DateField";
+import { ReceiptAutoFillBanner, type AutoFillSummary } from "@/components/ReceiptAutoFillBanner";
 import {
   Badge,
   Button,
@@ -25,10 +26,9 @@ import {
   todayIsoDate,
 } from "@/utils/format";
 import {
-  pickReceiptFile,
-  pickReceiptFromCamera,
-  pickReceiptFromLibrary,
+  pickReceiptFromSource,
   promptReceiptSource,
+  type ReceiptSource,
 } from "@/utils/receiptPicker";
 
 export function FuelTab({
@@ -61,10 +61,7 @@ export function FuelTab({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [autoFillInfo, setAutoFillInfo] = useState<{
-    fields: string[];
-    warnings: string[];
-  } | null>(null);
+  const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["fuelLogs", vehicleId] });
 
@@ -127,16 +124,11 @@ export function FuelTab({
     setModalOpen(true);
   };
 
-  const handleScanReceipt = async (source: "camera" | "photos" | "file") => {
+  const handleScanReceipt = async (source: ReceiptSource) => {
     setError(null);
     setAutoFillInfo(null);
     try {
-      const asset =
-        source === "camera"
-          ? await pickReceiptFromCamera()
-          : source === "photos"
-            ? await pickReceiptFromLibrary()
-            : await pickReceiptFile();
+      const asset = await pickReceiptFromSource(source);
       if (!asset) return;
 
       // Open modal immediately so user sees live progress while parsing.
@@ -191,7 +183,9 @@ export function FuelTab({
         warnings: parsed.warnings,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not scan receipt.");
+      const msg = err instanceof Error ? err.message : "Could not scan receipt.";
+      setError(msg);
+      if (!modalOpen) Alert.alert("Could not scan receipt", msg);
     } finally {
       setScanning(false);
     }
@@ -317,23 +311,7 @@ export function FuelTab({
             onPress={() => promptReceiptSource((src) => void handleScanReceipt(src))}
           />
         ) : null}
-        {autoFillInfo ? (
-          <Card style={{ borderColor: colors.primary, backgroundColor: `${colors.primary}14` }}>
-            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: "700" }}>
-              {autoFillInfo.fields.length > 0
-                ? `Auto-filled: ${autoFillInfo.fields.join(", ")}`
-                : "No fields detected — enter manually"}
-            </Text>
-            <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-              Please review and edit any field before saving.
-            </Text>
-            {autoFillInfo.warnings.map((w, i) => (
-              <Text key={i} style={{ color: colors.warning, fontSize: 12 }}>
-                • {w}
-              </Text>
-            ))}
-          </Card>
-        ) : null}
+        <ReceiptAutoFillBanner info={autoFillInfo} />
         <DateField label="Date" value={date} onChangeText={setDate} />
         <TextField label={`Quantity (${unit}) *`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
         <TextField label={`Total Cost (${currency}) *`} value={cost} onChangeText={setCost} keyboardType="decimal-pad" />

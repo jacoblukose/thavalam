@@ -109,7 +109,7 @@ export interface PushTokenInput {
   deviceName?: string | null;
 }
 
-export type ParseCategory = "fuel";
+export type ParseCategory = "fuel" | "service" | "insurance" | "pollution";
 
 export interface ParsedFuelFields {
   date: string | null;
@@ -121,10 +121,32 @@ export interface ParsedFuelFields {
   notes: string | null;
 }
 
-export interface ParseEntryResult<TFields = ParsedFuelFields> {
-  category: ParseCategory;
+export interface ParsedServiceFields {
+  title: string | null;
+  date: string | null;
+  odometerKm: number | null;
+  amount: number | null; // whole major currency units (matches serviceRecords.amount)
+  workshop: string | null;
+  items: string[];
+}
+
+export interface ParsedDocumentFields {
+  label: string | null;
+  expiryDate: string | null;
+  notes: string | null;
+}
+
+export interface ParseFieldsByCategory {
+  fuel: ParsedFuelFields;
+  service: ParsedServiceFields;
+  insurance: ParsedDocumentFields;
+  pollution: ParsedDocumentFields;
+}
+
+export interface ParseEntryResult<C extends ParseCategory = ParseCategory> {
+  category: C;
   provider: string;
   model: string;
-  fields: TFields;
+  fields: ParseFieldsByCategory[C];
   warnings: string[];
 }

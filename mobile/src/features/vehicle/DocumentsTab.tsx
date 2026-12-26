@@ -1,11 +1,18 @@
 import React, { useState } from "react";
-import { Alert, Linking, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
-import { createDocument, deleteDocument, fetchDocumentSignedUrl, updateDocument } from "@/api";
+import {
+  createDocument,
+  deleteDocument,
+  fetchDocumentSignedUrl,
+  parseReceiptEntry,
+  updateDocument,
+} from "@/api";
 import type { DocumentType, UploadFileAsset, VehicleDocument } from "@/api/types";
 import { DateField } from "@/components/DateField";
+import { ReceiptAutoFillBanner, type AutoFillSummary } from "@/components/ReceiptAutoFillBanner";
 import {
   Badge,
   Button,
@@ -20,6 +27,11 @@ import {
 } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
 import { getDocExpiryStatus, todayIsoDate } from "@/utils/format";
+import {
+  pickReceiptFromSource,
+  promptReceiptSource,
+  type ReceiptSource,
+} from "@/utils/receiptPicker";
 
 const DOC_TYPES: Array<{ value: DocumentType; label: string }> = [
   { value: "insurance", label: "Insurance" },
@@ -47,6 +59,8 @@ export function DocumentsTab({
   const [removeExistingFile, setRemoveExistingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["documents", vehicleId] });
@@ -97,6 +111,7 @@ export function DocumentsTab({
     setFile(null);
     setRemoveExistingFile(false);
     setError(null);
+    setAutoFillInfo(null);
     setModalOpen(true);
   };
 
@@ -109,7 +124,88 @@ export function DocumentsTab({
     setFile(null);
     setRemoveExistingFile(false);
     setError(null);
+    setAutoFillInfo(null);
     setModalOpen(true);
+  };
+
+  const handleScanDocument = async (targetType: DocumentType, source: ReceiptSource) => {
+    setError(null);
+    setAutoFillInfo(null);
+    try {
+      const asset = await pickReceiptFromSource(source);
+      if (!asset) return;
+
+      if (!modalOpen) {
+        setEditing(null);
+        setDocType(targetType);
+        setLabel("");
+        setExpiryDate(todayIsoDate());
+        setNotes("");
+        setRemoveExistingFile(false);
+        setModalOpen(true);
+      }
+
+      // Reuse the scanned asset as the attachment so the user doesn't pick it twice.
+      setFile(asset);
+      setRemoveExistingFile(false);
+      setScanning(true);
+
+      const category = targetType === "puc" ? "pollution" : "insurance";
+      const parsed = await parseReceiptEntry(category, asset);
+      const filled: string[] = [];
+
+      if (parsed.fields.label) {
+        setLabel(parsed.fields.label);
+        filled.push("label");
+      }
+      if (parsed.fields.expiryDate) {
+        setExpiryDate(parsed.fields.expiryDate);
+        filled.push("expiry date");
+      }
+      if (parsed.fields.notes) {
+        setNotes(parsed.fields.notes);
+        filled.push("notes");
+      }
+
+      triggerSuccessHaptic();
+      setAutoFillInfo({ fields: filled, warnings: parsed.warnings });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not scan document.";
+      setError(msg);
+      if (!modalOpen) Alert.alert("Could not scan document", msg);
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const promptScanDocumentType = () => {
+    const pickSource = (targetType: DocumentType) => {
+      const title =
+        targetType === "puc"
+          ? "Scan PUC Certificate (max 5 MB)"
+          : "Scan Insurance Policy (max 5 MB)";
+      promptReceiptSource((src) => void handleScanDocument(targetType, src), title);
+    };
+
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          title: "Scan Document to Auto-fill",
+          options: ["Insurance Policy", "PUC Certificate", "Cancel"],
+          cancelButtonIndex: 2,
+        },
+        (idx) => {
+          if (idx === 0) pickSource("insurance");
+          else if (idx === 1) pickSource("puc");
+        },
+      );
+    } else {
+      Alert.alert("Scan Document to Auto-fill", "Select document type", [
+        { text: "Insurance Policy", onPress: () => pickSource("insurance") },
+        { text: "PUC Certificate", onPress: () => pickSource("puc") },
+        { text: "Cancel", style: "cancel" },
+      ]);
+    }
   };
 
   const pickFromCamera = async () => {
@@ -196,7 +292,18 @@ export function DocumentsTab({
 
   return (
     <View style={styles.container}>
-      {isOwner ? <Button label="+ Upload Document" onPress={openAdd} /> : null}
+      {isOwner ? (
+        <View style={styles.topActions}>
+          <Button label="+ Upload Doc" onPress={openAdd} style={{ flex: 1 }} />
+          <Button
+            label="Scan Doc"
+            variant="secondary"
+            loading={scanning}
+            onPress={promptScanDocumentType}
+            style={{ flex: 1 }}
+          />
+        </View>
+      ) : null}
 
       {documents.length === 0 ? (
         <EmptyState
@@ -263,6 +370,27 @@ export function DocumentsTab({
       >
         <ErrorBanner message={error} />
         <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
+        {!editing ? (
+          <Button
+            label={
+              scanning
+                ? "Reading document..."
+                : `Auto-fill from ${docType === "puc" ? "PUC" : "Insurance"} (max 5 MB)`
+            }
+            variant="secondary"
+            loading={scanning}
+            disabled={scanning}
+            onPress={() =>
+              promptReceiptSource(
+                (src) => void handleScanDocument(docType, src),
+                docType === "puc"
+                  ? "Scan PUC Certificate (max 5 MB)"
+                  : "Scan Insurance Policy (max 5 MB)",
+              )
+            }
+          />
+        ) : null}
+        <ReceiptAutoFillBanner info={autoFillInfo} />
         <TextField label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Policy #12345" />
         <DateField label="Expiry Date *" value={expiryDate} onChangeText={setExpiryDate} presets="expiry" />
         <TextField label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Optional" />
@@ -310,6 +438,7 @@ export function DocumentsTab({
 
 const styles = StyleSheet.create({
   container: { gap: 12 },
+  topActions: { flexDirection: "row", gap: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
   rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
   title: { fontSize: 16, fontWeight: "700" },

@@ -313,10 +313,10 @@ export function unregisterPushToken(token: string): Promise<void> {
 }
 
 // Ephemeral receipt scanning / auto-fill
-export function parseReceiptEntry(
-  category: ParseCategory,
+export function parseReceiptEntry<C extends ParseCategory>(
+  category: C,
   file: UploadFileAsset,
-): Promise<ParseEntryResult> {
+): Promise<ParseEntryResult<C>> {
   const formData = new FormData();
   formData.append("category", category);
   formData.append("file", {
@@ -325,7 +325,7 @@ export function parseReceiptEntry(
     type: file.mimeType,
   } as unknown as Blob);
 
-  return apiJson<ParseEntryResult>("/parse-entry", {
+  return apiJson<ParseEntryResult<C>>("/parse-entry", {
     method: "POST",
     body: formData,
   });

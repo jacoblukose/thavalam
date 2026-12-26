@@ -1067,7 +1067,9 @@ describe("Signed document URL and push token routes", () => {
           // Unsupported category
           const fdBadCat = new FormData();
           fdBadCat.append("category", "invoice");
-          expect((await fetch(`${base}/api/parse-entry`, { method: "POST", body: fdBadCat })).status).toBe(400);
+          const badCatRes = await fetch(`${base}/api/parse-entry`, { method: "POST", body: fdBadCat });
+          expect(badCatRes.status).toBe(400);
+          expect((await badCatRes.json()).error).toContain("service, insurance, pollution");
 
           // Missing file
           const fdNoFile = new FormData();
@@ -1094,26 +1096,35 @@ describe("Signed document URL and push token routes", () => {
           fdBig.append("file", new Blob([bigBuf], { type: "image/jpeg" }), "huge.jpg");
           expect((await fetch(`${base}/api/parse-entry`, { method: "POST", body: fdBig })).status).toBe(413);
 
-          // Valid parse via pluggable provider
+          // Valid parse via pluggable provider across fuel, service, insurance, and pollution
+          const parseSpy = vi.fn(async (_input: any, category: string) => ({
+            category: category as any,
+            provider: "mock",
+            model: "mock-vl",
+            fields:
+              category === "fuel"
+                ? { date: "2026-12-26", amount: "5.5", cost: 55000, odoKm: 12000, fullTank: true, station: "BPCL", notes: null }
+                : category === "service"
+                  ? { title: "10k Service", date: "2026-12-26", odometerKm: 10000, amount: 4500, workshop: "Moto Care", items: ["Oil"] }
+                  : { label: "Doc #123", expiryDate: "2027-12-26", notes: "Valid" },
+            warnings: [],
+          }));
           setReceiptParserProvider({
             name: "mock",
             model: "mock-vl",
-            parse: async () => ({
-              category: "fuel",
-              provider: "mock",
-              model: "mock-vl",
-              fields: { date: "2026-12-26", amount: "5.5", cost: 55000, odoKm: 12000, fullTank: true, station: "BPCL", notes: null },
-              warnings: [],
-            }),
+            parse: parseSpy,
           });
-          const fdOk = new FormData();
-          fdOk.append("category", "fuel");
-          fdOk.append("file", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "bill.jpg");
-          const okRes = await fetch(`${base}/api/parse-entry`, { method: "POST", body: fdOk });
-          expect(okRes.status).toBe(200);
-          const okJson = await okRes.json();
-          expect(okJson.fields.cost).toBe(55000);
-          expect(okJson.provider).toBe("mock");
+          for (const category of ["fuel", "service", "insurance", "pollution"] as const) {
+            const fdOk = new FormData();
+            fdOk.append("category", category);
+            fdOk.append("file", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "bill.jpg");
+            const okRes = await fetch(`${base}/api/parse-entry`, { method: "POST", body: fdOk });
+            expect(okRes.status).toBe(200);
+            const okJson = await okRes.json();
+            expect(okJson.category).toBe(category);
+            expect(okJson.provider).toBe("mock");
+          }
+          expect(parseSpy).toHaveBeenCalledTimes(4);
 
           // Provider 503 error
           setReceiptParserProvider({

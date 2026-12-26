@@ -2,15 +2,19 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   OpenAiCompatibleReceiptProvider,
   ReceiptParseError,
+  getCategoryParserSpec,
   getReceiptParserProvider,
   isSupportedParseCategory,
   parseReceiptEntry,
   setReceiptParserProvider,
 } from "../server/receipt-parser";
 import {
-  extractJsonObject,
-  normalizeFuelPayload,
-} from "../server/receipt-parser/openai-compatible-provider";
+  fuelParserSpec,
+  insuranceParserSpec,
+  pollutionParserSpec,
+  serviceParserSpec,
+} from "../server/receipt-parser/categories";
+import { extractJsonObject } from "../server/receipt-parser/openai-compatible-provider";
 
 const origEnv = { ...process.env };
 
@@ -26,8 +30,8 @@ describe("receipt-parser", () => {
     expect(() => extractJsonObject("not json at all")).toThrow(ReceiptParseError);
   });
 
-  it("normalizes fuel payload into minor currency units and warns on invalid dates", () => {
-    const ok = normalizeFuelPayload({
+  it("normalizes fuel payload into minor currency units, validates calendar dates, and caps out-of-range values", () => {
+    const ok = fuelParserSpec.normalize({
       date: "2026-12-26",
       quantity: "12.500",
       totalAmount: "1,234.56",
@@ -35,7 +39,7 @@ describe("receipt-parser", () => {
       fullTank: true,
       station: "  IndianOil  ",
       notes: "XP95",
-      warnings: ["slightly blurry"],
+      warnings: ["  slightly blurry  "],
     });
     expect(ok.fields).toEqual({
       date: "2026-12-26",
@@ -48,20 +52,90 @@ describe("receipt-parser", () => {
     });
     expect(ok.warnings).toEqual(["slightly blurry"]);
 
-    const badDate = normalizeFuelPayload({
-      date: "26/12/2026",
+    const bad = fuelParserSpec.normalize({
+      date: "2026-02-31", // invalid calendar date
       quantity: -5,
-      totalAmount: "abc",
+      totalAmount: 999_999_999_999, // exceeds max cap
+      odometerKm: "abc",
+      station: "   ",
     });
-    expect(badDate.fields.date).toBeNull();
-    expect(badDate.fields.amount).toBeNull();
-    expect(badDate.fields.cost).toBeNull();
-    expect(badDate.warnings).toContain("Could not verify receipt date format.");
+    expect(bad.fields.date).toBeNull();
+    expect(bad.fields.amount).toBeNull();
+    expect(bad.fields.cost).toBeNull();
+    expect(bad.fields.odoKm).toBeNull();
+    expect(bad.fields.station).toBeNull();
+    expect(bad.warnings).toContain("Could not verify receipt date format.");
+    expect(bad.warnings).toContain("Ignored out-of-range total amount.");
 
-    expect(() => normalizeFuelPayload({ warnings: "bad" })).toThrow(ReceiptParseError);
+    expect(() => fuelParserSpec.normalize({ warnings: "bad" })).toThrow(ReceiptParseError);
   });
 
-  it("calls OpenAI-compatible chat completions endpoint and returns structured fields", async () => {
+  it("normalizes service bills in whole major currency units with bounded items", () => {
+    const res = serviceParserSpec.normalize({
+      title: "  10,000 km Periodic Service  ",
+      date: "2026-12-20",
+      odometerKm: "10250",
+      totalAmount: "4,599.60",
+      workshop: "Authorized Moto Care",
+      items: ["Engine oil", "   ", "Oil filter", "Chain lube"],
+      warnings: [],
+    });
+    expect(res.fields).toEqual({
+      title: "10,000 km Periodic Service",
+      date: "2026-12-20",
+      odometerKm: 10250,
+      amount: 4600, // whole major units (matches serviceRecords.amount)
+      workshop: "Authorized Moto Care",
+      items: ["Engine oil", "Oil filter", "Chain lube"],
+    });
+    expect(res.warnings).toEqual([]);
+
+    const emptyItems = serviceParserSpec.normalize({
+      title: "Inspection",
+      date: "2026-13-01",
+      totalAmount: 0,
+      items: null,
+    });
+    expect(emptyItems.fields.date).toBeNull();
+    expect(emptyItems.fields.amount).toBe(0);
+    expect(emptyItems.fields.items).toEqual([]);
+    expect(emptyItems.warnings).toContain("Could not verify service date format.");
+
+    expect(() => serviceParserSpec.normalize({ items: "not-an-array" })).toThrow(ReceiptParseError);
+  });
+
+  it("normalizes insurance and pollution certificates and warns when expiry date is missing", () => {
+    const ins = insuranceParserSpec.normalize({
+      label: "HDFC Ergo #23110099",
+      expiryDate: "2027-12-25",
+      notes: "Comprehensive, IDV 120000",
+    });
+    expect(ins.fields).toEqual({
+      label: "HDFC Ergo #23110099",
+      expiryDate: "2027-12-25",
+      notes: "Comprehensive, IDV 120000",
+    });
+    expect(ins.warnings).toEqual([]);
+
+    const pucMissing = pollutionParserSpec.normalize({
+      label: "PUC #KL01-9988",
+      expiryDate: null,
+      notes: "Pass, CO 0.12%",
+    });
+    expect(pucMissing.fields.expiryDate).toBeNull();
+    expect(pucMissing.warnings).toContain("Expiry date not clearly detected — please verify manually.");
+
+    // Caps warnings at 5 even when expiry date is missing
+    const capped = insuranceParserSpec.normalize({
+      warnings: ["w1", "w2", "w3", "w4", "w5", "w6"],
+    });
+    expect(capped.warnings).toHaveLength(5);
+
+    expect(() => pollutionParserSpec.normalize({ expiryDate: 12345 })).toThrow(ReceiptParseError);
+  });
+
+  it("calls OpenAI-compatible endpoint for all categories and emits PII-free operational logs", async () => {
+    const logs: unknown[] = [];
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
       const headers = init?.headers as Record<string, string>;
       expect(headers.Authorization).toBe("Bearer test-key");
@@ -74,13 +148,9 @@ describe("receipt-parser", () => {
             {
               message: {
                 content: JSON.stringify({
-                  date: "2026-12-26",
-                  quantity: 5.2,
-                  totalAmount: 550.25,
-                  odometerKm: 18400,
-                  fullTank: true,
-                  station: "Shell",
-                  notes: "V-Power",
+                  label: "Tata AIG #9988",
+                  expiryDate: "2027-11-30",
+                  notes: "Third-party",
                 }),
               },
             },
@@ -96,21 +166,38 @@ describe("receipt-parser", () => {
       model: "qwen/qwen2.5-vl-72b-instruct:free",
       providerName: "openrouter",
       fetchImpl: fetchMock as unknown as typeof fetch,
+      onLog: (event) => logs.push(event),
     });
 
     const result = await provider.parse(
       { buffer: Buffer.from([0xff, 0xd8, 0xff]), mimeType: "image/jpeg" },
-      "fuel",
+      "insurance",
     );
-    expect(result.provider).toBe("openrouter");
-    expect(result.model).toBe("qwen/qwen2.5-vl-72b-instruct:free");
-    expect(result.fields.cost).toBe(55025);
-    expect(result.fields.amount).toBe("5.2");
-    expect(result.fields.station).toBe("Shell");
+    expect(result.category).toBe("insurance");
+    expect(result.fields.expiryDate).toBe("2027-11-30");
+    expect(result.fields.label).toBe("Tata AIG #9988");
+    expect(logs).toHaveLength(1);
+    const logStr = JSON.stringify(logs[0]);
+    expect(logStr).toContain('"outcome":"ok"');
+    expect(logStr).not.toContain("Tata AIG"); // no PII in logs
+    expect(logStr).not.toContain("test-key"); // no secrets in logs
   });
 
-  it("handles provider HTTP errors, empty content, invalid JSON, and unsupported category", async () => {
-    const base = { baseUrl: "http://localhost:11434/v1", model: "qwen2.5vl:7b", providerName: "ollama" };
+  it("enforces HTTPS for remote URLs, handles errors/timeouts cleanly, and avoids leaking provider bodies", async () => {
+    expect(
+      () => new OpenAiCompatibleReceiptProvider({ baseUrl: "http://example.com/v1", model: "m", providerName: "x" }),
+    ).toThrow(/https/i);
+    expect(
+      () => new OpenAiCompatibleReceiptProvider({ baseUrl: "not-a-url", model: "m", providerName: "x" }),
+    ).toThrow(/Invalid VISION_API_BASE_URL/i);
+
+    const silentLog = () => {};
+    const base = {
+      baseUrl: "http://localhost:11434/v1",
+      model: "qwen2.5vl:7b",
+      providerName: "ollama",
+      onLog: silentLog,
+    };
 
     const unsupported = new OpenAiCompatibleReceiptProvider(base);
     await expect(
@@ -119,9 +206,11 @@ describe("receipt-parser", () => {
 
     const errHttp = new OpenAiCompatibleReceiptProvider({
       ...base,
-      fetchImpl: async () => new Response("err", { status: 429 }),
+      fetchImpl: async () => new Response("secret-internal-provider-detail", { status: 429 }),
     });
-    await expect(errHttp.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "fuel")).rejects.toThrow(/429/);
+    await expect(errHttp.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "fuel")).rejects.toThrow(
+      "Vision provider error (HTTP 429)",
+    );
 
     const emptyRes = new OpenAiCompatibleReceiptProvider({
       ...base,
@@ -142,22 +231,46 @@ describe("receipt-parser", () => {
         new Response(JSON.stringify({ choices: [{ message: { content: "no json here" } }] }), { status: 200 }),
     });
     await expect(noJson.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "fuel")).rejects.toThrow(/json object/i);
+
+    const timeoutProvider = new OpenAiCompatibleReceiptProvider({
+      ...base,
+      fetchImpl: async () => {
+        const err = new Error("aborted");
+        err.name = "TimeoutError";
+        throw err;
+      },
+    });
+    await expect(
+      timeoutProvider.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "service"),
+    ).rejects.toMatchObject({ status: 504 });
+
+    const netErrProvider = new OpenAiCompatibleReceiptProvider({
+      ...base,
+      fetchImpl: async () => {
+        throw new TypeError("socket hang up");
+      },
+    });
+    await expect(
+      netErrProvider.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "pollution"),
+    ).rejects.toMatchObject({ status: 502 });
   });
 
-  it("selects provider from env vars, allows local Ollama without key, and supports custom provider injection", async () => {
+  it("selects provider from env vars, validates category specs, and supports custom provider injection", async () => {
     delete process.env.VISION_API_KEY;
     delete process.env.GEMINI_API_KEY;
     delete process.env.VISION_API_BASE_URL;
     delete process.env.VISION_PROVIDER_NAME;
+    delete process.env.VISION_TIMEOUT_MS;
 
     expect(() => getReceiptParserProvider()).toThrow(/VISION_API_KEY/);
 
     process.env.VISION_API_BASE_URL = "http://localhost:11434/v1";
-    const localProvider = getReceiptParserProvider();
-    expect(localProvider.name).toBe("ollama");
+    process.env.VISION_TIMEOUT_MS = "120000"; // clamped to 60s
+    expect(getReceiptParserProvider().name).toBe("ollama");
 
     process.env.VISION_API_BASE_URL = "https://openrouter.ai/api/v1";
     process.env.VISION_API_KEY = "sk-test";
+    process.env.VISION_TIMEOUT_MS = "1000"; // clamped to 5s
     expect(getReceiptParserProvider().name).toBe("openrouter");
 
     process.env.VISION_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
@@ -166,25 +279,31 @@ describe("receipt-parser", () => {
     process.env.VISION_PROVIDER_NAME = "custom-vllm";
     expect(getReceiptParserProvider().name).toBe("custom-vllm");
 
-    process.env.VISION_API_BASE_URL = "not-a-url";
+    process.env.VISION_API_BASE_URL = "https://my-vllm.example.com/v1";
     delete process.env.VISION_PROVIDER_NAME;
     expect(getReceiptParserProvider().name).toBe("openai-compatible");
 
-    expect(isSupportedParseCategory("fuel")).toBe(true);
+    process.env.VISION_API_BASE_URL = "not-a-url";
+    expect(() => getReceiptParserProvider()).toThrow(/Invalid VISION_API_BASE_URL/i);
+
+    for (const cat of ["fuel", "service", "insurance", "pollution"] as const) {
+      expect(isSupportedParseCategory(cat)).toBe(true);
+      expect(getCategoryParserSpec(cat).category).toBe(cat);
+    }
     expect(isSupportedParseCategory("other")).toBe(false);
 
     const customResult = {
-      category: "fuel" as const,
+      category: "service" as const,
       provider: "mock",
       model: "mock-vl",
-      fields: { date: "2026-12-26", amount: "10", cost: 100000, odoKm: 5000, fullTank: true, station: "HP", notes: null },
+      fields: { title: "Oil change", date: "2026-12-26", odometerKm: 5000, amount: 2500, workshop: "ABC", items: ["Oil"] },
       warnings: [],
     };
     setReceiptParserProvider({
       name: "mock",
       model: "mock-vl",
-      parse: async () => customResult,
+      parse: async () => customResult as any,
     });
-    expect(await parseReceiptEntry({ buffer: Buffer.from("a"), mimeType: "image/png" }, "fuel")).toEqual(customResult);
+    expect(await parseReceiptEntry({ buffer: Buffer.from("a"), mimeType: "image/png" }, "service")).toEqual(customResult);
   });
 });
