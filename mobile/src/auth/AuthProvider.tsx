@@ -4,6 +4,7 @@ import { fetchCurrentUser, logout as apiLogout } from "@/api";
 import { setUnauthorizedHandler } from "@/api/client";
 import type { AuthUser } from "@/api/types";
 import { clearStoredToken, getStoredToken, setStoredToken } from "./token-store";
+import { unregisterStoredPushToken } from "@/notifications/usePushNotifications";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -63,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
+      await unregisterStoredPushToken();
       await apiLogout();
     } catch {
       // Clear local session even if server logout fails offline.

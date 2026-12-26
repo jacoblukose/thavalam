@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Switch, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFuelLog, deleteFuelLog, updateFuelLog } from "@/api";
 import type { FuelLog, Vehicle } from "@/api/types";
+import { DateField } from "@/components/DateField";
 import {
   Badge,
   Button,
@@ -205,7 +206,7 @@ export function FuelTab({
         onClose={() => setModalOpen(false)}
       >
         <ErrorBanner message={error} />
-        <TextField label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+        <DateField label="Date" value={date} onChangeText={setDate} />
         <TextField label={`Quantity (${unit}) *`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
         <TextField label={`Total Cost (${currency}) *`} value={cost} onChangeText={setCost} keyboardType="decimal-pad" />
         <TextField label="Odometer (km) *" value={odoKm} onChangeText={setOdoKm} keyboardType="number-pad" />

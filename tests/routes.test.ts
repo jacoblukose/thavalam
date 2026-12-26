@@ -36,6 +36,7 @@ vi.mock("../server/storage", () => ({
     clearNotifications: vi.fn(),
     upsertPushToken: vi.fn(),
     deletePushToken: vi.fn(),
+    getPushTokensForUser: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -421,13 +422,15 @@ describe("Sharing routes", () => {
     expect(res.body.error).toContain("yourself");
   });
 
-  it("POST share succeeds for valid target user", async () => {
+  it("POST share succeeds for valid target user and tolerates push errors", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const targetUser = { id: "user-2", email: "other@test.com", name: "Other", picture: null };
     mockStorage.isVehicleOwner.mockResolvedValue(true);
     mockStorage.findUserByEmail.mockResolvedValue(targetUser);
     mockStorage.shareVehicle.mockResolvedValue({ vehicleId: "v1", userId: "user-2" });
     mockStorage.getVehicle.mockResolvedValue({ id: "v1", nickname: "Bike", model: "Honda" });
     mockStorage.createNotification.mockResolvedValue({});
+    mockStorage.getPushTokensForUser.mockRejectedValueOnce(new Error("push down"));
 
     const app = buildApp();
     const res = await request(app, "POST", "/api/vehicles/v1/shares", {
@@ -435,6 +438,8 @@ describe("Sharing routes", () => {
     });
     expect(res.status).toBe(201);
     expect(res.body.email).toBe("other@test.com");
+    await new Promise((r) => setTimeout(r, 10));
+    errSpy.mockRestore();
   });
 
   it("POST share returns 404 for unknown email", async () => {
