@@ -1088,8 +1088,8 @@ describe("Signed document URL and push token routes", () => {
           fdBadBytes.append("file", new Blob([new Uint8Array([0x00, 0x01, 0x02, 0x03])], { type: "image/jpeg" }), "fake.jpg");
           expect((await fetch(`${base}/api/parse-entry`, { method: "POST", body: fdBadBytes })).status).toBe(400);
 
-          // Over 50 MB size limit -> 413
-          const bigBuf = new Uint8Array(50 * 1024 * 1024 + 10);
+          // Over 10 MB size limit -> 413
+          const bigBuf = new Uint8Array(10 * 1024 * 1024 + 10);
           bigBuf.set([0xff, 0xd8, 0xff]);
           const fdBig = new FormData();
           fdBig.append("category", "fuel");

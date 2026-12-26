@@ -199,7 +199,7 @@ export function ServicesTab({
             onPress={() =>
               promptReceiptSource(
                 (src) => void handleScanBill(src),
-                "Scan Service Bill (max 50 MB)",
+                "Scan Service Bill (max 10 MB)",
               )
             }
             style={{ flex: 1 }}
@@ -250,14 +250,14 @@ export function ServicesTab({
         <ErrorBanner message={error} />
         {!editing ? (
           <Button
-            label={scanning ? "Reading bill..." : "Auto-fill from Bill (max 50 MB)"}
+            label={scanning ? "Reading bill..." : "Auto-fill from Bill (max 10 MB)"}
             variant="secondary"
             loading={scanning}
             disabled={scanning}
             onPress={() =>
               promptReceiptSource(
                 (src) => void handleScanBill(src),
-                "Scan Service Bill (max 50 MB)",
+                "Scan Service Bill (max 10 MB)",
               )
             }
           />

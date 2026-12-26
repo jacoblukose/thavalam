@@ -182,8 +182,8 @@ export function DocumentsTab({
     const pickSource = (targetType: DocumentType) => {
       const title =
         targetType === "puc"
-          ? "Scan PUC Certificate (max 50 MB)"
-          : "Scan Insurance Policy (max 50 MB)";
+          ? "Scan PUC Certificate (max 10 MB)"
+          : "Scan Insurance Policy (max 10 MB)";
       promptReceiptSource((src) => void handleScanDocument(targetType, src), title);
     };
 
@@ -375,7 +375,7 @@ export function DocumentsTab({
             label={
               scanning
                 ? "Reading document..."
-                : `Auto-fill from ${docType === "puc" ? "PUC" : "Insurance"} (max 50 MB)`
+                : `Auto-fill from ${docType === "puc" ? "PUC" : "Insurance"} (max 10 MB)`
             }
             variant="secondary"
             loading={scanning}
@@ -384,8 +384,8 @@ export function DocumentsTab({
               promptReceiptSource(
                 (src) => void handleScanDocument(docType, src),
                 docType === "puc"
-                  ? "Scan PUC Certificate (max 50 MB)"
-                  : "Scan Insurance Policy (max 50 MB)",
+                  ? "Scan PUC Certificate (max 10 MB)"
+                  : "Scan Insurance Policy (max 10 MB)",
               )
             }
           />

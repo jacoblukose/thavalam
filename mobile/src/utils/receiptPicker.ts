@@ -1,14 +1,62 @@
 import { ActionSheetIOS, Alert, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { File } from "expo-file-system";
 import type { UploadFileAsset } from "@/api/types";
 
-export const MAX_RECEIPT_MB = 50;
-export const MAX_RECEIPT_BYTES = MAX_RECEIPT_MB * 1024 * 1024; // 50 MB max upload
+export const MAX_RECEIPT_MB = 10;
+export const MAX_RECEIPT_BYTES = MAX_RECEIPT_MB * 1024 * 1024; // 10 MB max upload (after on-device compression)
+const MAX_IMAGE_DIMENSION = 1600; // crisp for receipts/docs while keeping JPEGs ~250-600 KB
+const JPEG_COMPRESS_QUALITY = 0.72;
+
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|heic|heif)$/i;
 
 function assertWithinLimit(fileSize: number | undefined | null): void {
   if (typeof fileSize === "number" && fileSize > MAX_RECEIPT_BYTES) {
-    throw new Error(`Receipt file exceeds the ${MAX_RECEIPT_MB} MB limit. Try a smaller file.`);
+    throw new Error(`File exceeds the ${MAX_RECEIPT_MB} MB limit. Try a smaller file or lower-resolution scan.`);
+  }
+}
+
+function isImageAsset(mimeType: string | undefined, name: string): boolean {
+  if (mimeType?.startsWith("image/")) return true;
+  return IMAGE_EXT_RE.test(name);
+}
+
+function toJpegFileName(originalName: string): string {
+  const base = originalName.replace(/\.[^/.]+$/, "") || `receipt-${Date.now()}`;
+  return `${base}.jpg`;
+}
+
+/**
+ * Downsamples (while decoding to avoid OOM on 48 MP photos) and re-encodes
+ * any picked image — including iOS HEIC/HEIF — to a compact JPEG.
+ */
+async function compressImageForUpload(
+  uri: string,
+  originalName: string,
+): Promise<UploadFileAsset> {
+  const context = ImageManipulator.manipulate(uri, {
+    maxWidth: MAX_IMAGE_DIMENSION,
+    maxHeight: MAX_IMAGE_DIMENSION,
+  });
+  let rendered: Awaited<ReturnType<typeof context.renderAsync>> | null = null;
+  try {
+    rendered = await context.renderAsync();
+    const saved = await rendered.saveAsync({
+      format: SaveFormat.JPEG,
+      compress: JPEG_COMPRESS_QUALITY,
+    });
+    const size = new File(saved.uri).size;
+    assertWithinLimit(size);
+    return {
+      uri: saved.uri,
+      name: toJpegFileName(originalName),
+      mimeType: "image/jpeg",
+    };
+  } finally {
+    rendered?.release?.();
+    context.release?.();
   }
 }
 
@@ -18,16 +66,14 @@ export async function pickReceiptFromCamera(): Promise<UploadFileAsset | null> {
     throw new Error("Camera permission is required to scan receipts.");
   }
   const result = await ImagePicker.launchCameraAsync({
-    quality: 0.7, // keeps receipts crisp while reducing upload size
+    quality: 0.9, // on-device manipulator performs uniform downsampling & JPEG compression
   });
   if (result.canceled || !result.assets[0]) return null;
   const asset = result.assets[0];
-  assertWithinLimit(asset.fileSize);
-  return {
-    uri: asset.uri,
-    name: asset.fileName || `receipt-${Date.now()}.jpg`,
-    mimeType: asset.mimeType || "image/jpeg",
-  };
+  return compressImageForUpload(
+    asset.uri,
+    asset.fileName || `receipt-${Date.now()}.jpg`,
+  );
 }
 
 export async function pickReceiptFromLibrary(): Promise<UploadFileAsset | null> {
@@ -36,26 +82,34 @@ export async function pickReceiptFromLibrary(): Promise<UploadFileAsset | null> 
     throw new Error("Photo Library permission is required to pick a receipt.");
   }
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ImagePicker.MediaTypeOptions.Images,
-    quality: 0.7,
+    mediaTypes: ["images"],
+    quality: 0.9,
   });
   if (result.canceled || !result.assets[0]) return null;
   const asset = result.assets[0];
-  assertWithinLimit(asset.fileSize);
-  return {
-    uri: asset.uri,
-    name: asset.fileName || `receipt-${Date.now()}.jpg`,
-    mimeType: asset.mimeType || "image/jpeg",
-  };
+  return compressImageForUpload(
+    asset.uri,
+    asset.fileName || `receipt-${Date.now()}.jpg`,
+  );
 }
 
 export async function pickReceiptFile(): Promise<UploadFileAsset | null> {
   const result = await DocumentPicker.getDocumentAsync({
-    type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+    type: [
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+    ],
     copyToCacheDirectory: true,
   });
   if (result.canceled || !result.assets[0]) return null;
   const asset = result.assets[0];
+  if (isImageAsset(asset.mimeType, asset.name)) {
+    return compressImageForUpload(asset.uri, asset.name);
+  }
   assertWithinLimit(asset.size);
   return {
     uri: asset.uri,
