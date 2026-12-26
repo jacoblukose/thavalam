@@ -1,7 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Vehicle } from "@/api/types";
-import { Badge, Card } from "@/components/ui";
+import { VehicleIcon } from "@/components/VehicleIcon";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, getServiceSummary } from "@/utils/format";
 
@@ -18,123 +18,156 @@ export function VehicleCard({
 }) {
   const { colors } = useTheme();
   const service = getServiceSummary(vehicle);
+  const healthColor =
+    vehicle.health >= 70
+      ? colors.success
+      : vehicle.health >= 40
+        ? colors.warning
+        : colors.danger;
+  const serviceColor =
+    service.tone === "danger"
+      ? colors.danger
+      : service.tone === "warning"
+        ? colors.warning
+        : colors.textMuted;
 
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
-      <Card>
-        <View style={styles.header}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-              {vehicle.nickname}
-            </Text>
-            <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
-              {vehicle.model} • {vehicle.year}
-            </Text>
-          </View>
-          <View style={styles.badges}>
-            {!isOwner ? <Badge label="Shared" tone="primary" /> : null}
-            {vehicle.status !== "owned" ? (
-              <Badge label={vehicle.status.toUpperCase()} tone="neutral" />
-            ) : null}
-          </View>
-        </View>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tile,
+        {
+          backgroundColor: colors.surface,
+          borderColor: urgentDocCount > 0 ? `${colors.warning}55` : colors.border,
+          opacity: pressed ? 0.8 : 1,
+        },
+      ]}
+    >
+      <VehicleIcon vehicle={vehicle} color={healthColor} size={44} />
 
-        <View style={styles.metrics}>
-          <View>
-            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Odometer</Text>
-            <Text style={[styles.metricValue, { color: colors.text }]}>{formatKm(vehicle.odoKm)}</Text>
-          </View>
-          <View>
-            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Fuel</Text>
-            <Text style={[styles.metricValue, { color: colors.text }]}>
-              {vehicle.fuelType.toUpperCase()}
+      <View style={styles.body}>
+        <View style={styles.topLine}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            {vehicle.nickname}
+          </Text>
+          {!isOwner ? (
+            <Text style={[styles.tag, { color: colors.primary, backgroundColor: `${colors.primary}1F` }]}>
+              Shared
             </Text>
-          </View>
-          <View>
-            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Health</Text>
-            <Text style={[styles.metricValue, { color: colors.text }]}>{vehicle.health}%</Text>
-          </View>
-        </View>
-
-        <View style={[styles.healthTrack, { backgroundColor: colors.surfaceElevated }]}>
-          <View
-            style={[
-              styles.healthFill,
-              {
-                width: `${Math.max(0, Math.min(100, vehicle.health))}%`,
-                backgroundColor:
-                  vehicle.health >= 70
-                    ? colors.success
-                    : vehicle.health >= 40
-                      ? colors.warning
-                      : colors.danger,
-              },
-            ]}
-          />
-        </View>
-
-        <View style={styles.footer}>
-          <Badge label={service.label} tone={service.tone} />
+          ) : null}
+          {vehicle.status !== "owned" ? (
+            <Text style={[styles.tag, { color: colors.textMuted, backgroundColor: colors.surfaceElevated }]}>
+              {vehicle.status.toUpperCase()}
+            </Text>
+          ) : null}
           {urgentDocCount > 0 ? (
-            <Badge
-              label={`${urgentDocCount} doc ${urgentDocCount === 1 ? "alert" : "alerts"}`}
-              tone="danger"
-            />
+            <View style={[styles.alertPill, { backgroundColor: `${colors.danger}22` }]}>
+              <Text style={[styles.alertText, { color: colors.danger }]}>! {urgentDocCount}</Text>
+            </View>
           ) : null}
         </View>
-      </Card>
+
+        <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
+          {vehicle.model} · {vehicle.year} · {formatKm(vehicle.odoKm)} · {vehicle.fuelType.toUpperCase()}
+        </Text>
+
+        <View style={styles.bottomLine}>
+          <View style={[styles.healthTrack, { backgroundColor: colors.surfaceElevated }]}>
+            <View
+              style={[
+                styles.healthFill,
+                {
+                  width: `${Math.max(0, Math.min(100, vehicle.health))}%`,
+                  backgroundColor: healthColor,
+                },
+              ]}
+            />
+          </View>
+          <Text style={[styles.healthPct, { color: healthColor }]}>{vehicle.health}%</Text>
+          <Text style={[styles.serviceText, { color: serviceColor }]} numberOfLines={1}>
+            {service.label.replace("Next service at ", "Svc ").replace("Service overdue ", "Overdue ")}
+          </Text>
+        </View>
+      </View>
+
+      <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
+  tile: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 8,
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    gap: 12,
   },
-  title: {
-    fontSize: 18,
-    fontWeight: "700",
+  body: {
+    flex: 1,
+    gap: 4,
   },
-  subtitle: {
-    fontSize: 13,
-  },
-  badges: {
+  topLine: {
     flexDirection: "row",
+    alignItems: "center",
     gap: 6,
   },
-  metrics: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 4,
-  },
-  metricLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.3,
-  },
-  metricValue: {
-    fontSize: 15,
+  title: {
+    fontSize: 16,
     fontWeight: "700",
-    marginTop: 1,
+    flexShrink: 1,
+  },
+  tag: {
+    fontSize: 10,
+    fontWeight: "700",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: "hidden",
+  },
+  alertPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 999,
+  },
+  alertText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  meta: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  bottomLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
   },
   healthTrack: {
-    height: 6,
+    width: 48,
+    height: 4,
     borderRadius: 999,
     overflow: "hidden",
-    marginTop: 4,
   },
   healthFill: {
     height: "100%",
     borderRadius: 999,
   },
-  footer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 4,
+  healthPct: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  serviceText: {
+    fontSize: 11,
+    fontWeight: "500",
+    flexShrink: 1,
+  },
+  chevron: {
+    fontSize: 22,
+    lineHeight: 22,
+    fontWeight: "400",
   },
 });
