@@ -23,7 +23,7 @@ import {
 } from "@/api";
 import type { InsertVehicleInput } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Badge, Button, Card, ErrorBanner, triggerSuccessHaptic } from "@/components/ui";
+import { Badge, Card, ErrorBanner, MoreMenuButton, triggerSuccessHaptic } from "@/components/ui";
 import { VehicleFormModal } from "@/features/garage/VehicleFormModal";
 import { BuildNotesTab } from "@/features/vehicle/BuildNotesTab";
 import { DocumentsTab } from "@/features/vehicle/DocumentsTab";
@@ -152,7 +152,39 @@ export default function VehicleDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: vehicle.nickname }} />
+      <Stack.Screen
+        options={{
+          title: vehicle.nickname,
+          headerBackTitle: "Garage",
+          headerRight: isOwner
+            ? () => (
+                <MoreMenuButton
+                  title={vehicle.nickname}
+                  options={[
+                    { label: "Edit Vehicle", onPress: () => setEditOpen(true) },
+                    {
+                      label: "Delete Vehicle",
+                      destructive: true,
+                      onPress: () =>
+                        Alert.alert(
+                          "Delete vehicle?",
+                          `Delete "${vehicle.nickname}" and all its service, fuel, note, and document records?`,
+                          [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Delete",
+                              style: "destructive",
+                              onPress: () => deleteMut.mutate(),
+                            },
+                          ],
+                        ),
+                    },
+                  ]}
+                />
+              )
+            : undefined,
+        }}
+      />
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.background }}
         contentContainerStyle={styles.container}
@@ -175,31 +207,6 @@ export default function VehicleDetailScreen() {
             <Badge label={vehicle.fuelType.toUpperCase()} tone="neutral" />
             {vehicle.location ? <Badge label={vehicle.location} tone="neutral" /> : null}
           </View>
-          {isOwner ? (
-            <View style={styles.ownerActions}>
-              <Button
-                label="Edit Vehicle"
-                variant="secondary"
-                onPress={() => setEditOpen(true)}
-                style={{ flex: 1, minHeight: 38, paddingVertical: 8 }}
-              />
-              <Button
-                label="Delete"
-                variant="danger"
-                onPress={() =>
-                  Alert.alert(
-                    "Delete vehicle?",
-                    `Delete "${vehicle.nickname}" and all its service, fuel, note, and document records?`,
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Delete", style: "destructive", onPress: () => deleteMut.mutate() },
-                    ],
-                  )
-                }
-                style={{ minHeight: 38, paddingVertical: 8, paddingHorizontal: 14 }}
-              />
-            </View>
-          ) : null}
         </Card>
 
         <ScrollView
@@ -295,7 +302,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: "800" },
   subtitle: { fontSize: 13 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  ownerActions: { flexDirection: "row", gap: 8, marginTop: 8 },
   tabRow: { flexDirection: "row", gap: 8, paddingVertical: 2 },
   tabButton: {
     borderRadius: 999,

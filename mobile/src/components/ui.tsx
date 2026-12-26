@@ -1,6 +1,8 @@
 import React from "react";
 import {
+  ActionSheetIOS,
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -66,7 +68,7 @@ export function Button({
     variant === "primary"
       ? colors.primary
       : variant === "danger"
-        ? colors.danger
+        ? `${colors.danger}1A`
         : variant === "secondary"
           ? colors.surfaceElevated
           : "transparent";
@@ -74,9 +76,14 @@ export function Button({
     variant === "primary"
       ? colors.primaryText
       : variant === "danger"
-        ? "#FFFFFF"
+        ? colors.danger
         : colors.text;
-  const borderColor = variant === "secondary" ? colors.border : "transparent";
+  const borderColor =
+    variant === "secondary"
+      ? colors.border
+      : variant === "danger"
+        ? `${colors.danger}4D`
+        : "transparent";
 
   return (
     <Pressable
@@ -90,7 +97,7 @@ export function Button({
         {
           backgroundColor: bg,
           borderColor,
-          borderWidth: variant === "secondary" ? 1 : 0,
+          borderWidth: variant === "secondary" || variant === "danger" ? 1 : 0,
           opacity: disabled || loading ? 0.55 : pressed ? 0.8 : 1,
         },
         style,
@@ -282,6 +289,154 @@ export function ModalSheet({
   );
 }
 
+export interface ActionMenuOption {
+  label: string;
+  destructive?: boolean;
+  onPress: () => void;
+}
+
+export function MoreMenuButton({
+  title,
+  options,
+  style,
+}: {
+  title?: string;
+  options: ActionMenuOption[];
+  style?: ViewStyle;
+}) {
+  const { colors } = useTheme();
+
+  const openMenu = () => {
+    triggerLightHaptic();
+    if (Platform.OS === "ios") {
+      const labels = [...options.map((o) => o.label), "Cancel"];
+      const cancelButtonIndex = labels.length - 1;
+      const destructiveButtonIndex = options.findIndex((o) => o.destructive);
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          title,
+          options: labels,
+          cancelButtonIndex,
+          destructiveButtonIndex: destructiveButtonIndex >= 0 ? destructiveButtonIndex : undefined,
+        },
+        (buttonIndex) => {
+          const picked = options[buttonIndex];
+          if (picked) picked.onPress();
+        },
+      );
+    } else {
+      Alert.alert(
+        title || "Actions",
+        undefined,
+        [
+          ...options.map((o) => ({
+            text: o.label,
+            style: (o.destructive ? "destructive" : "default") as "destructive" | "default",
+            onPress: o.onPress,
+          })),
+          { text: "Cancel", style: "cancel" as const },
+        ],
+      );
+    }
+  };
+
+  return (
+    <Pressable
+      onPress={openMenu}
+      hitSlop={10}
+      accessibilityLabel={title || "More actions"}
+      style={({ pressed }) => [
+        styles.moreBtn,
+        { opacity: pressed ? 0.55 : 1 },
+        style,
+      ]}
+    >
+      <Text style={[styles.moreDots, { color: colors.textMuted }]}>•••</Text>
+    </Pressable>
+  );
+}
+
+export function SelectRow<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  subtitle,
+}: {
+  label: string;
+  value: T;
+  options: Array<{ value: T; label: string; detail?: string }>;
+  onChange: (value: T) => void;
+  subtitle?: string;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = React.useState(false);
+  const current = options.find((o) => o.value === value);
+
+  return (
+    <>
+      <Pressable
+        onPress={() => {
+          triggerLightHaptic();
+          setOpen(true);
+        }}
+        style={({ pressed }) => [styles.selectRow, { opacity: pressed ? 0.65 : 1 }]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.selectLabel, { color: colors.text }]}>{label}</Text>
+          {subtitle ? (
+            <Text style={[styles.selectSubtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+          ) : null}
+        </View>
+        <View style={styles.selectRight}>
+          <Text style={[styles.selectValue, { color: colors.textMuted }]} numberOfLines={1}>
+            {current?.label ?? value}
+          </Text>
+          <Text style={[styles.selectChevron, { color: colors.textMuted }]}>›</Text>
+        </View>
+      </Pressable>
+
+      <ModalSheet visible={open} title={label} onClose={() => setOpen(false)}>
+        <View style={[styles.optionList, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          {options.map((opt, idx) => {
+            const active = opt.value === value;
+            return (
+              <Pressable
+                key={opt.value}
+                onPress={() => {
+                  triggerLightHaptic();
+                  setOpen(false);
+                  if (!active) onChange(opt.value);
+                }}
+                style={({ pressed }) => [
+                  styles.optionRow,
+                  idx < options.length - 1 ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border } : null,
+                  { opacity: pressed ? 0.65 : 1 },
+                ]}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    style={[
+                      styles.optionLabel,
+                      { color: active ? colors.primary : colors.text, fontWeight: active ? "700" : "500" },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                  {opt.detail ? (
+                    <Text style={[styles.optionDetail, { color: colors.textMuted }]}>{opt.detail}</Text>
+                  ) : null}
+                </View>
+                {active ? <Text style={[styles.optionCheck, { color: colors.primary }]}>✓</Text> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </ModalSheet>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     borderRadius: 14,
@@ -391,5 +546,68 @@ const styles = StyleSheet.create({
   sheetBody: {
     padding: 20,
     gap: 14,
+  },
+  moreBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  moreDots: {
+    fontSize: 16,
+    fontWeight: "700",
+    letterSpacing: 1,
+  },
+  selectRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+    gap: 12,
+  },
+  selectLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  selectSubtitle: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  selectRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    maxWidth: "58%",
+  },
+  selectValue: {
+    fontSize: 15,
+  },
+  selectChevron: {
+    fontSize: 20,
+    lineHeight: 20,
+    fontWeight: "400",
+  },
+  optionList: {
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 10,
+  },
+  optionLabel: {
+    fontSize: 16,
+  },
+  optionDetail: {
+    fontSize: 12,
+  },
+  optionCheck: {
+    fontSize: 16,
+    fontWeight: "800",
   },
 });

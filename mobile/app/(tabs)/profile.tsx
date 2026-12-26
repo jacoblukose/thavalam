@@ -10,16 +10,38 @@ import {
   Card,
   ChipSelector,
   ErrorBanner,
+  SelectRow,
   triggerSuccessHaptic,
 } from "@/components/ui";
 import { useTheme, type ThemeMode } from "@/theme/ThemeProvider";
 import { VALID_CURRENCIES, VALID_TIMEZONES } from "@/utils/format";
 
-const CURRENCY_OPTIONS = VALID_CURRENCIES.map((c) => ({ value: c, label: c }));
-const TIMEZONE_OPTIONS = VALID_TIMEZONES.map((tz) => ({
-  value: tz,
-  label: tz.split("/")[1]?.replace(/_/g, " ") || tz,
+const CURRENCY_LABELS: Record<(typeof VALID_CURRENCIES)[number], string> = {
+  INR: "Indian Rupee (₹)",
+  USD: "US Dollar ($)",
+  EUR: "Euro (€)",
+  GBP: "British Pound (£)",
+  AED: "UAE Dirham (AED)",
+  AUD: "Australian Dollar (A$)",
+  CAD: "Canadian Dollar (C$)",
+  SGD: "Singapore Dollar (S$)",
+  JPY: "Japanese Yen (¥)",
+};
+
+const CURRENCY_OPTIONS = VALID_CURRENCIES.map((c) => ({
+  value: c,
+  label: c,
+  detail: CURRENCY_LABELS[c],
 }));
+
+const TIMEZONE_OPTIONS = VALID_TIMEZONES.map((tz) => {
+  const [region, city] = tz.split("/");
+  return {
+    value: tz,
+    label: city?.replace(/_/g, " ") || tz,
+    detail: region,
+  };
+});
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
   { value: "dark", label: "Dark" },
   { value: "light", label: "Light" },
@@ -152,20 +174,21 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      <Card>
-        <ChipSelector
-          label={`Currency${saving ? " (Saving...)" : ""}`}
-          options={CURRENCY_OPTIONS}
+      <Card style={styles.prefsCard}>
+        <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 4 }]}>
+          Preferences{saving ? " (Saving...)" : ""}
+        </Text>
+        <SelectRow
+          label="Currency"
           value={user.currency as (typeof VALID_CURRENCIES)[number]}
+          options={CURRENCY_OPTIONS}
           onChange={(currency) => void handlePreference({ currency })}
         />
-      </Card>
-
-      <Card>
-        <ChipSelector
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <SelectRow
           label="Timezone"
-          options={TIMEZONE_OPTIONS}
           value={user.timezone as (typeof VALID_TIMEZONES)[number]}
+          options={TIMEZONE_OPTIONS}
           onChange={(timezone) => void handlePreference({ timezone })}
         />
       </Card>
@@ -209,4 +232,6 @@ const styles = StyleSheet.create({
   name: { fontSize: 13 },
   email: { fontSize: 12 },
   sectionTitle: { fontSize: 15, fontWeight: "700" },
+  prefsCard: { gap: 8 },
+  divider: { height: StyleSheet.hairlineWidth },
 });

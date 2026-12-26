@@ -8,6 +8,7 @@ import {
   Card,
   EmptyState,
   ErrorBanner,
+  MoreMenuButton,
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
@@ -85,16 +86,19 @@ export function SharingTab({
                 <Text style={[styles.name, { color: colors.text }]}>{s.name}</Text>
                 <Text style={[styles.email, { color: colors.textMuted }]}>{s.email}</Text>
               </View>
-              <Button
-                label="Remove"
-                variant="danger"
-                onPress={() =>
-                  Alert.alert("Remove share?", s.email, [
-                    { text: "Cancel", style: "cancel" },
-                    { text: "Remove", style: "destructive", onPress: () => removeMut.mutate(s.userId) },
-                  ])
-                }
-                style={{ minHeight: 36, paddingVertical: 6, paddingHorizontal: 12 }}
+              <MoreMenuButton
+                title={s.email}
+                options={[
+                  {
+                    label: "Remove Access",
+                    destructive: true,
+                    onPress: () =>
+                      Alert.alert("Remove share?", s.email, [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Remove", style: "destructive", onPress: () => removeMut.mutate(s.userId) },
+                      ]),
+                  },
+                ]}
               />
             </View>
           </Card>

@@ -14,6 +14,7 @@ import {
   EmptyState,
   ErrorBanner,
   ModalSheet,
+  MoreMenuButton,
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
@@ -192,33 +193,36 @@ export function DocumentsTab({
                     Expires {doc.expiryDate}
                   </Text>
                 </View>
-                <Badge label={status.label} tone={status.tone} />
+                <View style={styles.rightGroup}>
+                  <Badge label={status.label} tone={status.tone} />
+                  {isOwner ? (
+                    <MoreMenuButton
+                      title={doc.label || (doc.type === "insurance" ? "Insurance" : "PUC Certificate")}
+                      options={[
+                        {
+                          label: "Delete Document",
+                          destructive: true,
+                          onPress: () =>
+                            Alert.alert("Delete document?", doc.label || doc.type.toUpperCase(), [
+                              { text: "Cancel", style: "cancel" },
+                              { text: "Delete", style: "destructive", onPress: () => deleteMut.mutate(doc.id) },
+                            ]),
+                        },
+                      ]}
+                    />
+                  ) : null}
+                </View>
               </View>
               {doc.notes ? <Text style={[styles.notes, { color: colors.text }]}>{doc.notes}</Text> : null}
-              <View style={styles.actions}>
-                {doc.fileUrl ? (
-                  <Button
-                    label={doc.fileName ? `Open ${doc.fileName}` : "Open Document"}
-                    variant="secondary"
-                    loading={openingId === doc.id}
-                    onPress={() => void handleOpenFile(doc)}
-                    style={styles.actionBtn}
-                  />
-                ) : null}
-                {isOwner ? (
-                  <Button
-                    label="Delete"
-                    variant="danger"
-                    onPress={() =>
-                      Alert.alert("Delete document?", doc.label || doc.type.toUpperCase(), [
-                        { text: "Cancel", style: "cancel" },
-                        { text: "Delete", style: "destructive", onPress: () => deleteMut.mutate(doc.id) },
-                      ])
-                    }
-                    style={doc.fileUrl ? styles.deleteBtn : styles.actionBtn}
-                  />
-                ) : null}
-              </View>
+              {doc.fileUrl ? (
+                <Button
+                  label={doc.fileName ? `Open ${doc.fileName}` : "Open Document"}
+                  variant="secondary"
+                  loading={openingId === doc.id}
+                  onPress={() => void handleOpenFile(doc)}
+                  style={styles.actionBtn}
+                />
+              ) : null}
             </Card>
           );
         })
@@ -253,12 +257,11 @@ export function DocumentsTab({
 const styles = StyleSheet.create({
   container: { gap: 12 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
+  rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
   title: { fontSize: 16, fontWeight: "700" },
   meta: { fontSize: 13 },
   notes: { fontSize: 13 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 6 },
-  actionBtn: { flex: 1, minHeight: 38, paddingVertical: 8 },
-  deleteBtn: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 14 },
+  actionBtn: { minHeight: 38, paddingVertical: 8, marginTop: 4 },
   attachLabel: { fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.4 },
   pickerRow: { flexDirection: "row", gap: 8 },
   pickerBtn: { flex: 1, minHeight: 40, paddingVertical: 8, paddingHorizontal: 8 },

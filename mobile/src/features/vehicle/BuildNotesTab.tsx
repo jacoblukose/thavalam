@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorBanner,
   ModalSheet,
+  MoreMenuButton,
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
@@ -145,21 +146,26 @@ export function BuildNotesTab({
           <Card key={`${n.id}-${idx}`}>
             <View style={styles.row}>
               <Text style={[styles.key, { color: colors.textMuted }]}>{n.key}</Text>
-              {n.cost ? (
-                <Text style={[styles.cost, { color: colors.primary }]}>
-                  {formatMinorMoney(n.cost, currency)}
-                </Text>
-              ) : null}
+              <View style={styles.rightGroup}>
+                {n.cost ? (
+                  <Text style={[styles.cost, { color: colors.primary }]}>
+                    {formatMinorMoney(n.cost, currency)}
+                  </Text>
+                ) : null}
+                {isOwner ? (
+                  <MoreMenuButton
+                    title={n.key}
+                    options={[
+                      { label: "Edit Note", onPress: () => openEdit(idx, n) },
+                      { label: "Delete", destructive: true, onPress: () => confirmDelete(idx, n) },
+                    ]}
+                  />
+                ) : null}
+              </View>
             </View>
             <Text style={[styles.value, { color: colors.text }]}>{n.value}</Text>
             {n.date ? <Text style={[styles.meta, { color: colors.textMuted }]}>{n.date}</Text> : null}
             {n.notes ? <Text style={[styles.meta, { color: colors.text }]}>{n.notes}</Text> : null}
-            {isOwner ? (
-              <View style={styles.actions}>
-                <Button label="Edit" variant="secondary" onPress={() => openEdit(idx, n)} style={styles.actionBtn} />
-                <Button label="Delete" variant="danger" onPress={() => confirmDelete(idx, n)} style={styles.actionBtn} />
-              </View>
-            ) : null}
           </Card>
         ))
       )}
@@ -186,10 +192,9 @@ const styles = StyleSheet.create({
   totalLabel: { fontSize: 11, fontWeight: "600", textTransform: "uppercase" },
   totalValue: { fontSize: 20, fontWeight: "700" },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
   key: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.4 },
   cost: { fontSize: 14, fontWeight: "700" },
   value: { fontSize: 16, fontWeight: "600" },
   meta: { fontSize: 13 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 6 },
-  actionBtn: { flex: 1, minHeight: 38, paddingVertical: 8 },
 });

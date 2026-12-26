@@ -63,8 +63,21 @@ function RootNavigator() {
         }}
       >
         <Stack.Screen name="auth" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="vehicle/[id]" options={{ title: "Vehicle" }} />
+        <Stack.Screen
+          name="(tabs)"
+          options={{
+            headerShown: false,
+            title: "Garage",
+            headerBackTitle: "Garage",
+          }}
+        />
+        <Stack.Screen
+          name="vehicle/[id]"
+          options={{
+            title: "Vehicle",
+            headerBackTitle: "Garage",
+          }}
+        />
       </Stack>
     </>
   );

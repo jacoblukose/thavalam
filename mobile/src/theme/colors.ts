@@ -23,7 +23,7 @@ export const darkColors: ThemeColors = {
   primaryText: "#111318",
   success: "#22C55E",
   warning: "#F59E0B",
-  danger: "#EF4444",
+  danger: "#D97570",
 };
 
 export const lightColors: ThemeColors = {
@@ -37,7 +37,7 @@ export const lightColors: ThemeColors = {
   primaryText: "#FFFFFF",
   success: "#16A34A",
   warning: "#D97706",
-  danger: "#DC2626",
+  danger: "#B34B46",
 };
 
 export function getThemeColors(scheme: "light" | "dark" | null | undefined): ThemeColors {
