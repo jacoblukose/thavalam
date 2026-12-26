@@ -304,7 +304,7 @@ export function FuelTab({
         <ErrorBanner message={error} />
         {!editing ? (
           <Button
-            label={scanning ? "Reading receipt..." : "Auto-fill from Receipt (max 5 MB)"}
+            label={scanning ? "Reading receipt..." : "Auto-fill from Receipt (max 50 MB)"}
             variant="secondary"
             loading={scanning}
             disabled={scanning}

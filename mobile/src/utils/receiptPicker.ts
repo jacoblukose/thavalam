@@ -3,11 +3,12 @@ import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import type { UploadFileAsset } from "@/api/types";
 
-export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024; // 5 MB max upload
+export const MAX_RECEIPT_MB = 50;
+export const MAX_RECEIPT_BYTES = MAX_RECEIPT_MB * 1024 * 1024; // 50 MB max upload
 
 function assertWithinLimit(fileSize: number | undefined | null): void {
   if (typeof fileSize === "number" && fileSize > MAX_RECEIPT_BYTES) {
-    throw new Error("Receipt file exceeds the 5 MB limit. Try a lower-resolution photo.");
+    throw new Error(`Receipt file exceeds the ${MAX_RECEIPT_MB} MB limit. Try a smaller file.`);
   }
 }
 
@@ -17,7 +18,7 @@ export async function pickReceiptFromCamera(): Promise<UploadFileAsset | null> {
     throw new Error("Camera permission is required to scan receipts.");
   }
   const result = await ImagePicker.launchCameraAsync({
-    quality: 0.7, // keeps receipts crisp while comfortably under 5 MB
+    quality: 0.7, // keeps receipts crisp while reducing upload size
   });
   if (result.canceled || !result.assets[0]) return null;
   const asset = result.assets[0];
@@ -73,7 +74,7 @@ export async function pickReceiptFromSource(source: ReceiptSource): Promise<Uplo
 
 export function promptReceiptSource(
   onPicked: (source: ReceiptSource) => void,
-  title = "Scan Fuel Receipt (max 5 MB)",
+  title = `Scan Fuel Receipt (max ${MAX_RECEIPT_MB} MB)`,
 ): void {
   if (Platform.OS === "ios") {
     ActionSheetIOS.showActionSheetWithOptions(

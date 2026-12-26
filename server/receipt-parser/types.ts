@@ -7,7 +7,7 @@ export const SUPPORTED_PARSE_CATEGORIES: readonly ParseCategory[] = [
   "pollution",
 ];
 
-export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB max upload
+export const RECEIPT_MAX_BYTES = 50 * 1024 * 1024; // 50 MB max upload
 
 export interface ReceiptFileInput {
   buffer: Buffer;
