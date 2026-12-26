@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorBanner,
   ModalSheet,
+  MoreMenuButton,
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
@@ -137,18 +138,21 @@ export function ServicesTab({
               <Text style={[styles.amount, { color: colors.primary }]}>
                 {r.amount === 0 ? "Free" : formatMajorMoney(r.amount, currency)}
               </Text>
+              {isOwner ? (
+                <MoreMenuButton
+                  title={r.title}
+                  options={[
+                    { label: "Edit Service", onPress: () => openEdit(r) },
+                    { label: "Delete", destructive: true, onPress: () => confirmDelete(r) },
+                  ]}
+                />
+              ) : null}
             </View>
             <Text style={[styles.meta, { color: colors.textMuted }]}>
               {r.date} • {formatKm(r.odometerKm)}{r.workshop ? ` • ${r.workshop}` : ""}
             </Text>
             {r.items.length > 0 ? (
               <Text style={[styles.items, { color: colors.text }]}>{r.items.join(", ")}</Text>
-            ) : null}
-            {isOwner ? (
-              <View style={styles.actions}>
-                <Button label="Edit" variant="secondary" onPress={() => openEdit(r)} style={styles.actionBtn} />
-                <Button label="Delete" variant="danger" onPress={() => confirmDelete(r)} style={styles.actionBtn} />
-              </View>
             ) : null}
           </Card>
         ))
@@ -179,6 +183,4 @@ const styles = StyleSheet.create({
   amount: { fontSize: 15, fontWeight: "700" },
   meta: { fontSize: 13 },
   items: { fontSize: 13, lineHeight: 18 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 6 },
-  actionBtn: { flex: 1, minHeight: 38, paddingVertical: 8 },
 });

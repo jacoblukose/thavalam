@@ -180,6 +180,27 @@ export async function fetchDocumentSignedUrl(vehicleId: string, docId: string): 
   return res.json();
 }
 
+export async function updateDocument(
+  vehicleId: string,
+  docId: string,
+  data: { type?: string; label?: string; expiryDate?: string; notes?: string; file?: File; removeFile?: boolean },
+): Promise<VehicleDocument> {
+  const formData = new FormData();
+  if (data.type !== undefined) formData.append("type", data.type);
+  if (data.label !== undefined) formData.append("label", data.label);
+  if (data.expiryDate !== undefined) formData.append("expiryDate", data.expiryDate);
+  if (data.notes !== undefined) formData.append("notes", data.notes);
+  if (data.removeFile) formData.append("removeFile", "true");
+  if (data.file) formData.append("file", data.file);
+
+  const res = await fetch(`${API_BASE}/vehicles/${vehicleId}/documents/${docId}`, {
+    method: "PATCH",
+    body: formData,
+  });
+  if (!res.ok) throw new Error("Failed to update document");
+  return res.json();
+}
+
 export async function deleteDocument(vehicleId: string, docId: string): Promise<void> {
   const res = await fetch(`${API_BASE}/vehicles/${vehicleId}/documents/${docId}`, {
     method: "DELETE",

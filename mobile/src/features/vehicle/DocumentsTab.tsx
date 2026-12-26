@@ -3,7 +3,7 @@ import { Alert, Linking, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
-import { createDocument, deleteDocument, fetchDocumentSignedUrl } from "@/api";
+import { createDocument, deleteDocument, fetchDocumentSignedUrl, updateDocument } from "@/api";
 import type { DocumentType, UploadFileAsset, VehicleDocument } from "@/api/types";
 import { DateField } from "@/components/DateField";
 import {
@@ -14,6 +14,7 @@ import {
   EmptyState,
   ErrorBanner,
   ModalSheet,
+  MoreMenuButton,
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
@@ -37,11 +38,13 @@ export function DocumentsTab({
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<VehicleDocument | null>(null);
   const [docType, setDocType] = useState<DocumentType>("insurance");
   const [label, setLabel] = useState("");
   const [expiryDate, setExpiryDate] = useState(todayIsoDate());
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<UploadFileAsset | null>(null);
+  const [removeExistingFile, setRemoveExistingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
 
@@ -50,15 +53,26 @@ export function DocumentsTab({
     void queryClient.invalidateQueries({ queryKey: ["allDocuments"] });
   };
 
-  const createMut = useMutation({
-    mutationFn: () =>
-      createDocument(vehicleId, {
+  const saveMut = useMutation({
+    mutationFn: () => {
+      if (editing) {
+        return updateDocument(vehicleId, editing.id, {
+          type: docType,
+          label: label.trim(),
+          expiryDate: expiryDate.trim(),
+          notes: notes.trim(),
+          file: file ?? undefined,
+          removeFile: removeExistingFile && !file,
+        });
+      }
+      return createDocument(vehicleId, {
         type: docType,
         label: label.trim() || undefined,
         expiryDate: expiryDate.trim(),
         notes: notes.trim() || undefined,
         file: file ?? undefined,
-      }),
+      });
+    },
     onSuccess: () => {
       triggerSuccessHaptic();
       invalidate();
@@ -75,11 +89,25 @@ export function DocumentsTab({
   });
 
   const openAdd = () => {
+    setEditing(null);
     setDocType("insurance");
     setLabel("");
     setExpiryDate(todayIsoDate());
     setNotes("");
     setFile(null);
+    setRemoveExistingFile(false);
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (doc: VehicleDocument) => {
+    setEditing(doc);
+    setDocType((doc.type === "puc" ? "puc" : "insurance"));
+    setLabel(doc.label ?? "");
+    setExpiryDate(doc.expiryDate);
+    setNotes(doc.notes ?? "");
+    setFile(null);
+    setRemoveExistingFile(false);
     setError(null);
     setModalOpen(true);
   };
@@ -160,9 +188,9 @@ export function DocumentsTab({
     }
     setError(null);
     try {
-      await createMut.mutateAsync();
+      await saveMut.mutateAsync();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload document.");
+      setError(err instanceof Error ? err.message : "Could not save document.");
     }
   };
 
@@ -192,59 +220,89 @@ export function DocumentsTab({
                     Expires {doc.expiryDate}
                   </Text>
                 </View>
-                <Badge label={status.label} tone={status.tone} />
+                <View style={styles.rightGroup}>
+                  <Badge label={status.label} tone={status.tone} />
+                  {isOwner ? (
+                    <MoreMenuButton
+                      title={doc.label || (doc.type === "insurance" ? "Insurance" : "PUC Certificate")}
+                      options={[
+                        { label: "Edit Document", onPress: () => openEdit(doc) },
+                        {
+                          label: "Delete Document",
+                          destructive: true,
+                          onPress: () =>
+                            Alert.alert("Delete document?", doc.label || doc.type.toUpperCase(), [
+                              { text: "Cancel", style: "cancel" },
+                              { text: "Delete", style: "destructive", onPress: () => deleteMut.mutate(doc.id) },
+                            ]),
+                        },
+                      ]}
+                    />
+                  ) : null}
+                </View>
               </View>
               {doc.notes ? <Text style={[styles.notes, { color: colors.text }]}>{doc.notes}</Text> : null}
-              <View style={styles.actions}>
-                {doc.fileUrl ? (
-                  <Button
-                    label={doc.fileName ? `Open ${doc.fileName}` : "Open Document"}
-                    variant="secondary"
-                    loading={openingId === doc.id}
-                    onPress={() => void handleOpenFile(doc)}
-                    style={styles.actionBtn}
-                  />
-                ) : null}
-                {isOwner ? (
-                  <Button
-                    label="Delete"
-                    variant="danger"
-                    onPress={() =>
-                      Alert.alert("Delete document?", doc.label || doc.type.toUpperCase(), [
-                        { text: "Cancel", style: "cancel" },
-                        { text: "Delete", style: "destructive", onPress: () => deleteMut.mutate(doc.id) },
-                      ])
-                    }
-                    style={doc.fileUrl ? styles.deleteBtn : styles.actionBtn}
-                  />
-                ) : null}
-              </View>
+              {doc.fileUrl ? (
+                <Button
+                  label={doc.fileName ? `Open ${doc.fileName}` : "Open Document"}
+                  variant="secondary"
+                  loading={openingId === doc.id}
+                  onPress={() => void handleOpenFile(doc)}
+                  style={styles.actionBtn}
+                />
+              ) : null}
             </Card>
           );
         })
       )}
 
-      <ModalSheet visible={modalOpen} title="Add Document" onClose={() => setModalOpen(false)}>
+      <ModalSheet
+        visible={modalOpen}
+        title={editing ? "Edit Document" : "Add Document"}
+        onClose={() => setModalOpen(false)}
+      >
         <ErrorBanner message={error} />
         <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
         <TextField label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Policy #12345" />
         <DateField label="Expiry Date *" value={expiryDate} onChangeText={setExpiryDate} presets="expiry" />
         <TextField label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Optional" />
 
-        <Text style={[styles.attachLabel, { color: colors.textMuted }]}>Attachment (optional)</Text>
+        <Text style={[styles.attachLabel, { color: colors.textMuted }]}>
+          {editing ? "Replace Attachment (optional)" : "Attachment (optional)"}
+        </Text>
         <View style={styles.pickerRow}>
-          <Button label="Camera" variant="secondary" onPress={() => void pickFromCamera()} style={styles.pickerBtn} />
-          <Button label="Photos" variant="secondary" onPress={() => void pickFromLibrary()} style={styles.pickerBtn} />
-          <Button label="PDF/File" variant="secondary" onPress={() => void pickPdf()} style={styles.pickerBtn} />
+          <Button label="Camera" variant="secondary" onPress={() => { setRemoveExistingFile(false); void pickFromCamera(); }} style={styles.pickerBtn} />
+          <Button label="Photos" variant="secondary" onPress={() => { setRemoveExistingFile(false); void pickFromLibrary(); }} style={styles.pickerBtn} />
+          <Button label="PDF/File" variant="secondary" onPress={() => { setRemoveExistingFile(false); void pickPdf(); }} style={styles.pickerBtn} />
         </View>
         {file ? (
           <Card>
             <Text style={{ color: colors.text, fontSize: 13, fontWeight: "600" }}>{file.name}</Text>
             <Text style={{ color: colors.textMuted, fontSize: 12 }}>{file.mimeType}</Text>
           </Card>
+        ) : editing?.fileUrl && !removeExistingFile ? (
+          <Card style={{ gap: 8 }}>
+            <Text style={{ color: colors.text, fontSize: 13, fontWeight: "600" }}>
+              Current: {editing.fileName || "Attached file"}
+            </Text>
+            <Button
+              label="Remove Attachment"
+              variant="danger"
+              onPress={() => setRemoveExistingFile(true)}
+              style={{ minHeight: 36, paddingVertical: 6 }}
+            />
+          </Card>
+        ) : removeExistingFile ? (
+          <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+            Current attachment will be removed on save.
+          </Text>
         ) : null}
 
-        <Button label="Save Document" onPress={() => void handleSave()} loading={createMut.isPending} />
+        <Button
+          label={editing ? "Save Changes" : "Save Document"}
+          onPress={() => void handleSave()}
+          loading={saveMut.isPending}
+        />
       </ModalSheet>
     </View>
   );
@@ -253,12 +311,11 @@ export function DocumentsTab({
 const styles = StyleSheet.create({
   container: { gap: 12 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
+  rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
   title: { fontSize: 16, fontWeight: "700" },
   meta: { fontSize: 13 },
   notes: { fontSize: 13 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 6 },
-  actionBtn: { flex: 1, minHeight: 38, paddingVertical: 8 },
-  deleteBtn: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 14 },
+  actionBtn: { minHeight: 38, paddingVertical: 8, marginTop: 4 },
   attachLabel: { fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.4 },
   pickerRow: { flexDirection: "row", gap: 8 },
   pickerBtn: { flex: 1, minHeight: 40, paddingVertical: 8, paddingHorizontal: 8 },

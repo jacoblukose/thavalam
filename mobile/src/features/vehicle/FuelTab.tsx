@@ -11,6 +11,7 @@ import {
   EmptyState,
   ErrorBanner,
   ModalSheet,
+  MoreMenuButton,
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
@@ -169,9 +170,28 @@ export function FuelTab({
               <Text style={[styles.title, { color: colors.text }]}>
                 {log.amount} {unit}
               </Text>
-              <Text style={[styles.cost, { color: colors.primary }]}>
-                {formatMinorMoney(log.cost, currency)}
-              </Text>
+              <View style={styles.rightGroup}>
+                <Text style={[styles.cost, { color: colors.primary }]}>
+                  {formatMinorMoney(log.cost, currency)}
+                </Text>
+                {isOwner ? (
+                  <MoreMenuButton
+                    title={`${log.date} — ${log.amount} ${unit}`}
+                    options={[
+                      { label: "Edit Log", onPress: () => openEdit(log) },
+                      {
+                        label: "Delete",
+                        destructive: true,
+                        onPress: () =>
+                          Alert.alert("Delete log?", `${log.date} — ${log.amount} ${unit}`, [
+                            { text: "Cancel", style: "cancel" },
+                            { text: "Delete", style: "destructive", onPress: () => deleteMut.mutate(log.id) },
+                          ]),
+                      },
+                    ]}
+                  />
+                ) : null}
+              </View>
             </View>
             <View style={styles.metaRow}>
               <Text style={[styles.meta, { color: colors.textMuted }]}>
@@ -180,22 +200,6 @@ export function FuelTab({
               {log.fullTank ? <Badge label="Full" tone="success" /> : null}
             </View>
             {log.notes ? <Text style={[styles.notes, { color: colors.text }]}>{log.notes}</Text> : null}
-            {isOwner ? (
-              <View style={styles.actions}>
-                <Button label="Edit" variant="secondary" onPress={() => openEdit(log)} style={styles.actionBtn} />
-                <Button
-                  label="Delete"
-                  variant="danger"
-                  onPress={() =>
-                    Alert.alert("Delete log?", `${log.date} — ${log.amount} ${unit}`, [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Delete", style: "destructive", onPress: () => deleteMut.mutate(log.id) },
-                    ])
-                  }
-                  style={styles.actionBtn}
-                />
-              </View>
-            ) : null}
           </Card>
         ))
       )}
@@ -235,13 +239,12 @@ const styles = StyleSheet.create({
   container: { gap: 12 },
   statsRow: { flexDirection: "row", gap: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
   title: { fontSize: 16, fontWeight: "700" },
   cost: { fontSize: 15, fontWeight: "700" },
   metaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   meta: { fontSize: 13, flex: 1 },
   notes: { fontSize: 13 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 6 },
-  actionBtn: { flex: 1, minHeight: 38, paddingVertical: 8 },
   switchRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4 },
   switchLabel: { fontSize: 15, fontWeight: "500" },
 });

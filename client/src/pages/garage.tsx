@@ -76,6 +76,7 @@ import {
   updateVehicle,
   updateServiceRecord,
   updateFuelLog,
+  updateDocument,
   deleteServiceRecord,
   deleteFuelLog,
   deleteVehicle,
@@ -1123,9 +1124,13 @@ function DocumentRow({
   vehicleId: string;
 }) {
   const queryClient = useQueryClient();
+  const [editOpen, setEditOpen] = useState(false);
   const deleteMut = useMutation({
     mutationFn: () => deleteDocument(vehicleId, doc.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents", vehicleId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["documents", vehicleId] });
+      queryClient.invalidateQueries({ queryKey: ["allDocuments"] });
+    },
   });
 
   return (
@@ -1154,18 +1159,217 @@ function DocumentRow({
       </td>
       <td className="px-4 py-2.5 text-xs text-muted-foreground">{doc.notes || "—"}</td>
       <td className="px-4 py-2.5">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 text-destructive hover:bg-destructive/10"
-          onClick={() => {
-            if (confirm("Delete this document?")) deleteMut.mutate();
-          }}
-        >
-          <Trash2 className="size-3.5" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 text-muted-foreground hover:bg-secondary/60"
+            onClick={() => setEditOpen(true)}
+            title="Edit document"
+          >
+            <Pencil className="size-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 text-destructive hover:bg-destructive/10"
+            onClick={() => {
+              if (confirm("Delete this document?")) deleteMut.mutate();
+            }}
+            title="Delete document"
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        </div>
+        <EditDocumentDialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          vehicleId={vehicleId}
+          doc={doc}
+        />
       </td>
     </tr>
+  );
+}
+
+function EditDocumentDialog({
+  open,
+  onOpenChange,
+  vehicleId,
+  doc,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  vehicleId: string;
+  doc: VehicleDocument;
+}) {
+  const queryClient = useQueryClient();
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(() =>
+    doc.expiryDate ? new Date(`${doc.expiryDate}T00:00:00`) : undefined,
+  );
+  const [file, setFile] = useState<File | null>(null);
+  const [removeExistingFile, setRemoveExistingFile] = useState(false);
+  const [form, setForm] = useState({
+    type: doc.type,
+    label: doc.label ?? "",
+    notes: doc.notes ?? "",
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    setForm({
+      type: doc.type,
+      label: doc.label ?? "",
+      notes: doc.notes ?? "",
+    });
+    setSelectedDate(doc.expiryDate ? new Date(`${doc.expiryDate}T00:00:00`) : undefined);
+    setFile(null);
+    setRemoveExistingFile(false);
+  }, [open, doc]);
+
+  const mutation = useMutation({
+    mutationFn: (data: Parameters<typeof updateDocument>[2]) =>
+      updateDocument(vehicleId, doc.id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["documents", vehicleId] });
+      queryClient.invalidateQueries({ queryKey: ["allDocuments"] });
+      onOpenChange(false);
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDate) return;
+    mutation.mutate({
+      type: form.type,
+      label: form.label,
+      expiryDate: format(selectedDate, "yyyy-MM-dd"),
+      notes: form.notes,
+      file: file || undefined,
+      removeFile: removeExistingFile && !file,
+    });
+  };
+
+  const update = (key: string, value: string) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="rounded-3xl sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Edit document</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="grid gap-4 pt-2">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Type</Label>
+              <Select value={form.type} onValueChange={(v) => update("type", v)}>
+                <SelectTrigger className="h-10 rounded-xl border-border/70 bg-background/30">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-border/70 bg-card/95 backdrop-blur">
+                  {DOC_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value} className="rounded-lg">
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor={`edit-doc-label-${doc.id}`}>Label (optional)</Label>
+              <Input
+                id={`edit-doc-label-${doc.id}`}
+                placeholder="e.g. ICICI Lombard"
+                value={form.label}
+                onChange={(e) => update("label", e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Expiry date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={
+                      "h-10 w-full justify-start rounded-xl border-border/70 bg-background/30 text-left font-normal transition-colors hover:bg-secondary/60 " +
+                      (!selectedDate ? "text-muted-foreground" : "")
+                    }
+                  >
+                    <CalendarIcon className="mr-2 size-4 text-muted-foreground" />
+                    {selectedDate
+                      ? format(selectedDate, "dd MMM yyyy")
+                      : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-auto rounded-2xl border-border/70 bg-card/95 p-0 shadow-lg backdrop-blur"
+                  align="start"
+                >
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor={`edit-doc-notes-${doc.id}`}>Notes (optional)</Label>
+              <Input
+                id={`edit-doc-notes-${doc.id}`}
+                placeholder="Policy number, insurer..."
+                value={form.notes}
+                onChange={(e) => update("notes", e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor={`edit-doc-file-${doc.id}`}>Replace file (optional)</Label>
+            <Input
+              id={`edit-doc-file-${doc.id}`}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp"
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setRemoveExistingFile(false);
+              }}
+            />
+            {doc.fileUrl && !file && !removeExistingFile ? (
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Current: {doc.fileName || "Attached file"}</span>
+                <button
+                  type="button"
+                  className="text-destructive hover:underline"
+                  onClick={() => setRemoveExistingFile(true)}
+                >
+                  Remove file
+                </button>
+              </div>
+            ) : removeExistingFile && !file ? (
+              <p className="text-xs text-muted-foreground">
+                Current attachment will be removed on save.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending || !selectedDate}>
+              {mutation.isPending ? "Saving..." : "Save changes"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

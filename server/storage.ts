@@ -49,6 +49,7 @@ export interface IStorage {
   getDocuments(vehicleId: string): Promise<VehicleDocument[]>;
   getDocumentsByUser(userId: string): Promise<VehicleDocument[]>;
   createDocument(doc: InsertVehicleDocument): Promise<VehicleDocument>;
+  updateDocument(id: string, vehicleId: string, updates: Partial<InsertVehicleDocument>): Promise<VehicleDocument | undefined>;
   deleteDocument(id: string): Promise<void>;
 
   // Fuel Logs
@@ -238,6 +239,19 @@ export class DbStorage implements IStorage {
 
   async createDocument(doc: InsertVehicleDocument): Promise<VehicleDocument> {
     const [document] = await db.insert(vehicleDocuments).values(doc).returning();
+    return document;
+  }
+
+  async updateDocument(
+    id: string,
+    vehicleId: string,
+    updates: Partial<InsertVehicleDocument>,
+  ): Promise<VehicleDocument | undefined> {
+    const [document] = await db
+      .update(vehicleDocuments)
+      .set(updates)
+      .where(and(eq(vehicleDocuments.id, id), eq(vehicleDocuments.vehicleId, vehicleId)))
+      .returning();
     return document;
   }
 
