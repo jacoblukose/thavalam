@@ -18,7 +18,7 @@ module.exports = function withWorkletsStableApi(config) {
       if (content.includes(marker)) return modConfig;
 
       const snippet = `
-    # Ensure ExpoModulesWorkletsAdapter defines WORKLETS_STABLE_API_TARGET
+    # Ensure ExpoModulesWorkletsAdapter defines WORKLETS_STABLE_API_TARGET as a C string literal
     installer.pods_project.targets.each do |pod_target|
       next unless pod_target.name == 'ExpoModulesWorkletsAdapter'
       pod_target.build_configurations.each do |build_config|
@@ -26,7 +26,7 @@ module.exports = function withWorkletsStableApi(config) {
           flags = build_config.build_settings[flag_key] || '$(inherited)'
           flags = flags.join(' ') if flags.is_a?(Array)
           unless flags.include?('WORKLETS_STABLE_API_TARGET')
-            build_config.build_settings[flag_key] = "#{flags} -DWORKLETS_STABLE_API_TARGET=\\"0.14.0\\""
+            build_config.build_settings[flag_key] = "#{flags} -DWORKLETS_STABLE_API_TARGET=\\\\\\"0.14.0\\\\\\""
           end
         end
       end
