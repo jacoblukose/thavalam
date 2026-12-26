@@ -38,7 +38,8 @@
           "iCloudContainerEnvironment": "Production"
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "./plugins/withWorkletsStableApi"
     ],
     "experiments": {
       "typedRoutes": true

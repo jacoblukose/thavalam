@@ -78,7 +78,10 @@ export function useNativeSignIn() {
       ensureGoogleConfigured();
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const result = await GoogleSignin.signIn();
-      const idToken = result.idToken;
+      if (result.type !== "success") {
+        return;
+      }
+      const idToken = result.data.idToken;
 
       if (!idToken) {
         throw new Error("Google did not return an ID token. Check EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.");
