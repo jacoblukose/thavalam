@@ -10,6 +10,8 @@ import type {
   InsertVehicleInput,
   MobileAuthResponse,
   Notification,
+  ParseCategory,
+  ParseEntryResult,
   PushTokenInput,
   ServiceRecord,
   ShareInfo,
@@ -307,6 +309,25 @@ export function unregisterPushToken(token: string): Promise<void> {
     method: "DELETE",
     headers: JSON_HEADERS,
     body: JSON.stringify({ token }),
+  });
+}
+
+// Ephemeral receipt scanning / auto-fill
+export function parseReceiptEntry(
+  category: ParseCategory,
+  file: UploadFileAsset,
+): Promise<ParseEntryResult> {
+  const formData = new FormData();
+  formData.append("category", category);
+  formData.append("file", {
+    uri: file.uri,
+    name: file.name,
+    type: file.mimeType,
+  } as unknown as Blob);
+
+  return apiJson<ParseEntryResult>("/parse-entry", {
+    method: "POST",
+    body: formData,
   });
 }
 

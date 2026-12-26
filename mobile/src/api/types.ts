@@ -108,3 +108,23 @@ export interface PushTokenInput {
   platform?: "ios" | "android";
   deviceName?: string | null;
 }
+
+export type ParseCategory = "fuel";
+
+export interface ParsedFuelFields {
+  date: string | null;
+  amount: string | null;
+  cost: number | null; // minor currency units (paise/cents)
+  odoKm: number | null;
+  fullTank: boolean | null;
+  station: string | null;
+  notes: string | null;
+}
+
+export interface ParseEntryResult<TFields = ParsedFuelFields> {
+  category: ParseCategory;
+  provider: string;
+  model: string;
+  fields: TFields;
+  warnings: string[];
+}
