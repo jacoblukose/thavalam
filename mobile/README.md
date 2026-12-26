@@ -1,6 +1,6 @@
 # Pocket Garage — Mobile App (Expo + React Native)
 
-iOS-first mobile client for Pocket Garage (`https://pocketgarage.club/api`), built with Expo SDK 51, React Native 0.74, TypeScript, and Expo Router.
+iOS-first mobile client for Pocket Garage (`https://pocketgarage.club/api`), built with Expo SDK 58, React Native 0.88, TypeScript, and Expo Router.
 
 ## Directory Layout (Separation of Concerns)
 

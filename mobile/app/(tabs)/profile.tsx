@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
-import * as FileSystem from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { deleteAccount, fetchUserDataExportText, updateProfile } from "@/api";
 import { useAuth } from "@/auth/AuthProvider";
@@ -62,10 +62,9 @@ export default function ProfileScreen() {
     setExporting(true);
     try {
       const json = await fetchUserDataExportText();
-      const target = `${FileSystem.cacheDirectory}pocket-garage-data-${Date.now()}.json`;
-      await FileSystem.writeAsStringAsync(target, json, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
+      const file = new File(Paths.cache, `pocket-garage-data-${Date.now()}.json`);
+      file.write(json);
+      const target = file.uri;
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(target, {
           mimeType: "application/json",
