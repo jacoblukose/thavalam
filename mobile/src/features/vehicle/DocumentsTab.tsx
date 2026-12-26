@@ -5,6 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { createDocument, deleteDocument, fetchDocumentSignedUrl } from "@/api";
 import type { DocumentType, UploadFileAsset, VehicleDocument } from "@/api/types";
+import { DateField } from "@/components/DateField";
 import {
   Badge,
   Button,
@@ -227,7 +228,7 @@ export function DocumentsTab({
         <ErrorBanner message={error} />
         <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
         <TextField label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Policy #12345" />
-        <TextField label="Expiry Date *" value={expiryDate} onChangeText={setExpiryDate} placeholder="YYYY-MM-DD" />
+        <DateField label="Expiry Date *" value={expiryDate} onChangeText={setExpiryDate} presets="expiry" />
         <TextField label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Optional" />
 
         <Text style={[styles.attachLabel, { color: colors.textMuted }]}>Attachment (optional)</Text>

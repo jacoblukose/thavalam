@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createServiceRecord, deleteServiceRecord, updateServiceRecord } from "@/api";
 import type { ServiceRecord } from "@/api/types";
+import { DateField } from "@/components/DateField";
 import {
   Button,
   Card,
@@ -160,7 +161,7 @@ export function ServicesTab({
       >
         <ErrorBanner message={error} />
         <TextField label="Title *" value={title} onChangeText={setTitle} placeholder="e.g. 10,000 km Service" />
-        <TextField label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+        <DateField label="Date" value={date} onChangeText={setDate} />
         <TextField label="Odometer (km)" value={odometerKm} onChangeText={setOdometerKm} keyboardType="number-pad" />
         <TextField label={`Amount (${currency})`} value={amount} onChangeText={setAmount} keyboardType="number-pad" />
         <TextField label="Workshop" value={workshop} onChangeText={setWorkshop} placeholder="Service center name" />

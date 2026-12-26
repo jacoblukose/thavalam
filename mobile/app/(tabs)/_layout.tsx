@@ -1,9 +1,9 @@
 import React from "react";
-import { Text } from "react-native";
 import { Tabs } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchNotifications } from "@/api";
 import { useAuth } from "@/auth/AuthProvider";
+import { TabIcon } from "@/components/TabIcon";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export default function TabsLayout() {
@@ -33,7 +33,9 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: "Garage",
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>⌂</Text>,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="garage" color={typeof color === "string" ? color : colors.primary} focused={focused} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -41,14 +43,18 @@ export default function TabsLayout() {
         options={{
           title: "Alerts",
           tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>◉</Text>,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="alerts" color={typeof color === "string" ? color : colors.primary} focused={focused} />
+          ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>●</Text>,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="profile" color={typeof color === "string" ? color : colors.primary} focused={focused} />
+          ),
         }}
       />
     </Tabs>

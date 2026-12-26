@@ -7,6 +7,7 @@ import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSc
 import { fromError } from "zod-validation-error";
 import { uploadToSupabase, deleteFromSupabase, createSignedUrl } from "./supabase-storage";
 import { isRequestAuthenticated } from "./mobile-tokens";
+import { sendPushToUser } from "./push-notifications";
 import crypto from "crypto";
 import path from "path";
 
@@ -292,12 +293,22 @@ export async function registerRoutes(
       const share = await storage.shareVehicle(req.params.vehicleId, targetUser.id);
       // Notify the target user
       const vehicle = await storage.getVehicle(req.params.vehicleId, req.user!.id);
+      const vehicleLabel = vehicle?.nickname || vehicle?.model || "a vehicle";
+      const shareMessage = `${req.user!.name} shared "${vehicleLabel}" with you.`;
       await storage.createNotification(
         targetUser.id,
         "vehicle_shared",
         "Vehicle shared with you",
-        `${req.user!.name} shared "${vehicle?.nickname || vehicle?.model || "a vehicle"}" with you.`,
+        shareMessage,
       );
+      // Best-effort Expo Push notification (never fail share request on push errors)
+      sendPushToUser(storage, targetUser.id, {
+        title: "Vehicle shared with you",
+        body: shareMessage,
+        data: { type: "vehicle_shared", vehicleId: req.params.vehicleId },
+      }).catch((pushErr) => {
+        console.error("Push notification send failed:", pushErr);
+      });
       res.status(201).json({ ...share, email: targetUser.email, name: targetUser.name, picture: targetUser.picture });
     } catch (error) {
       console.error("Error sharing vehicle:", error);
