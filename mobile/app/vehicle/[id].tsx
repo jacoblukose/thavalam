@@ -224,15 +224,16 @@ export default function VehicleDetailScreen() {
           </View>
         </Card>
 
-        {urgentDocs.length > 0 && tab !== "docs" ? (
+        {urgentDocs.length > 0 ? (
           <Pressable
+            disabled={tab === "docs"}
             onPress={() => setTab("docs")}
             style={({ pressed }) => [
               styles.alertCard,
               {
                 backgroundColor: `${colors.danger}16`,
                 borderColor: `${colors.danger}55`,
-                opacity: pressed ? 0.8 : 1,
+                opacity: pressed && tab !== "docs" ? 0.8 : 1,
               },
             ]}
           >
@@ -247,7 +248,9 @@ export default function VehicleDetailScreen() {
                 </Text>
               ))}
             </View>
-            <Text style={[styles.alertCardCta, { color: colors.danger }]}>View ›</Text>
+            {tab !== "docs" ? (
+              <Text style={[styles.alertCardCta, { color: colors.danger }]}>View ›</Text>
+            ) : null}
           </Pressable>
         ) : null}
 
