@@ -50,7 +50,7 @@ export function NotificationBell() {
   const timeAgo = (date: string | Date) => {
     const diff = Date.now() - new Date(date).getTime();
     const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "just now";
+    if (mins < 1) return "Just now";
     if (mins < 60) return `${mins}m ago`;
     const hrs = Math.floor(mins / 60);
     if (hrs < 24) return `${hrs}h ago`;
@@ -59,34 +59,35 @@ export function NotificationBell() {
   };
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative shrink-0" ref={ref}>
       <Button
-        variant="secondary"
+        variant="ghost"
         size="icon"
-        className="size-9 rounded-xl bg-secondary/60 relative"
+        aria-label="Notifications"
+        className="relative size-9 rounded-full border border-border/80 bg-card text-foreground transition-colors duration-150 hover:bg-secondary cursor-pointer"
         onClick={() => setOpen(!open)}
       >
-        <Bell className="size-4" />
+        <Bell className="size-4" strokeWidth={1.75} />
         {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+          <span className="pg-num absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </Button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-border/70 bg-card shadow-lg backdrop-blur">
-          <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
-            <span className="text-sm font-semibold">Notifications</span>
+        <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <span className="text-sm font-semibold">Alerts</span>
             <div className="flex items-center gap-1">
               {unreadCount > 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                   onClick={() => markAllRead.mutate()}
                 >
-                  <CheckCheck className="size-3" />
+                  <CheckCheck className="size-3.5" strokeWidth={1.75} />
                   Read all
                 </Button>
               )}
@@ -94,10 +95,10 @@ export function NotificationBell() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                   onClick={() => clearAll.mutate()}
                 >
-                  <Trash2 className="size-3" />
+                  <Trash2 className="size-3.5" strokeWidth={1.75} />
                   Clear
                 </Button>
               )}
@@ -106,24 +107,23 @@ export function NotificationBell() {
 
           <div className="max-h-72 overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-                No notifications
+              <div className="px-4 py-10 text-center text-sm text-muted-foreground">
+                You're all caught up.
               </div>
             ) : (
               notifications.map((n) => (
                 <div
                   key={n.id}
-                  className={
-                    "flex items-start gap-3 border-b border-border/30 px-4 py-3 last:border-0 " +
-                    (n.read ? "opacity-60" : "")
-                  }
+                  className={`flex items-start gap-3 border-b border-border/60 px-4 py-3 last:border-0 transition-colors ${
+                    n.read ? "opacity-60" : "bg-primary/[0.03]"
+                  }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium">{n.title}</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
+                    <div className="text-sm font-medium text-foreground">{n.title}</div>
+                    <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                       {n.message}
                     </div>
-                    <div className="mt-1 text-[10px] text-muted-foreground/60">
+                    <div className="mt-1 text-xs text-muted-foreground/80">
                       {timeAgo(n.createdAt)}
                     </div>
                   </div>
@@ -131,10 +131,11 @@ export function NotificationBell() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7 shrink-0 rounded-lg"
+                      aria-label="Mark as read"
+                      className="size-7 shrink-0 rounded-full hover:bg-secondary cursor-pointer"
                       onClick={() => markRead.mutate(n.id)}
                     >
-                      <Check className="size-3.5" />
+                      <Check className="size-3.5" strokeWidth={1.75} />
                     </Button>
                   )}
                 </div>

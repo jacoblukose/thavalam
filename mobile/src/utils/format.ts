@@ -119,6 +119,41 @@ export function calculateFuelStats(logs: FuelLog[]): FuelStats {
   return { totalCostMinor, totalDistKm, avgEfficiency, costPerKmMinor };
 }
 
+export interface EfficiencyPoint {
+  label: string;
+  value: number;
+}
+
+export function getFuelEfficiencySeries(logs: FuelLog[], maxPoints = 6): EfficiencyPoint[] {
+  const sorted = [...logs].sort((a, b) => a.date.localeCompare(b.date) || a.odoKm - b.odoKm);
+  const points: EfficiencyPoint[] = [];
+
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i].fullTank) {
+      let prevIdx = -1;
+      for (let j = i - 1; j >= 0; j--) {
+        if (sorted[j].fullTank) {
+          prevIdx = j;
+          break;
+        }
+      }
+      if (prevIdx >= 0) {
+        const distKm = sorted[i].odoKm - sorted[prevIdx].odoKm;
+        let segFuel = 0;
+        for (let k = prevIdx + 1; k <= i; k++) {
+          segFuel += parseFloat(sorted[k].amount) || 0;
+        }
+        if (distKm > 0 && segFuel > 0) {
+          const d = sorted[i].date.slice(5); // MM-DD
+          points.push({ label: d || `F${points.length + 1}`, value: distKm / segFuel });
+        }
+      }
+    }
+  }
+
+  return points.slice(-maxPoints);
+}
+
 export type ExpiryTone = "danger" | "warning" | "success";
 
 export interface ExpiryStatus {

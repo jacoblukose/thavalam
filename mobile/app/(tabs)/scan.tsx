@@ -1,0 +1,527 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  createDocument,
+  createFuelLog,
+  createServiceRecord,
+  fetchVehicles,
+  parseReceiptEntry,
+} from "@/api";
+import type {
+  DocumentType,
+  ParseCategory,
+  ParseEntryResult,
+  ParsedDocumentFields,
+  ParsedFuelFields,
+  ParsedServiceFields,
+  UploadFileAsset,
+} from "@/api/types";
+import { useAuth } from "@/auth/AuthProvider";
+import { ThemedIllustration } from "@/components/ThemedIllustration";
+import {
+  Button,
+  Card,
+  ChipSelector,
+  EmptyState,
+  ErrorBanner,
+  triggerLightHaptic,
+  triggerSuccessHaptic,
+} from "@/components/ui";
+import { fonts, tabularNums } from "@/theme/fonts";
+import { useTheme } from "@/theme/ThemeProvider";
+import { formatKm, formatMajorMoney, formatMinorMoney, todayIsoDate } from "@/utils/format";
+import {
+  pickReceiptFromSource,
+  promptReceiptSource,
+  type ReceiptSource,
+} from "@/utils/receiptPicker";
+
+const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
+  { value: "service", label: "Service" },
+  { value: "fuel", label: "Fuel" },
+  { value: "insurance", label: "Insurance" },
+  { value: "pollution", label: "PUC" },
+];
+
+export default function ScanScreen() {
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const currency = user?.currency || "INR";
+
+  const [category, setCategory] = useState<ParseCategory>("service");
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
+  const [scanning, setScanning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pickedFile, setPickedFile] = useState<UploadFileAsset | null>(null);
+  const [parsed, setParsed] = useState<ParseEntryResult | null>(null);
+  const [savedTab, setSavedTab] = useState<"services" | "fuel" | "docs" | null>(null);
+
+  const scanLineAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!scanning) {
+      scanLineAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scanLineAnim, {
+          toValue: 1,
+          duration: 720,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(scanLineAnim, {
+          toValue: 0,
+          duration: 720,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scanning, scanLineAnim]);
+
+  const vehiclesQuery = useQuery({
+    queryKey: ["vehicles"],
+    queryFn: fetchVehicles,
+  });
+
+  const ownedVehicles = useMemo(
+    () => (vehiclesQuery.data ?? []).filter((v) => v.userId === user?.id),
+    [vehiclesQuery.data, user?.id],
+  );
+
+  const activeVehicle =
+    ownedVehicles.find((v) => v.id === selectedVehicleId) ?? ownedVehicles[0] ?? null;
+
+  useEffect(() => {
+    if (!selectedVehicleId && ownedVehicles[0]) {
+      setSelectedVehicleId(ownedVehicles[0].id);
+    }
+  }, [ownedVehicles, selectedVehicleId]);
+
+  const handleStartScan = async (source: ReceiptSource) => {
+    setError(null);
+    setParsed(null);
+    setSavedTab(null);
+    try {
+      const asset = await pickReceiptFromSource(source);
+      if (!asset) return;
+      setPickedFile(asset);
+      setScanning(true);
+      const result = await parseReceiptEntry(category, asset);
+      setParsed(result);
+      triggerSuccessHaptic();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read receipt. Try a clearer photo.");
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const saveMut = useMutation({
+    mutationFn: async () => {
+      if (!activeVehicle || !parsed) throw new Error("Pick a vehicle and scan a receipt first.");
+      if (parsed.category === "service") {
+        const f = parsed.fields as ParsedServiceFields;
+        await createServiceRecord(activeVehicle.id, {
+          title: f.title || "Workshop Service",
+          date: f.date || todayIsoDate(),
+          odometerKm: f.odometerKm ?? activeVehicle.odoKm ?? 0,
+          amount: f.amount ?? 0,
+          workshop: f.workshop || "",
+          items: f.items || [],
+        });
+        await queryClient.invalidateQueries({ queryKey: ["services", activeVehicle.id] });
+        return "services" as const;
+      }
+      if (parsed.category === "fuel") {
+        const f = parsed.fields as ParsedFuelFields;
+        await createFuelLog(activeVehicle.id, {
+          date: f.date || todayIsoDate(),
+          amount: f.amount || "0",
+          cost: f.cost ?? 0,
+          odoKm: f.odoKm ?? activeVehicle.odoKm ?? 0,
+          fullTank: f.fullTank ?? true,
+          station: f.station || null,
+          notes: f.notes || null,
+        });
+        await queryClient.invalidateQueries({ queryKey: ["fuelLogs", activeVehicle.id] });
+        return "fuel" as const;
+      }
+      const f = parsed.fields as ParsedDocumentFields;
+      const docType: DocumentType = parsed.category === "pollution" ? "puc" : "insurance";
+      await createDocument(activeVehicle.id, {
+        type: docType,
+        label: f.label || undefined,
+        expiryDate: f.expiryDate || todayIsoDate(),
+        notes: f.notes || undefined,
+        file: pickedFile || undefined,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["documents", activeVehicle.id] });
+      await queryClient.invalidateQueries({ queryKey: ["allDocuments"] });
+      return "docs" as const;
+    },
+    onSuccess: (destTab) => {
+      triggerSuccessHaptic();
+      setSavedTab(destTab);
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : "Could not save entry.");
+    },
+  });
+
+  const scanTranslateY = scanLineAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [28, 152],
+  });
+
+  if (!vehiclesQuery.isLoading && ownedVehicles.length === 0) {
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.background }}
+        contentContainerStyle={styles.container}
+      >
+        <EmptyState
+          illustration="emptyGarage"
+          title="Add a vehicle first"
+          message="Once a car or bike is in your garage, snap receipts here to log services, fuel, or renewals."
+          actionLabel="Go to Garage"
+          onAction={() => router.replace("/(tabs)")}
+        />
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={styles.container}
+    >
+      <View style={styles.header}>
+        <Text style={[styles.eyebrow, { color: colors.primary }]}>Quick log</Text>
+        <Text style={[styles.heading, { color: colors.text }]}>Scan receipt</Text>
+        <Text style={[styles.sub, { color: colors.textMuted }]}>
+          Auto-extract odometer, workshop, fuel volume, or expiry date from a photo or PDF.
+        </Text>
+      </View>
+
+      <View style={styles.artWrap}>
+        <ThemedIllustration
+          name="receipt"
+          borderRadius={20}
+          style={[
+            styles.art,
+            { transform: [{ scale: scanning ? 1.03 : 1 }] },
+          ]}
+        />
+        {scanning ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.scanBeam,
+              {
+                backgroundColor: colors.primary,
+                transform: [{ translateY: scanTranslateY }],
+              },
+            ]}
+          />
+        ) : null}
+      </View>
+
+      <ErrorBanner message={error} />
+
+      <Card style={styles.selectors}>
+        <ChipSelector
+          label="Entry type"
+          options={CATEGORY_OPTIONS}
+          value={category}
+          onChange={(next) => {
+            setCategory(next);
+            setParsed(null);
+            setSavedTab(null);
+            setError(null);
+          }}
+        />
+        {ownedVehicles.length > 0 ? (
+          <ChipSelector
+            label="Vehicle"
+            options={ownedVehicles.map((v) => ({ value: v.id, label: v.nickname }))}
+            value={activeVehicle?.id ?? ""}
+            onChange={(next) => {
+              setSelectedVehicleId(next);
+              setSavedTab(null);
+            }}
+          />
+        ) : null}
+      </Card>
+
+      {savedTab && activeVehicle ? (
+        <Card style={styles.resultCard}>
+          <Text style={[styles.successBadge, { color: colors.success }]}>✓ Saved to {activeVehicle.nickname}</Text>
+          <Text style={[styles.resultNote, { color: colors.textMuted }]}>
+            Your entry has been logged and your garage history is up to date.
+          </Text>
+          <Button
+            label={`Open ${activeVehicle.nickname}`}
+            onPress={() => {
+              setParsed(null);
+              setPickedFile(null);
+              setSavedTab(null);
+              router.push({
+                pathname: "/vehicle/[id]",
+                params: { id: activeVehicle.id, tab: savedTab },
+              });
+            }}
+          />
+          <Pressable
+            onPress={() => {
+              triggerLightHaptic();
+              setParsed(null);
+              setPickedFile(null);
+              setSavedTab(null);
+            }}
+            style={styles.resetLink}
+          >
+            <Text style={[styles.resetLinkText, { color: colors.primary }]}>Scan another</Text>
+          </Pressable>
+        </Card>
+      ) : parsed ? (
+        <Card style={styles.resultCard}>
+          <Text style={[styles.successBadge, { color: colors.success }]}>✓ Receipt parsed</Text>
+
+          {parsed.category === "service" ? (() => {
+            const f = parsed.fields as ParsedServiceFields;
+            return (
+              <View style={styles.rows}>
+                <SummaryRow label="Title" value={f.title || "Workshop Service"} colors={colors} />
+                <SummaryRow label="Workshop" value={f.workshop || "—"} colors={colors} />
+                <SummaryRow label="Date" value={f.date || todayIsoDate()} colors={colors} mono />
+                <SummaryRow
+                  label="Odometer"
+                  value={f.odometerKm != null ? formatKm(f.odometerKm) : "—"}
+                  colors={colors}
+                  mono
+                />
+                <SummaryRow
+                  label="Total"
+                  value={f.amount != null ? formatMajorMoney(f.amount, currency) : "—"}
+                  colors={colors}
+                  accent
+                  mono
+                />
+              </View>
+            );
+          })() : null}
+
+          {parsed.category === "fuel" ? (() => {
+            const f = parsed.fields as ParsedFuelFields;
+            return (
+              <View style={styles.rows}>
+                <SummaryRow label="Station" value={f.station || "—"} colors={colors} />
+                <SummaryRow label="Date" value={f.date || todayIsoDate()} colors={colors} mono />
+                <SummaryRow label="Volume" value={f.amount ? `${f.amount}` : "—"} colors={colors} mono />
+                <SummaryRow
+                  label="Odometer"
+                  value={f.odoKm != null ? formatKm(f.odoKm) : "—"}
+                  colors={colors}
+                  mono
+                />
+                <SummaryRow
+                  label="Total"
+                  value={f.cost != null ? formatMinorMoney(f.cost, currency) : "—"}
+                  colors={colors}
+                  accent
+                  mono
+                />
+              </View>
+            );
+          })() : null}
+
+          {parsed.category === "insurance" || parsed.category === "pollution" ? (() => {
+            const f = parsed.fields as ParsedDocumentFields;
+            return (
+              <View style={styles.rows}>
+                <SummaryRow
+                  label="Document"
+                  value={parsed.category === "pollution" ? "PUC Certificate" : "Insurance Policy"}
+                  colors={colors}
+                />
+                <SummaryRow label="Label" value={f.label || "—"} colors={colors} />
+                <SummaryRow label="Expiry date" value={f.expiryDate || todayIsoDate()} colors={colors} mono />
+              </View>
+            );
+          })() : null}
+
+          {parsed.warnings.length > 0 ? (
+            <Text style={[styles.warnings, { color: colors.textMuted }]}>
+              Note: {parsed.warnings.join(" · ")}
+            </Text>
+          ) : null}
+
+          <Button
+            label={activeVehicle ? `Save to ${activeVehicle.nickname}` : "Save entry"}
+            loading={saveMut.isPending}
+            onPress={() => saveMut.mutate()}
+            style={{ marginTop: 4 }}
+          />
+          <Button
+            label="Scan a different file"
+            variant="secondary"
+            disabled={saveMut.isPending}
+            onPress={() =>
+              promptReceiptSource(
+                (src) => void handleStartScan(src),
+                `Scan ${CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? "Receipt"}`,
+              )
+            }
+          />
+        </Card>
+      ) : (
+        <Button
+          label={scanning ? "Reading receipt..." : "Choose camera, photo, or PDF"}
+          loading={scanning}
+          disabled={scanning || !activeVehicle}
+          onPress={() =>
+            promptReceiptSource(
+              (src) => void handleStartScan(src),
+              `Scan ${CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? "Receipt"}`,
+            )
+          }
+        />
+      )}
+    </ScrollView>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  colors,
+  mono = false,
+  accent = false,
+}: {
+  label: string;
+  value: string;
+  colors: { text: string; textMuted: string; primary: string };
+  mono?: boolean;
+  accent?: boolean;
+}) {
+  return (
+    <View style={styles.summaryRow}>
+      <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>{label}</Text>
+      <Text
+        style={[
+          styles.summaryValue,
+          {
+            color: accent ? colors.primary : colors.text,
+            fontFamily: mono ? fonts.monoMedium : fonts.sansSemiBold,
+          },
+          mono ? tabularNums : null,
+        ]}
+        numberOfLines={1}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 32,
+    gap: 14,
+  },
+  header: {
+    gap: 3,
+  },
+  eyebrow: {
+    fontSize: 12,
+    fontFamily: fonts.sansSemiBold,
+  },
+  heading: {
+    fontSize: 28,
+    fontFamily: fonts.displaySemiBold,
+    letterSpacing: -0.4,
+  },
+  sub: {
+    fontSize: 13,
+    fontFamily: fonts.sans,
+    lineHeight: 19,
+  },
+  artWrap: {
+    alignSelf: "center",
+    width: 196,
+    height: 184,
+    position: "relative",
+    overflow: "hidden",
+    borderRadius: 20,
+  },
+  art: {
+    width: "100%",
+    height: "100%",
+  },
+  scanBeam: {
+    position: "absolute",
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 3,
+    borderRadius: 2,
+    opacity: 0.92,
+  },
+  selectors: {
+    gap: 12,
+  },
+  resultCard: {
+    gap: 10,
+  },
+  successBadge: {
+    fontSize: 13,
+    fontFamily: fonts.sansSemiBold,
+  },
+  resultNote: {
+    fontSize: 13,
+    fontFamily: fonts.sans,
+    lineHeight: 19,
+  },
+  rows: {
+    gap: 7,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  summaryLabel: {
+    fontSize: 13,
+    fontFamily: fonts.sans,
+  },
+  summaryValue: {
+    fontSize: 13,
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  warnings: {
+    fontSize: 12,
+    fontFamily: fonts.sans,
+    lineHeight: 17,
+  },
+  resetLink: {
+    alignItems: "center",
+    paddingVertical: 6,
+  },
+  resetLinkText: {
+    fontSize: 13,
+    fontFamily: fonts.sansSemiBold,
+  },
+});

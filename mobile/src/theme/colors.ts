@@ -7,37 +7,43 @@ export interface ThemeColors {
   textMuted: string;
   primary: string;
   primaryText: string;
+  primarySoft: string;
+  blue: string;
   success: string;
   warning: string;
   danger: string;
 }
 
 export const darkColors: ThemeColors = {
-  background: "#0B0D10",
-  surface: "#14181F",
-  surfaceElevated: "#1C222B",
-  border: "#262E3A",
-  text: "#F3F5F7",
-  textMuted: "#9BA3AF",
-  primary: "#F59E0B",
-  primaryText: "#111318",
-  success: "#22C55E",
-  warning: "#F59E0B",
-  danger: "#D97570",
+  background: "#0F1115",
+  surface: "#16191F",
+  surfaceElevated: "#21252D",
+  border: "#2B313B",
+  text: "#EFF2F6",
+  textMuted: "#9BA4B3",
+  primary: "#E6192A",
+  primaryText: "#FFFFFF",
+  primarySoft: "rgba(230, 25, 42, 0.14)",
+  blue: "#559BF2",
+  success: "#38B27A",
+  warning: "#559BF2",
+  danger: "#F24452",
 };
 
 export const lightColors: ThemeColors = {
   background: "#F5F7FA",
   surface: "#FFFFFF",
-  surfaceElevated: "#EDF0F5",
-  border: "#DCE1E8",
-  text: "#111827",
-  textMuted: "#5B6573",
-  primary: "#D97706",
+  surfaceElevated: "#EAEEF3",
+  border: "#D8DEE6",
+  text: "#14181F",
+  textMuted: "#5B6472",
+  primary: "#DF1627",
   primaryText: "#FFFFFF",
-  success: "#16A34A",
-  warning: "#D97706",
-  danger: "#B34B46",
+  primarySoft: "rgba(223, 22, 39, 0.08)",
+  blue: "#286AB8",
+  success: "#1F8A59",
+  warning: "#286AB8",
+  danger: "#CC1827",
 };
 
 export function getThemeColors(scheme: "light" | "dark" | null | undefined): ThemeColors {

@@ -15,6 +15,7 @@ import {
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
+import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, formatMajorMoney, todayIsoDate } from "@/utils/format";
 import {
@@ -209,6 +210,7 @@ export function ServicesTab({
 
       {records.length === 0 ? (
         <EmptyState
+          illustration="service"
           title="No service records yet"
           message={isOwner ? "Log oil changes, periodic services, and repairs." : "No service history shared yet."}
           actionLabel={isOwner ? "Add first service" : undefined}
@@ -279,8 +281,8 @@ const styles = StyleSheet.create({
   container: { gap: 12 },
   topActions: { flexDirection: "row", gap: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  title: { fontSize: 16, fontWeight: "700", flex: 1 },
-  amount: { fontSize: 15, fontWeight: "700" },
-  meta: { fontSize: 13 },
-  items: { fontSize: 13, lineHeight: 18 },
+  title: { fontSize: 16, fontFamily: fonts.sansSemiBold, flex: 1 },
+  amount: { fontSize: 14, fontFamily: fonts.monoMedium, ...tabularNums },
+  meta: { fontSize: 12, fontFamily: fonts.mono, ...tabularNums },
+  items: { fontSize: 13, fontFamily: fonts.sans, lineHeight: 18 },
 });

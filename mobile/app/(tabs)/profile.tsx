@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { deleteAccount, fetchUserDataExportText, updateProfile } from "@/api";
@@ -11,9 +11,12 @@ import {
   ChipSelector,
   ErrorBanner,
   SelectRow,
+  triggerLightHaptic,
   triggerSuccessHaptic,
 } from "@/components/ui";
+import { EXPIRY_WINDOW_OPTIONS, useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { useTheme, type ThemeMode } from "@/theme/ThemeProvider";
+import { fonts, tabularNums } from "@/theme/fonts";
 import { VALID_CURRENCIES, VALID_TIMEZONES } from "@/utils/format";
 
 const CURRENCY_LABELS: Record<(typeof VALID_CURRENCIES)[number], string> = {
@@ -50,6 +53,7 @@ const THEME_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
 
 export default function ProfileScreen() {
   const { colors, mode, setMode } = useTheme();
+  const { windowDays, setWindowDays } = useExpiryWindow();
   const { user, setSession, signOut } = useAuth();
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -149,6 +153,11 @@ export default function ProfileScreen() {
     >
       <ErrorBanner message={error} />
 
+      <View style={styles.screenHeader}>
+        <Text style={[styles.eyebrow, { color: colors.textMuted }]}>Driver settings</Text>
+        <Text style={[styles.screenTitle, { color: colors.text }]}>Profile</Text>
+      </View>
+
       <Card style={styles.identityCard}>
         <View
           style={[
@@ -165,13 +174,51 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
-      <Card>
+      <Card style={{ gap: 12 }}>
         <ChipSelector
           label="Appearance"
           options={THEME_OPTIONS}
           value={mode}
           onChange={setMode}
         />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <View style={{ gap: 6 }}>
+          <Text style={[styles.windowLabel, { color: colors.textMuted }]}>
+            Renewal alert window
+          </Text>
+          <View style={styles.windowRow}>
+            {EXPIRY_WINDOW_OPTIONS.map((days) => {
+              const active = days === windowDays;
+              return (
+                <Pressable
+                  key={days}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    triggerLightHaptic();
+                    setWindowDays(days);
+                  }}
+                  style={({ pressed }) => [
+                    styles.windowChip,
+                    {
+                      backgroundColor: active ? colors.primary : colors.surfaceElevated,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.windowChipText,
+                      { color: active ? colors.primaryText : colors.textMuted },
+                    ]}
+                  >
+                    {days}d
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       </Card>
 
       <Card style={styles.prefsCard}>
@@ -219,19 +266,44 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 12, paddingBottom: 36 },
+  screenHeader: { gap: 1 },
+  eyebrow: { fontSize: 11, fontFamily: fonts.sansMedium },
+  screenTitle: { fontSize: 26, fontFamily: fonts.displaySemiBold, letterSpacing: -0.3 },
+  windowLabel: {
+    fontSize: 11,
+    fontFamily: fonts.sansSemiBold,
+    textTransform: "uppercase",
+    letterSpacing: 0.45,
+  },
+  windowRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  windowChip: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  windowChipText: {
+    fontSize: 12,
+    fontFamily: fonts.monoMedium,
+    ...tabularNums,
+  },
   identityCard: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatar: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { color: "#FFFFFF", fontSize: 20, fontWeight: "800" },
-  alias: { fontSize: 18, fontWeight: "800" },
-  name: { fontSize: 13 },
-  email: { fontSize: 12 },
-  sectionTitle: { fontSize: 15, fontWeight: "700" },
+  avatarText: { color: "#FFFFFF", fontSize: 20, fontFamily: fonts.displayBold },
+  alias: { fontSize: 21, fontFamily: fonts.displaySemiBold },
+  name: { fontSize: 13, fontFamily: fonts.sans },
+  email: { fontSize: 12, fontFamily: fonts.mono },
+  sectionTitle: { fontSize: 16, fontFamily: fonts.displaySemiBold },
   prefsCard: { gap: 8 },
   divider: { height: StyleSheet.hairlineWidth },
 });

@@ -16,6 +16,7 @@ import {
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
+import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import {
   calculateFuelStats,
@@ -23,6 +24,7 @@ import {
   formatKm,
   formatMinorMoney,
   fuelUnit,
+  getFuelEfficiencySeries,
   todayIsoDate,
 } from "@/utils/format";
 import {
@@ -49,6 +51,8 @@ export function FuelTab({
   const unit = fuelUnit(vehicle.fuelType);
   const effUnit = efficiencyUnit(vehicle.fuelType);
   const stats = calculateFuelStats(logs);
+  const efficiencySeries = getFuelEfficiencySeries(logs, 6);
+  const maxEff = efficiencySeries.reduce((m, p) => Math.max(m, p.value), 0);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<FuelLog | null>(null);
@@ -228,6 +232,41 @@ export function FuelTab({
               muted={colors.textMuted}
             />
           </View>
+          {efficiencySeries.length > 0 && maxEff > 0 ? (
+            <View style={[styles.chartWrap, { borderTopColor: colors.border }]}>
+              <View style={styles.chartHeader}>
+                <Text style={[styles.chartTitle, { color: colors.textMuted }]}>
+                  Recent efficiency ({effUnit})
+                </Text>
+                <Text style={[styles.chartLatest, { color: colors.primary }]}>
+                  {efficiencySeries[efficiencySeries.length - 1].value.toFixed(1)}
+                </Text>
+              </View>
+              <View style={styles.barsRow}>
+                {efficiencySeries.map((pt, idx) => {
+                  const isLatest = idx === efficiencySeries.length - 1;
+                  const barHeight = Math.max(12, Math.round((pt.value / maxEff) * 64));
+                  return (
+                    <View key={`${pt.label}-${idx}`} style={styles.barCol}>
+                      <Text style={[styles.barValue, { color: isLatest ? colors.primary : colors.textMuted }]}>
+                        {pt.value.toFixed(1)}
+                      </Text>
+                      <View
+                        style={[
+                          styles.bar,
+                          {
+                            height: barHeight,
+                            backgroundColor: isLatest ? colors.primary : colors.blue,
+                          },
+                        ]}
+                      />
+                      <Text style={[styles.barLabel, { color: colors.textMuted }]}>{pt.label}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
         </Card>
       ) : null}
 
@@ -250,6 +289,7 @@ export function FuelTab({
 
       {logs.length === 0 ? (
         <EmptyState
+          illustration="fuel"
           title="No logs yet"
           message={isOwner ? "Log fill-ups or charges to track spending and efficiency." : "No fuel logs yet."}
           actionLabel={isOwner ? "Add first log" : undefined}
@@ -331,8 +371,8 @@ export function FuelTab({
 function Stat({ label, value, color, muted }: { label: string; value: string; color: string; muted: string }) {
   return (
     <View style={{ flex: 1 }}>
-      <Text style={{ fontSize: 11, fontWeight: "600", color: muted, textTransform: "uppercase" }}>{label}</Text>
-      <Text style={{ fontSize: 15, fontWeight: "700", color, marginTop: 2 }}>{value}</Text>
+      <Text style={{ fontSize: 10, fontFamily: fonts.sansSemiBold, color: muted, textTransform: "uppercase", letterSpacing: 0.45 }}>{label}</Text>
+      <Text style={{ fontSize: 15, fontFamily: fonts.monoMedium, color, marginTop: 2, ...tabularNums }}>{value}</Text>
     </View>
   );
 }
@@ -341,13 +381,64 @@ const styles = StyleSheet.create({
   container: { gap: 12 },
   topActions: { flexDirection: "row", gap: 8 },
   statsRow: { flexDirection: "row", gap: 8 },
+  chartWrap: {
+    marginTop: 10,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  chartHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  chartTitle: {
+    fontSize: 11,
+    fontFamily: fonts.sansSemiBold,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  chartLatest: {
+    fontSize: 13,
+    fontFamily: fonts.monoMedium,
+    ...tabularNums,
+  },
+  barsRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 8,
+    height: 98,
+  },
+  barCol: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 4,
+  },
+  barValue: {
+    fontSize: 10,
+    fontFamily: fonts.mono,
+    ...tabularNums,
+  },
+  bar: {
+    width: "100%",
+    maxWidth: 34,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+  },
+  barLabel: {
+    fontSize: 9,
+    fontFamily: fonts.mono,
+    ...tabularNums,
+  },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
-  title: { fontSize: 16, fontWeight: "700" },
-  cost: { fontSize: 15, fontWeight: "700" },
+  title: { fontSize: 16, fontFamily: fonts.sansSemiBold },
+  cost: { fontSize: 14, fontFamily: fonts.monoMedium, ...tabularNums },
   metaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  meta: { fontSize: 13, flex: 1 },
-  notes: { fontSize: 13 },
+  meta: { fontSize: 12, fontFamily: fonts.mono, flex: 1, ...tabularNums },
+  notes: { fontSize: 13, fontFamily: fonts.sans },
   switchRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4 },
-  switchLabel: { fontSize: 15, fontWeight: "500" },
+  switchLabel: { fontSize: 15, fontFamily: fonts.sansMedium },
 });
