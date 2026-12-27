@@ -4,8 +4,14 @@
     "slug": "pocket-garage",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "scheme": "pocketgarage",
     "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B0D10"
+    },
     "ios": {
       "bundleIdentifier": "club.pocketgarage.app",
       "supportsTablet": false,
