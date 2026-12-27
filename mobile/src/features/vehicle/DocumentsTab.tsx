@@ -29,6 +29,7 @@ import {
 } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
 import { getDocExpiryStatus, todayIsoDate } from "@/utils/format";
+import { previewFileAsync } from "../../../modules/quick-look";
 import {
   pickReceiptFromSource,
   promptReceiptSource,
@@ -278,13 +279,17 @@ export function DocumentsTab({
       tempFile = new File(Paths.cache, `preview-${Date.now()}-${safeName}`);
       await tempFile.write(bytes);
 
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(tempFile.uri, {
-          mimeType,
-          dialogTitle: doc.fileName || "Vehicle Document",
-        });
-      } else {
-        Alert.alert("Preview unavailable", "Document preview is not available on this device.");
+      const title = doc.fileName || "Vehicle Document";
+      const previewed = await previewFileAsync(tempFile.uri, title);
+      if (!previewed) {
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(tempFile.uri, {
+            mimeType,
+            dialogTitle: title,
+          });
+        } else {
+          Alert.alert("Preview unavailable", "Document preview is not available on this device.");
+        }
       }
     } catch (err) {
       Alert.alert("Could not open document", err instanceof Error ? err.message : "Try again.");
