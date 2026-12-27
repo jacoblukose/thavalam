@@ -217,7 +217,7 @@ export default function VehicleDetailScreen() {
         <Card>
           <View style={styles.headerRow}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[styles.eyebrow, { color: colors.primary }]}>
+              <Text style={[styles.eyebrow, { color: colors.sageText }]}>
                 {vehicle.fuelType.toUpperCase()} · {vehicle.year}
               </Text>
               <Text style={[styles.title, { color: colors.text }]}>{vehicle.nickname}</Text>

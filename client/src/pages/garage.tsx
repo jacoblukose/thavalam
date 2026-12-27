@@ -210,91 +210,103 @@ export default function Garage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Top Bar — 3-zone contract */}
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer">
-            <Logo className="size-6 text-primary" />
-            <span className="rg-title text-lg font-semibold tracking-tight">Pocket Garage</span>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-muted-foreground">
-            <Link href="/" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
-              Home
+      {/* Full-bleed Sage Header Band */}
+      <div className="pg-sage-band pb-10">
+        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
+          <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
+            <Link href="/" className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer">
+              <Logo className="size-5 text-white" />
+              <span className="rg-title text-[15px] font-medium tracking-tight">Pocket Garage</span>
             </Link>
-            <Link href="/garage" className="whitespace-nowrap shrink-0 text-foreground">
-              Garage
-            </Link>
-            <Link href="/mobile" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
-              Mobile app
-            </Link>
-            <Link href="/profile" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
-              Profile
-            </Link>
-          </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            {user && <NotificationBell />}
-            <ThemeToggle />
-            {user ? (
-              <UserMenu />
-            ) : (
-              <a href="/api/auth/google">
-                <Button className="h-9 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground cursor-pointer whitespace-nowrap shrink-0">
-                  Sign in
-                </Button>
-              </a>
-            )}
-          </div>
-        </div>
-      </header>
+            <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
+              <Link href="/" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
+                Home
+              </Link>
+              <Link href="/garage" className="relative py-4 text-white font-medium whitespace-nowrap shrink-0">
+                Garage
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+              </Link>
+              <Link href="/mobile" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
+                Mobile app
+              </Link>
+              <Link href="/profile" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
+                Profile
+              </Link>
+            </nav>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-8 sm:py-10">
-        {/* Garage header */}
-        <div className="flex flex-col gap-4 border-b border-border/70 pb-7 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="rg-title text-3xl font-semibold tracking-tight sm:text-4xl">
-              Your garage
-            </h1>
-            {user && allVehicles.length > 0 ? (
-              <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                <span className="pg-num text-foreground font-medium">
-                  {allVehicles.length} {allVehicles.length === 1 ? "vehicle" : "vehicles"}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="pg-num">{km(totalDistance)} logged</span>
-                <span aria-hidden="true">·</span>
-                <span className="pg-num">Next service in {km(nearestInterval)}</span>
-              </p>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Keep maintenance logs, fuel efficiency, documents, and builds in one calm workspace.
-              </p>
-            )}
-          </div>
-
-          {user && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {allVehicles.length > 0 && (
-                <Button
-                  variant="outline"
-                  className="h-10 rounded-full px-4 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer"
-                  onClick={() => setScanDialog({ open: true, category: "service" })}
-                >
-                  <ScanLine className="mr-1.5 size-4 text-primary" strokeWidth={1.85} />
-                  Scan receipt
-                </Button>
+            <div className="flex items-center gap-2.5 shrink-0">
+              {user && (
+                <div className="text-white [&_button]:text-white [&_button:hover]:bg-white/15">
+                  <NotificationBell />
+                </div>
               )}
-              <Button
-                className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-none hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
-                onClick={() => setShowAddVehicle(true)}
-              >
-                <Plus className="mr-1.5 size-4" strokeWidth={2} />
-                Add vehicle
-              </Button>
+              {user ? (
+                <div className="text-white [&_button]:text-white">
+                  <UserMenu />
+                </div>
+              ) : (
+                <a href="/api/auth/google">
+                  <Button className="h-8 rounded-md bg-[#FEC868] px-4 text-[12px] font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer whitespace-nowrap shrink-0">
+                    Sign in
+                  </Button>
+                </a>
+              )}
             </div>
-          )}
+          </div>
+        </header>
+
+        {/* Garage summary header on the sage band */}
+        <div className="mx-auto w-full max-w-6xl px-5 pt-7 pb-4 sm:px-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1 className="rg-title text-3xl font-medium tracking-tight text-white">
+                Your garage
+              </h1>
+              {user && allVehicles.length > 0 ? (
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[13px] text-[#E9EEDB]">
+                  <span className="pg-num text-white">
+                    {allVehicles.length} {allVehicles.length === 1 ? "vehicle" : "vehicles"}
+                  </span>
+                  <span aria-hidden="true" className="opacity-50">·</span>
+                  <span className="pg-num">{km(totalDistance)} logged</span>
+                  <span aria-hidden="true" className="opacity-50">·</span>
+                  <span className="pg-num text-[#FDA769]">Next service in {km(nearestInterval)}</span>
+                </p>
+              ) : (
+                <p className="mt-1.5 text-[13px] text-[#E9EEDB]">
+                  Keep maintenance logs, fuel efficiency, documents, and builds in one calm workspace.
+                </p>
+              )}
+            </div>
+
+            {user && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {allVehicles.length > 0 && (
+                  <Button
+                    variant="outline"
+                    className="h-9 rounded-md border-white/45 bg-white/10 px-3.5 text-[12.5px] font-medium text-white shadow-none hover:bg-white/20 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+                    onClick={() => setScanDialog({ open: true, category: "service" })}
+                  >
+                    <ScanLine className="mr-1.5 size-3.5" strokeWidth={1.5} />
+                    Scan receipt
+                  </Button>
+                )}
+                <Button
+                  className="h-9 rounded-md bg-[#FEC868] px-4 text-[12.5px] font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={() => setShowAddVehicle(true)}
+                >
+                  <Plus className="mr-1.5 size-3.5" strokeWidth={1.75} />
+                  Add vehicle
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
+      </div>
+
+      <main className="pg-top-sheet relative -mt-6 mx-auto w-full flex-1 px-5 py-7 sm:px-8 sm:py-8">
+        <div className="mx-auto w-full max-w-6xl">
 
         {/* Body states */}
         {userLoading || (user && isLoading) ? (
@@ -406,7 +418,7 @@ export default function Garage() {
                         <div
                           className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${
                             active
-                              ? "bg-primary/12 text-primary"
+                              ? "bg-[#EDF1E1] text-[#55692A]"
                               : "bg-secondary text-muted-foreground group-hover:text-foreground"
                           }`}
                         >
@@ -686,6 +698,7 @@ export default function Garage() {
             )}
           </div>
         )}
+        </div>
       </main>
 
       <AddVehicleDialog open={showAddVehicle} onOpenChange={setShowAddVehicle} />

@@ -3,10 +3,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
+  Bike,
+  Car,
   FileText,
   Fuel,
   Share2,
-  ShieldCheck,
   Sparkles,
   Wrench,
 } from "lucide-react";
@@ -15,11 +16,9 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { AuthModal } from "@/components/auth-modal";
-import { ThemedIllustration } from "@/components/themed-illustration";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
 import type { VehicleDocument } from "@shared/schema";
 
@@ -28,6 +27,45 @@ function km(n: number) {
 }
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+const SAMPLE_ROWS = [
+  {
+    kind: "bike" as const,
+    tone: "honey" as const,
+    name: "Weekend Twin",
+    model: "Royal Enfield Continental GT 650 · 2023",
+    plate: "KA 03 MQ 4821",
+    odo: "14,280 / 15,000 km",
+    pct: 95,
+    cost: "₹4.10 / km",
+    status: "Service in 720 km",
+    due: true,
+  },
+  {
+    kind: "scooter" as const,
+    tone: "sage" as const,
+    name: "Indi Commuter",
+    model: "River Indie EV · 2025",
+    plate: "KA 05 EV 1104",
+    odo: "5,690 / 10,000 km",
+    pct: 57,
+    cost: "₹0.42 / km",
+    status: "Healthy",
+    due: false,
+  },
+  {
+    kind: "car" as const,
+    tone: "apricot" as const,
+    name: "Sunday Hatch",
+    model: "Volkswagen Polo GT TSI · 2021",
+    plate: "KA 01 NJ 7730",
+    odo: "38,450 / 40,000 km",
+    pct: 96,
+    cost: "₹7.85 / km",
+    status: "PUC due in 9d",
+    due: true,
+  },
+];
 
 export default function Home() {
   const [authModal, setAuthModal] = useState<{ open: boolean; mode: "signin" | "signup" }>({
@@ -86,445 +124,419 @@ export default function Home() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Top Bar — clean 3-zone contract */}
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
-          {/* Zone 1: Brand wordmark */}
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-foreground whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Logo className="size-6 text-primary" />
-            <span className="rg-title text-lg font-semibold tracking-tight">
-              Pocket Garage
-            </span>
-          </Link>
-
-          {/* Zone 2: Clean single-line navigation links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-muted-foreground">
-            <a
-              href="#features"
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground hover:underline underline-offset-4"
-            >
-              Features
-            </a>
-            <a
-              href="#how-it-works"
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground hover:underline underline-offset-4"
-            >
-              How it works
-            </a>
+      {/* Full-bleed Sage Top Band + Navigation */}
+      <div className="pg-sage-band pb-14">
+        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
+          <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
             <Link
-              href="/garage"
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground hover:underline underline-offset-4"
+              href="/"
+              className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Garage
+              <Logo className="size-5 text-white" />
+              <span className="rg-title text-[15px] font-medium tracking-tight">
+                Pocket Garage
+              </span>
             </Link>
-            <Link
-              href="/mobile"
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground hover:underline underline-offset-4"
-            >
-              Mobile app
-            </Link>
-          </nav>
 
-          {/* Zone 3: Primary action + subtle utility controls */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            {user && <NotificationBell />}
-            <ThemeToggle />
-            {user ? (
-              <>
-                <Link href="/garage">
-                  <Button className="h-9 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-none transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer">
-                    Open garage
-                  </Button>
-                </Link>
-                <UserMenu />
-              </>
-            ) : (
-              <Button
-                className="h-9 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-none transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
-                onClick={() => setAuthModal({ open: true, mode: "signin" })}
+            <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
+              <Link
+                href="/"
+                className="relative py-4 text-white font-medium whitespace-nowrap shrink-0"
               >
-                Sign in
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="flex-1">
-        {/* Hero Split */}
-        <section className="relative overflow-hidden border-b border-border/60 pg-warm-wash">
-          <div className="pointer-events-none absolute inset-0 pg-dots opacity-45" />
-          <div className="relative mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20 lg:py-24">
-            <div className="grid items-stretch gap-10 lg:grid-cols-12 lg:gap-12">
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: EASE_OUT }}
-                className="flex flex-col justify-center lg:col-span-5"
+                Home
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+              </Link>
+              <a
+                href="#features"
+                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
               >
-                <p className="text-sm font-medium text-primary">
-                  For motorcycles, cars, and weekend projects
-                </p>
-                <h1
-                  className="rg-title mt-4 font-semibold tracking-tight text-foreground"
-                  style={{ fontSize: "clamp(2.5rem, 4.4vw, 3.9rem)", lineHeight: 1.04 }}
-                >
-                  Every ride, cared for gracefully.
-                </h1>
-                <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground">
-                  A calm, neatly organized home for your garage. Log workshop visits,
-                  watch fuel economy, keep documents handy, and remember every upgrade.
-                </p>
+                Features
+              </a>
+              <Link
+                href="/garage"
+                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
+              >
+                Garage
+              </Link>
+              <Link
+                href="/mobile"
+                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
+              >
+                Mobile app
+              </Link>
+            </nav>
 
-                <div className="mt-8 flex flex-wrap items-center gap-4">
-                  {user ? (
-                    <Link href="/garage">
-                      <Button
-                        size="lg"
-                        className="h-12 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-none transition-transform duration-150 hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        Open your garage
-                        <ArrowRight className="ml-2 size-4" strokeWidth={2} />
-                      </Button>
-                    </Link>
-                  ) : (
-                    <Button
-                      size="lg"
-                      className="h-12 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-none transition-transform duration-150 hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
-                      onClick={() => setAuthModal({ open: true, mode: "signup" })}
-                    >
-                      Start your garage
-                      <ArrowRight className="ml-2 size-4" strokeWidth={2} />
+            <div className="flex items-center gap-2.5 shrink-0">
+              {user && (
+                <div className="text-white [&_button]:text-white [&_button:hover]:bg-white/15">
+                  <NotificationBell />
+                </div>
+              )}
+              {user ? (
+                <>
+                  <Link href="/garage">
+                    <Button className="h-8 rounded-md bg-[#FEC868] px-3.5 text-[12px] font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] whitespace-nowrap shrink-0 cursor-pointer">
+                      Open garage
                     </Button>
-                  )}
-                  <a
-                    href="#features"
-                    className="inline-flex h-12 items-center px-2 text-sm font-medium text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline whitespace-nowrap shrink-0"
-                  >
-                    Explore features
-                  </a>
-                </div>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, y: 18, scale: 0.99 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.55, delay: 0.08, ease: EASE_OUT }}
-                className="group flex items-center lg:col-span-7 lg:-mr-10 xl:-mr-16"
-              >
-                <ThemedIllustration
-                  lightSrc="/illustrations/hero-garage.jpg"
-                  darkSrc="/illustrations/hero-garage-dark.jpg"
-                  alt="Editorial illustration of a home garage with a classic hatchback and a café racer motorcycle"
-                  className="aspect-[16/9] w-full"
-                  variant="hero"
-                  fallbackIcon={<Logo className="size-20" />}
-                />
-              </motion.div>
-            </div>
-
-            {/* Signed-in quiet garage snapshot */}
-            {user && vehicles.length > 0 && (
-              <div className="mt-14 border-t border-border/70 pt-8">
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground">Vehicles</div>
-                    <div className="pg-num mt-1 text-2xl font-semibold text-foreground">
-                      {vehicles.length}
-                    </div>
+                  </Link>
+                  <div className="text-white [&_button]:text-white">
+                    <UserMenu />
                   </div>
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground">Nearest service</div>
-                    <div className="pg-num mt-1 text-2xl font-semibold text-foreground">
-                      {km(nearestService)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground">Total distance</div>
-                    <div className="pg-num mt-1 text-2xl font-semibold text-foreground">
-                      {km(totalDistance)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground">Documents saved</div>
-                    <div className="pg-num mt-1 text-2xl font-semibold text-foreground">
-                      {allDocuments.length}
-                    </div>
-                  </div>
-                </div>
-
-                {urgentDocs.length > 0 && (
-                  <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border/60 pt-4 text-sm">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-                      <AlertTriangle className="size-4" strokeWidth={1.8} />
-                      Upcoming renewals:
-                    </span>
-                    {urgentDocs.map((doc) => {
-                      const v = vehicles.find((item) => item.id === doc.vehicleId);
-                      const { text, expired } = docUrgencyText(doc);
-                      return (
-                        <Link
-                          key={doc.id}
-                          href={`/garage?vehicle=${doc.vehicleId}&tab=documents`}
-                          className={`inline-flex items-center gap-1.5 underline-offset-4 hover:underline ${
-                            expired ? "text-destructive font-medium" : "text-foreground"
-                          }`}
-                        >
-                          <span>{v?.nickname ?? "Vehicle"}</span>
-                          <span aria-hidden="true" className="text-muted-foreground">·</span>
-                          <span>{docLabel(doc.type)}</span>
-                          <span aria-hidden="true" className="text-muted-foreground">·</span>
-                          <span className="pg-num text-xs">{text}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Asymmetric Feature Storyboard */}
-        <section id="features" className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-24">
-          <div className="max-w-xl">
-            <p className="text-sm font-medium text-primary">Designed for everyday clarity</p>
-            <h2 className="rg-title mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              Everything your vehicles quietly ask you to remember.
-            </h2>
-          </div>
-
-          <div className="mt-12 grid gap-6 lg:grid-cols-12">
-            {/* 01 — Service History (Wide) */}
-            <article className="group flex flex-col justify-between overflow-hidden rounded-3xl border border-border bg-card p-6 sm:p-8 lg:col-span-7">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">01. Maintenance</p>
-                <h3 className="rg-title mt-2 text-2xl font-semibold text-foreground">
-                  Service history that actually stays tidy
-                </h3>
-                <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  Record every workshop visit with parts, odometer reading, and invoice total.
-                  See exactly how many kilometers or days remain before the next interval.
-                </p>
-              </div>
-              <div className="mt-4">
-                <ThemedIllustration
-                  lightSrc="/illustrations/feature-service.jpg"
-                  darkSrc="/illustrations/feature-service-dark.jpg"
-                  alt="Illustration of an open service logbook, wrench, oil vessel, and dial gauge"
-                  className="aspect-[16/10]"
-                  variant="soft"
-                  fallbackIcon={<Wrench className="size-12" strokeWidth={1.4} />}
-                />
-              </div>
-            </article>
-
-            {/* 02 — Fuel Economy */}
-            <article className="group flex flex-col justify-between overflow-hidden rounded-3xl border border-border bg-card p-6 sm:p-8 lg:col-span-5">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">02. Fuel &amp; range</p>
-                <h3 className="rg-title mt-2 text-2xl font-semibold text-foreground">
-                  Spot real efficiency trends
-                </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                  Log tank fill-ups or EV charges in seconds and track average km/L and cost per
-                  kilometer across highway trips and city runs.
-                </p>
-              </div>
-              <div className="mt-4">
-                <ThemedIllustration
-                  lightSrc="/illustrations/feature-fuel.jpg"
-                  darkSrc="/illustrations/feature-fuel-dark.jpg"
-                  alt="Illustration of an analog dial blending into a winding coastal road"
-                  className="aspect-[4/3]"
-                  variant="soft"
-                  fallbackIcon={<Fuel className="size-12" strokeWidth={1.4} />}
-                />
-              </div>
-            </article>
-
-            {/* 03 — Documents */}
-            <article className="group flex flex-col justify-between overflow-hidden rounded-3xl border border-border bg-card p-6 sm:p-8 lg:col-span-5">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">03. Paperwork</p>
-                <h3 className="rg-title mt-2 text-2xl font-semibold text-foreground">
-                  Insurance &amp; PUC ready anytime
-                </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                  Keep policy copies, pollution certificates, and renewal deadlines together with
-                  calm early reminders before anything lapses.
-                </p>
-              </div>
-              <div className="mt-4">
-                <ThemedIllustration
-                  lightSrc="/illustrations/feature-docs.jpg"
-                  darkSrc="/illustrations/feature-docs-dark.jpg"
-                  alt="Illustration of a protective folio folder, shield emblem, and brass car key"
-                  className="aspect-[4/3]"
-                  variant="soft"
-                  fallbackIcon={<FileText className="size-12" strokeWidth={1.4} />}
-                />
-              </div>
-            </article>
-
-            {/* 04, 05, 06 — Refined typographic companion list */}
-            <div className="flex flex-col justify-between rounded-3xl border border-border bg-card p-6 sm:p-8 lg:col-span-7">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">And the thoughtful extras</p>
-                <h3 className="rg-title mt-2 text-2xl font-semibold text-foreground">
-                  Built for enthusiasts and shared households alike.
-                </h3>
-              </div>
-
-              <div className="mt-8 divide-y divide-border/70">
-                <div className="flex items-start gap-4 py-5 first:pt-0">
-                  <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
-                    <Sparkles className="size-4.5" strokeWidth={1.7} />
-                  </div>
-                  <div>
-                    <h4 className="text-base font-semibold text-foreground">04. Build notes</h4>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      Save tyre specs, exhaust swaps, accessories, dates, and spend so your
-                      vehicle's full story lives in one clean table.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 py-5">
-                  <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
-                    <Share2 className="size-4.5" strokeWidth={1.7} />
-                  </div>
-                  <div>
-                    <h4 className="text-base font-semibold text-foreground">05. Family sharing</h4>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      Invite someone you trust to view service logs and check insurance dates on
-                      shared cars or bikes while you retain ownership.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 py-5 last:pb-0">
-                  <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
-                    <Bell className="size-4.5" strokeWidth={1.7} />
-                  </div>
-                  <div>
-                    <h4 className="text-base font-semibold text-foreground">06. Gentle reminders</h4>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      Pick your own alert window — 7, 14, 30, 60, or 90 days — so renewals never
-                      catch you off guard before a weekend drive.
-                    </p>
-                  </div>
-                </div>
-              </div>
+                </>
+              ) : (
+                <Button
+                  className="h-8 rounded-md border border-white/50 bg-white/15 px-4 text-[12px] font-medium text-white shadow-none hover:bg-white/25 whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={() => setAuthModal({ open: true, mode: "signin" })}
+                >
+                  Sign in
+                </Button>
+              )}
             </div>
           </div>
-        </section>
+        </header>
 
-        {/* How It Works — open editorial cadence */}
-        <section id="how-it-works" className="border-y border-border/70 bg-secondary/55">
-          <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-            <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-5">
-                <p className="text-sm font-medium text-primary">Three simple steps</p>
-                <h2 className="rg-title mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                  Ready in less than a minute.
-                </h2>
-                <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  No sprawling spreadsheets or cryptic dashboard clutter. Just open the bay and park
-                  your rides.
-                </p>
-              </div>
-
-              <div className="grid gap-8 sm:grid-cols-3 lg:col-span-7">
-                {[
-                  {
-                    num: "01",
-                    title: "Sign in",
-                    desc: "Enter your garage with one click — no extra passwords to remember.",
-                  },
-                  {
-                    num: "02",
-                    title: "Add a ride",
-                    desc: "Enter the model, odometer, service interval, and fuel type.",
-                  },
-                  {
-                    num: "03",
-                    title: "Keep it rolling",
-                    desc: "Log fills and services as you go; Pocket Garage handles the math.",
-                  },
-                ].map((step) => (
-                  <div key={step.num} className="border-t border-border pt-5">
-                    <div className="pg-num text-sm font-medium text-primary">{step.num}</div>
-                    <h3 className="rg-title mt-2 text-lg font-semibold text-foreground">
-                      {step.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                      {step.desc}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Closing Playful Invitation */}
-        <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-24">
-          <div className="group grid items-center gap-10 overflow-hidden rounded-[32px] border border-border bg-card pg-warm-wash p-8 sm:p-12 md:grid-cols-12">
-            <div className="md:col-span-7">
-              <p className="text-sm font-medium text-primary">Your bay is open</p>
-              <h2 className="rg-title mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                Give your vehicles a nicer place to live.
-              </h2>
-              <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Keep your service logs, fuel trends, build notes, and renewals together in one calm place.
+        {/* Hero Band Content */}
+        <section className="mx-auto max-w-6xl px-5 pt-12 pb-6 sm:px-8 sm:pt-16">
+          <div className="grid items-start gap-10 lg:grid-cols-12">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: EASE_OUT }}
+              className="lg:col-span-8"
+            >
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FEC868]">
+                Vehicle Logbook · iOS, Android &amp; Web
               </p>
-              <div className="mt-7">
+              <h1
+                className="rg-title mt-3 font-medium tracking-tight text-white"
+                style={{ fontSize: "clamp(2.2rem, 4.2vw, 3.2rem)", lineHeight: 1.08 }}
+              >
+                A warm, quiet home for
+                <span className="block font-normal text-[#E9EEDB]">
+                  every ride in your garage.
+                </span>
+              </h1>
+              <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[#E9EEDB]">
+                Track service history, fuel efficiency, and renewals across cars, bikes, and EVs —
+                quietly organized in one calm logbook.
+              </p>
+
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 {user ? (
                   <Link href="/garage">
-                    <Button
-                      size="lg"
-                      className="h-12 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-none hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
-                    >
+                    <Button className="h-9.5 rounded-md bg-[#FEC868] px-5 text-[13px] font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] whitespace-nowrap shrink-0 cursor-pointer">
                       Open your garage
-                      <ArrowRight className="ml-2 size-4" strokeWidth={2} />
+                      <ArrowRight className="ml-1.5 size-3.5" strokeWidth={1.5} />
                     </Button>
                   </Link>
                 ) : (
                   <Button
-                    size="lg"
-                    className="h-12 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-none hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-9.5 rounded-md bg-[#FEC868] px-5 text-[13px] font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] whitespace-nowrap shrink-0 cursor-pointer"
                     onClick={() => setAuthModal({ open: true, mode: "signup" })}
                   >
-                    Enter Pocket Garage
-                    <ArrowRight className="ml-2 size-4" strokeWidth={2} />
+                    Start your garage
+                    <ArrowRight className="ml-1.5 size-3.5" strokeWidth={1.5} />
                   </Button>
                 )}
+                <a
+                  href="#features"
+                  className="inline-flex h-9.5 items-center rounded-md border border-white/45 bg-white/10 px-4 text-[13px] font-medium text-white transition-colors hover:bg-white/20 whitespace-nowrap shrink-0"
+                >
+                  Explore features
+                </a>
               </div>
+            </motion.div>
+
+            {/* Right quiet metrics on the sage band */}
+            <div className="border-t border-white/20 pt-6 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-2">
+              {user && vehicles.length > 0 ? (
+                <div className="space-y-4">
+                  <div>
+                    <div className="pg-num text-2xl font-medium text-white">
+                      {vehicles.length} {vehicles.length === 1 ? "vehicle" : "vehicles"}
+                    </div>
+                    <div className="text-[12px] text-[#E9EEDB]">parked in your garage</div>
+                  </div>
+                  <div className="border-t border-white/20 pt-4">
+                    <div className="pg-num text-2xl font-medium text-white">
+                      {km(totalDistance)}
+                    </div>
+                    <div className="text-[12px] text-[#E9EEDB]">
+                      total distance · next service in {km(nearestService)}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <div className="pg-num text-2xl font-medium text-white">Cars, bikes &amp; EVs</div>
+                    <div className="text-[12px] text-[#E9EEDB]">side by side in one logbook</div>
+                  </div>
+                  <div className="border-t border-white/20 pt-4">
+                    <div className="pg-num text-2xl font-medium text-white">AI receipt scan</div>
+                    <div className="text-[12px] text-[#E9EEDB]">auto-fill fuel slips &amp; invoices</div>
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="mx-auto w-full max-w-[300px] md:col-span-5">
-              <ThemedIllustration
-                lightSrc="/illustrations/empty-garage.jpg"
-                darkSrc="/illustrations/empty-garage-dark.jpg"
-                alt="Charming illustration of an open garage bay with a warm pendant light and keys on a hook"
-                className="aspect-square"
-                variant="soft"
-                fallbackIcon={<ShieldCheck className="size-12" strokeWidth={1.4} />}
-              />
+          </div>
+
+          {user && urgentDocs.length > 0 && (
+            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/20 pt-4 text-[13px] text-white">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#FEC868]">
+                <AlertTriangle className="size-3.5" strokeWidth={1.5} />
+                Upcoming renewals:
+              </span>
+              {urgentDocs.map((doc) => {
+                const v = vehicles.find((item) => item.id === doc.vehicleId);
+                const { text } = docUrgencyText(doc);
+                return (
+                  <Link
+                    key={doc.id}
+                    href={`/garage?vehicle=${doc.vehicleId}&tab=documents`}
+                    className="inline-flex items-center gap-1.5 text-[#E9EEDB] underline-offset-4 hover:text-white hover:underline"
+                  >
+                    <span>{v?.nickname ?? "Vehicle"}</span>
+                    <span aria-hidden="true" className="opacity-50">·</span>
+                    <span>{docLabel(doc.type)}</span>
+                    <span aria-hidden="true" className="opacity-50">·</span>
+                    <span className="pg-num text-xs text-[#FDA769]">{text}</span>
+                  </Link>
+                );
+              })}
             </div>
+          )}
+        </section>
+      </div>
+
+      {/* Rising Warm Linen Beige Sheet */}
+      <main className="pg-top-sheet relative -mt-8 flex-1">
+        {/* Live Hairline Garage Ledger */}
+        <section className="mx-auto max-w-6xl px-5 pt-10 pb-12 sm:px-8">
+          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.12em]">
+            <span className="text-[#55692A]">Inside Pocket Garage</span>
+            <span className="text-[#8B7E6F]">pocketgarage.club/garage</span>
+          </div>
+
+          <div className="mt-5 overflow-x-auto">
+            <div className="min-w-[700px]">
+              <div className="grid grid-cols-12 border-b border-border pb-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#8B7E6F]">
+                <div className="col-span-4">Vehicle</div>
+                <div className="col-span-2">Plate</div>
+                <div className="col-span-3">Odometer / Next</div>
+                <div className="col-span-1">Cost</div>
+                <div className="col-span-2 text-right">Status</div>
+              </div>
+              {SAMPLE_ROWS.map((row) => {
+                const iconBg =
+                  row.tone === "honey"
+                    ? "bg-[#FEC868]"
+                    : row.tone === "apricot"
+                      ? "bg-[#FDA769]"
+                      : "bg-[#EDF1E1] border border-[#CFD9B5]";
+                const barColor =
+                  row.tone === "honey"
+                    ? "bg-[#FEC868]"
+                    : row.tone === "apricot"
+                      ? "bg-[#FDA769]"
+                      : "bg-[#ABC270]";
+                return (
+                  <div
+                    key={row.name}
+                    className="grid grid-cols-12 items-center border-b border-border py-5"
+                  >
+                    <div className="col-span-4 flex items-center gap-3.5">
+                      <div className={`grid size-9 shrink-0 place-items-center rounded-md ${iconBg}`}>
+                        {row.kind === "car" ? (
+                          <Car className="size-4.5 text-[#473C33]" strokeWidth={1.35} />
+                        ) : (
+                          <Bike
+                            className={`size-4.5 ${row.tone === "sage" ? "text-[#55692A]" : "text-[#473C33]"}`}
+                            strokeWidth={1.35}
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-medium text-foreground">{row.name}</div>
+                        <div className="truncate text-[12px] text-muted-foreground">{row.model}</div>
+                      </div>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="pg-plate">{row.plate}</span>
+                    </div>
+                    <div className="col-span-3 pr-6">
+                      <div className="pg-num text-[11.5px] text-foreground">{row.odo}</div>
+                      <div className="mt-2 h-[2.5px] w-full overflow-hidden rounded-full bg-[#E8E1D3]">
+                        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${row.pct}%` }} />
+                      </div>
+                    </div>
+                    <div className="col-span-1 pg-num text-[12px] text-foreground">{row.cost}</div>
+                    <div
+                      className={`col-span-2 text-right text-[12px] font-medium ${
+                        row.due ? "text-[#9B4E19]" : "text-[#55692A]"
+                      }`}
+                    >
+                      {row.status}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Hairline 3-column index */}
+          <div className="mt-10 grid gap-8 border-b border-border pb-12 sm:grid-cols-3">
+            {[
+              {
+                num: "01 / SCAN",
+                desc: "Snap any service bill or fuel slip — date, litres, odometer, and cost fill in cleanly.",
+              },
+              {
+                num: "02 / REMIND",
+                desc: "Gentle heads-ups before insurance, PUC, or your next service interval creeps up.",
+              },
+              {
+                num: "03 / SHARE",
+                desc: "Invite household members to view service logs and document dates while you keep ownership.",
+              },
+            ].map((item, idx) => (
+              <div key={item.num} className={idx > 0 ? "sm:border-l sm:border-border sm:pl-7" : ""}>
+                <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
+                  {item.num}
+                </div>
+                <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Features — quiet hairline directory */}
+        <section id="features" className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+          <div className="max-w-xl">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#55692A]">
+              Designed for everyday clarity
+            </p>
+            <h2 className="rg-title mt-2.5 text-3xl font-medium tracking-tight text-foreground">
+              Everything your vehicles quietly ask you to remember.
+            </h2>
+          </div>
+
+          <div className="mt-10 divide-y divide-border border-y border-border">
+            {[
+              {
+                icon: Wrench,
+                label: "01. Maintenance",
+                title: "Service history that stays tidy",
+                desc: "Record every workshop visit with parts, odometer reading, and invoice total. See km and days left before the next interval.",
+                tone: "honey",
+              },
+              {
+                icon: Fuel,
+                label: "02. Fuel & range",
+                title: "Real efficiency trends",
+                desc: "Log tank fill-ups or EV charges in seconds and track average km/L and cost per kilometer across highway and city runs.",
+                tone: "sage",
+              },
+              {
+                icon: FileText,
+                label: "03. Paperwork",
+                title: "Insurance & PUC ready anytime",
+                desc: "Keep policy copies, pollution certificates, and renewal deadlines together with calm early reminders before anything lapses.",
+                tone: "apricot",
+              },
+              {
+                icon: Sparkles,
+                label: "04. Build notes",
+                title: "Track every upgrade",
+                desc: "Save tyre specs, exhaust swaps, accessories, dates, and spend so your vehicle's full story lives in one clean table.",
+                tone: "neutral",
+              },
+              {
+                icon: Share2,
+                label: "05. Family sharing",
+                title: "Shared household access",
+                desc: "Invite someone you trust to check service logs and insurance dates on shared cars or bikes while you keep ownership.",
+                tone: "neutral",
+              },
+              {
+                icon: Bell,
+                label: "06. Gentle reminders",
+                title: "Your alert window, 7d–90d",
+                desc: "Pick how early you want heads-ups so renewals never catch you off guard before a weekend drive.",
+                tone: "neutral",
+              },
+            ].map((item) => {
+              const IconComp = item.icon;
+              const badge =
+                item.tone === "honey"
+                  ? "bg-[#FEC868] text-[#473C33]"
+                  : item.tone === "sage"
+                    ? "bg-[#EDF1E1] border border-[#CFD9B5] text-[#55692A]"
+                    : item.tone === "apricot"
+                      ? "bg-[#FDA769] text-[#473C33]"
+                      : "bg-[#F1ECE2] border border-[#E4DDD0] text-[#473C33]";
+              return (
+                <div
+                  key={item.label}
+                  className="grid gap-3 py-6 sm:grid-cols-12 sm:items-center sm:gap-6"
+                >
+                  <div className="flex items-center gap-3.5 sm:col-span-5">
+                    <div className={`grid size-9 shrink-0 place-items-center rounded-md ${badge}`}>
+                      <IconComp className="size-4" strokeWidth={1.4} />
+                    </div>
+                    <div>
+                      <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#8B7E6F]">
+                        {item.label}
+                      </div>
+                      <h3 className="text-[15px] font-medium text-foreground">{item.title}</h3>
+                    </div>
+                  </div>
+                  <p className="text-[13.5px] leading-relaxed text-muted-foreground sm:col-span-7">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Quiet CTA band */}
+        <section className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-[#CFD9B5] bg-[#EDF1E1] px-7 py-8 sm:flex-row sm:items-center">
+            <div>
+              <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
+                Ready in a minute
+              </p>
+              <h2 className="rg-title mt-1.5 text-2xl font-medium text-foreground">
+                Give your vehicles a calmer place to live.
+              </h2>
+            </div>
+            {user ? (
+              <Link href="/garage">
+                <Button className="h-10 rounded-md bg-[#FEC868] px-5 text-[13px] font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] cursor-pointer">
+                  Open your garage
+                  <ArrowRight className="ml-1.5 size-3.5" strokeWidth={1.5} />
+                </Button>
+              </Link>
+            ) : (
+              <Button
+                className="h-10 rounded-md bg-[#FEC868] px-5 text-[13px] font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] cursor-pointer"
+                onClick={() => setAuthModal({ open: true, mode: "signup" })}
+              >
+                Start your garage
+                <ArrowRight className="ml-1.5 size-3.5" strokeWidth={1.5} />
+              </Button>
+            )}
           </div>
         </section>
       </main>
 
       {/* Quiet Footer */}
-      <footer className="border-t border-border/70">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-xs text-muted-foreground sm:flex-row sm:px-8">
+      <footer className="border-t border-border bg-background">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-7 text-xs text-muted-foreground sm:flex-row sm:px-8">
           <div className="flex items-center gap-2 text-foreground">
-            <Logo className="size-4.5 text-primary" />
-            <span className="rg-title text-sm font-semibold">Pocket Garage</span>
+            <Logo className="size-4 text-[#5F7536]" />
+            <span className="rg-title text-sm font-medium">Pocket Garage</span>
           </div>
           <div className="flex items-center gap-6">
             <Link href="/garage" className="transition-colors hover:text-foreground">

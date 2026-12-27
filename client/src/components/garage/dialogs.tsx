@@ -684,9 +684,9 @@ export function AddMaintenanceDialog({
               }`}
             >
               {scanning ? (
-                <Loader2 className="size-3.5 animate-spin text-primary" />
+                <Loader2 className="size-3.5 animate-spin text-[#55692A]" />
               ) : (
-                <ScanLine className="size-3.5 text-primary" strokeWidth={1.85} />
+                <ScanLine className="size-3.5 text-[#55692A]" strokeWidth={1.85} />
               )}
               Scan &amp; auto-fill
               <input
@@ -1056,9 +1056,9 @@ export function AddDocumentDialog({
               }`}
             >
               {scanning ? (
-                <Loader2 className="size-3.5 animate-spin text-primary" />
+                <Loader2 className="size-3.5 animate-spin text-[#55692A]" />
               ) : (
-                <ScanLine className="size-3.5 text-primary" strokeWidth={1.85} />
+                <ScanLine className="size-3.5 text-[#55692A]" strokeWidth={1.85} />
               )}
               Scan &amp; auto-fill
               <input

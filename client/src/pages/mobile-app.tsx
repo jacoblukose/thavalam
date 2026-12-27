@@ -237,7 +237,7 @@ export default function MobileAppPage() {
             href="/"
             className="flex items-center gap-2.5 text-foreground whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Logo className="size-6 text-primary" />
+            <Logo className="size-6 text-[#5F7536]" />
             <span className="rg-title text-lg font-semibold tracking-tight">
               Pocket Garage
             </span>
@@ -279,7 +279,7 @@ export default function MobileAppPage() {
         <div className="relative mx-auto grid max-w-6xl items-start gap-12 px-5 py-12 sm:px-8 lg:grid-cols-12 lg:py-16">
           {/* Left: UX flow guide & tokens */}
           <div className="lg:col-span-6">
-            <p className="text-sm font-medium text-primary">
+            <p className="text-sm font-medium text-[#55692A]">
               Companion iOS &amp; Android app
             </p>
             <h1
@@ -335,7 +335,7 @@ export default function MobileAppPage() {
                   >
                     <span
                       className={`pg-num mt-0.5 text-xs font-semibold ${
-                        active ? "text-primary" : "text-muted-foreground"
+                        active ? "text-[#55692A]" : "text-muted-foreground"
                       }`}
                     >
                       {step.num}
@@ -352,7 +352,7 @@ export default function MobileAppPage() {
                         <ChevronRight
                           className={`size-4 transition-transform ${
                             active
-                              ? "translate-x-0.5 text-primary"
+                              ? "translate-x-0.5 text-[#55692A]"
                               : "text-muted-foreground/60 group-hover:translate-x-0.5"
                           }`}
                         />

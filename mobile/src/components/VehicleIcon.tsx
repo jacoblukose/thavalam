@@ -5,7 +5,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const SCOOTER_PATTERN =
-  /\b(scooter|moped|activa|access|jupiter|vespa|aprilia\s*sr|ntorq|dio|burgman|fascino|rayzr|ray-zr|ather|ola|chetak|iqube|vida|aerox|destini|pleasure|pep\+|maestro)\b/i;
+  /\b(scooter|moped|activa|access|jupiter|vespa|aprilia\s*sr|ntorq|dio|burgman|fascino|rayzr|ray-zr|ather|ola|chetak|iqube|vida|aerox|destini|pleasure|pep\+|maestro|river|indie)\b/i;
 
 const BIKE_PATTERN =
   /\b(bike|motorcycle|motorbike|cb\d|cbr|ktm|duke|rc\d|enfield|classic|bullet|himalayan|hunter|meteor|interceptor|continental|gt\s*650|yamaha|mt-|r15|fz|pulsar|apache|dominar|gixxer|harley|triumph|ducati|kawasaki|ninja|versys|v-?strom|xpulse|splendor|hornet|scrambler|bobber|speed\s*400|guerrilla|bmw\s*g\s*310|r1250|rr310)\b/i;
@@ -34,15 +34,38 @@ export function VehicleIcon({
   vehicle,
   color,
   size = 44,
+  bare = false,
 }: {
   vehicle: Pick<Vehicle, "model" | "tags" | "nickname"> & Partial<Pick<Vehicle, "fuelType">>;
   color: string;
   size?: number;
+  bare?: boolean;
 }) {
   const { colors } = useTheme();
   const archetype = getVehicleArchetype(vehicle);
   const iconName: IconName = archetype;
   const isElectric = vehicle.fuelType === "electric";
+
+  if (bare) {
+    return (
+      <View style={styles.bareWrap}>
+        <Icon name={iconName} size={Math.round(size * 0.56)} color={color} />
+        {isElectric ? (
+          <View
+            style={[
+              styles.evBadge,
+              {
+                backgroundColor: colors.sage,
+                borderColor: colors.background,
+              },
+            ]}
+          >
+            <Icon name="zap" size={8} color={colors.text} />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <View
@@ -76,6 +99,11 @@ export function VehicleIcon({
 }
 
 const styles = StyleSheet.create({
+  bareWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
   badge: {
     borderWidth: 1,
     alignItems: "center",

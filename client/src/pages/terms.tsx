@@ -10,7 +10,7 @@ export default function Terms() {
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer">
-            <Logo className="size-6 text-primary" />
+            <Logo className="size-6 text-[#5F7536]" />
             <span className="rg-title text-lg font-semibold tracking-tight">Pocket Garage</span>
           </Link>
           <ThemeToggle />
@@ -42,7 +42,7 @@ export default function Terms() {
             </section>
             <section>
               <h2 className="rg-title text-lg font-semibold text-foreground">3. Your data</h2>
-              <p className="mt-2">You retain full ownership of everything you record in Pocket Garage. See our <Link href="/privacy" className="text-primary underline underline-offset-4">Privacy Policy</Link> for how we store and handle your data.</p>
+              <p className="mt-2">You retain full ownership of everything you record in Pocket Garage. See our <Link href="/privacy" className="text-[#55692A] underline underline-offset-4">Privacy Policy</Link> for how we store and handle your data.</p>
             </section>
             <section>
               <h2 className="rg-title text-lg font-semibold text-foreground">4. Acceptable use</h2>
@@ -50,7 +50,7 @@ export default function Terms() {
             </section>
             <section>
               <h2 className="rg-title text-lg font-semibold text-foreground">5. Contact</h2>
-              <p className="mt-2">Questions or feedback can be sent to <a href="mailto:support@pocketgarage.club" className="text-primary underline underline-offset-4">support@pocketgarage.club</a>.</p>
+              <p className="mt-2">Questions or feedback can be sent to <a href="mailto:support@pocketgarage.club" className="text-[#55692A] underline underline-offset-4">support@pocketgarage.club</a>.</p>
             </section>
             <section>
               <h2 className="rg-title text-lg font-semibold text-foreground">6. Governing law</h2>

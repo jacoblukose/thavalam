@@ -221,7 +221,7 @@ export function ServicesTab({
           <Card key={r.id}>
             <View style={styles.row}>
               <Text style={[styles.title, { color: colors.text }]}>{r.title}</Text>
-              <Text style={[styles.amount, { color: colors.primary }]}>
+              <Text style={[styles.amount, { color: colors.text }]}>
                 {r.amount === 0 ? "Free" : formatMajorMoney(r.amount, currency)}
               </Text>
               {isOwner ? (

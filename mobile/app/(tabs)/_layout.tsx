@@ -21,25 +21,19 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.text,
-        headerShadowVisible: false,
-        headerTitleStyle: {
-          fontFamily: fonts.displaySemiBold,
-          fontSize: 20,
-        },
+        headerShown: false,
         tabBarStyle: {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.background,
           borderTopColor: colors.border,
-          borderTopWidth: 1,
-          height: 64,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: 68,
           paddingTop: 6,
         },
         tabBarLabelStyle: {
-          fontFamily: fonts.sansSemiBold,
-          fontSize: 11,
+          fontFamily: fonts.sansMedium,
+          fontSize: 10.5,
         },
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
       }}
     >
@@ -48,7 +42,10 @@ export default function TabsLayout() {
         options={{
           title: "Garage",
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="garage" color={typeof color === "string" ? color : colors.primary} focused={focused} />
+            <View style={styles.iconSlot}>
+              {focused ? <View style={[styles.activeBar, { backgroundColor: colors.sage }]} /> : null}
+              <TabIcon name="garage" color={typeof color === "string" ? color : colors.text} focused={focused} />
+            </View>
           ),
         }}
       />
@@ -56,17 +53,8 @@ export default function TabsLayout() {
         name="scan"
         options={{
           title: "Scan",
-          tabBarLabel: () => null,
           tabBarIcon: () => (
-            <View
-              style={[
-                styles.scanFab,
-                {
-                  backgroundColor: colors.primary,
-                  shadowColor: colors.primary,
-                },
-              ]}
-            >
+            <View style={[styles.scanBtn, { backgroundColor: colors.primary }]}>
               <TabIcon name="scan" color={colors.primaryText} focused />
             </View>
           ),
@@ -77,13 +65,16 @@ export default function TabsLayout() {
         options={{
           title: "Alerts",
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon
-              name="alerts"
-              color={typeof color === "string" ? color : colors.primary}
-              focused={focused}
-              showDot={hasUnread}
-              dotColor={colors.primary}
-            />
+            <View style={styles.iconSlot}>
+              {focused ? <View style={[styles.activeBar, { backgroundColor: colors.sage }]} /> : null}
+              <TabIcon
+                name="alerts"
+                color={typeof color === "string" ? color : colors.text}
+                focused={focused}
+                showDot={hasUnread}
+                dotColor={colors.apricot}
+              />
+            </View>
           ),
         }}
       />
@@ -92,7 +83,10 @@ export default function TabsLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="profile" color={typeof color === "string" ? color : colors.primary} focused={focused} />
+            <View style={styles.iconSlot}>
+              {focused ? <View style={[styles.activeBar, { backgroundColor: colors.sage }]} /> : null}
+              <TabIcon name="profile" color={typeof color === "string" ? color : colors.text} focused={focused} />
+            </View>
           ),
         }}
       />
@@ -101,16 +95,24 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  scanFab: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+  iconSlot: {
     alignItems: "center",
     justifyContent: "center",
-    marginTop: -22,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 8,
+    width: 44,
+    paddingTop: 2,
+  },
+  activeBar: {
+    position: "absolute",
+    top: -10,
+    width: 24,
+    height: 2,
+    borderRadius: 1,
+  },
+  scanBtn: {
+    width: 44,
+    height: 32,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

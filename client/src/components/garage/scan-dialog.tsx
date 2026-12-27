@@ -57,7 +57,7 @@ export function ReceiptAutoFillBanner({ info }: { info: AutoFillSummary | null }
 
   return (
     <div className="rounded-2xl border border-primary/40 bg-primary/10 px-4 py-3 text-xs">
-      <div className="font-semibold text-primary">
+      <div className="font-semibold text-[#55692A]">
         {info.fields.length > 0
           ? `Auto-filled: ${info.fields.join(", ")}`
           : "No fields detected — enter manually"}
@@ -292,7 +292,7 @@ export function ScanReceiptDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="rg-title flex items-center gap-2 text-xl font-semibold">
-            <ScanLine className="size-5 text-primary" strokeWidth={1.85} />
+            <ScanLine className="size-5 text-[#55692A]" strokeWidth={1.85} />
             Scan receipt or document
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
@@ -378,7 +378,7 @@ export function ScanReceiptDialog({
               >
                 {scanning ? (
                   <>
-                    <Loader2 className="size-7 animate-spin text-primary" />
+                    <Loader2 className="size-7 animate-spin text-[#55692A]" />
                     <div>
                       <div className="text-sm font-medium text-foreground">
                         Scanning document...
@@ -390,7 +390,7 @@ export function ScanReceiptDialog({
                   </>
                 ) : (
                   <>
-                    <div className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
+                    <div className="grid size-11 place-items-center rounded-xl bg-[#EDF1E1] text-[#55692A]">
                       <ScanLine className="size-5" strokeWidth={1.85} />
                     </div>
                     <div>
@@ -442,12 +442,12 @@ export function ScanReceiptDialog({
               {scannedFile && (
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/35 px-3 py-2 text-xs">
                   <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                    <FileText className="size-3.5 shrink-0 text-primary" />
+                    <FileText className="size-3.5 shrink-0 text-[#55692A]" />
                     <span className="truncate font-medium text-foreground">
                       {scannedFile.name}
                     </span>
                     {(category === "insurance" || category === "pollution") && (
-                      <span className="shrink-0 text-[11px] text-primary">· attached on save</span>
+                      <span className="shrink-0 text-[11px] text-[#55692A]">· attached on save</span>
                     )}
                   </div>
                   <button

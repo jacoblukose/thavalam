@@ -75,7 +75,7 @@ export function expiryStatus(expiryDate: string, warningDays = 30) {
 
   if (diffDays < 0) return { label: `Expired ${Math.abs(diffDays)}d ago`, tone: "text-destructive", urgent: true };
   if (diffDays === 0) return { label: "Expires today", tone: "text-destructive", urgent: true };
-  if (diffDays <= warningDays) return { label: `${diffDays}d left`, tone: "text-primary", urgent: true };
+  if (diffDays <= warningDays) return { label: `${diffDays}d left`, tone: "text-[#9B4E19]", urgent: true };
   return { label: format(expiry, "dd MMM yyyy"), tone: "text-muted-foreground", urgent: false };
 }
 
@@ -98,7 +98,7 @@ function EmptyTabState({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border py-12 px-6 text-center">
-      <div className="grid size-12 place-items-center rounded-2xl bg-secondary text-primary">
+      <div className="grid size-12 place-items-center rounded-xl bg-[#EDF1E1] text-[#55692A]">
         {icon}
       </div>
       <div>
@@ -119,7 +119,7 @@ function EmptyTabState({
             className="h-10 rounded-full px-5 text-sm cursor-pointer"
             onClick={onSecondaryAction}
           >
-            <ScanLine className="mr-1.5 size-4 text-primary" strokeWidth={1.85} />
+            <ScanLine className="mr-1.5 size-4 text-[#55692A]" strokeWidth={1.85} />
             {secondaryLabel}
           </Button>
         )}
@@ -258,7 +258,7 @@ export function ServiceHistoryTab({
             className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
             onClick={onScan}
           >
-            <ScanLine className="mr-1.5 size-3.5 text-primary" strokeWidth={1.85} />
+            <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
             Scan bill
           </Button>
         )}
@@ -342,7 +342,7 @@ export function DocumentsTab({
                     {doc.fileUrl ? (
                       <button
                         type="button"
-                        className="text-primary underline-offset-2 hover:underline cursor-pointer"
+                        className="text-[#55692A] underline-offset-2 hover:underline cursor-pointer"
                         onClick={() => setPreviewDoc(doc)}
                       >
                         {doc.fileName || "View"}
@@ -414,7 +414,7 @@ export function DocumentsTab({
             className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
             onClick={onScan}
           >
-            <ScanLine className="mr-1.5 size-3.5 text-primary" strokeWidth={1.85} />
+            <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
             Scan document
           </Button>
         )}
@@ -802,7 +802,7 @@ export function FuelTab({
               className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
               onClick={onScan}
             >
-              <ScanLine className="mr-1.5 size-3.5 text-primary" strokeWidth={1.85} />
+              <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
               Scan receipt
             </Button>
           )}

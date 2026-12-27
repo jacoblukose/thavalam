@@ -127,7 +127,7 @@ export function BuildNotesTab({
       {totalMinor > 0 ? (
         <Card>
           <Text style={[styles.totalLabel, { color: colors.textMuted }]}>Total Build Spend</Text>
-          <Text style={[styles.totalValue, { color: colors.primary }]}>
+          <Text style={[styles.totalValue, { color: colors.text }]}>
             {formatMinorMoney(totalMinor, currency)}
           </Text>
         </Card>
@@ -149,7 +149,7 @@ export function BuildNotesTab({
               <Text style={[styles.key, { color: colors.textMuted }]}>{n.key}</Text>
               <View style={styles.rightGroup}>
                 {n.cost ? (
-                  <Text style={[styles.cost, { color: colors.primary }]}>
+                  <Text style={[styles.cost, { color: colors.text }]}>
                     {formatMinorMoney(n.cost, currency)}
                   </Text>
                 ) : null}

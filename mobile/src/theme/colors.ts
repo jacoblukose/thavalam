@@ -1,51 +1,71 @@
 export interface ThemeColors {
+  headerBg: string;
+  headerInk: string;
+  headerSub: string;
+  headerLine: string;
   background: string;
   surface: string;
   surfaceElevated: string;
   border: string;
+  borderStrong: string;
   text: string;
   textMuted: string;
   primary: string;
   primaryText: string;
   primarySoft: string;
+  sage: string;
+  sageText: string;
+  sageSoft: string;
+  sageSoftBorder: string;
+  apricot: string;
+  alertBg: string;
+  alertBorder: string;
   blue: string;
   success: string;
   warning: string;
   danger: string;
 }
 
-export const darkColors: ThemeColors = {
-  background: "#0F1115",
-  surface: "#16191F",
-  surfaceElevated: "#21252D",
-  border: "#2B313B",
-  text: "#EFF2F6",
-  textMuted: "#9BA4B3",
-  primary: "#E6192A",
-  primaryText: "#FFFFFF",
-  primarySoft: "rgba(230, 25, 42, 0.14)",
-  blue: "#559BF2",
-  success: "#38B27A",
-  warning: "#559BF2",
-  danger: "#F24452",
-};
-
+/**
+ * Sage & Honey — Light-only warm editorial palette:
+ * - #5F7536 deep sage header band (5.14:1 contrast with #FFFFFF)
+ * - #F9F6F0 ultra-light warm linen beige canvas
+ * - #473C33 warm espresso ink (9.92:1 on #F9F6F0)
+ * - #FEC868 honey marigold CTAs (#473C33 ink = 6.97:1)
+ * - #ABC270 original pin sage (progress bars, active tab rule)
+ * - #FDA769 original pin apricot (due/renewal cues)
+ */
 export const lightColors: ThemeColors = {
-  background: "#F5F7FA",
-  surface: "#FFFFFF",
-  surfaceElevated: "#EAEEF3",
-  border: "#D8DEE6",
-  text: "#14181F",
-  textMuted: "#5B6472",
-  primary: "#DF1627",
-  primaryText: "#FFFFFF",
-  primarySoft: "rgba(223, 22, 39, 0.08)",
-  blue: "#286AB8",
-  success: "#1F8A59",
-  warning: "#286AB8",
-  danger: "#CC1827",
+  headerBg: "#5F7536",
+  headerInk: "#FFFFFF",
+  headerSub: "#E9EEDB",
+  headerLine: "rgba(255, 255, 255, 0.22)",
+  background: "#F9F6F0",
+  surface: "#F9F6F0",
+  surfaceElevated: "#F1ECE2",
+  border: "#E4DDD0",
+  borderStrong: "#D2C9B8",
+  text: "#473C33",
+  textMuted: "#695C50",
+  primary: "#FEC868",
+  primaryText: "#473C33",
+  primarySoft: "#FFF4DC",
+  sage: "#ABC270",
+  sageText: "#55692A",
+  sageSoft: "#EDF1E1",
+  sageSoftBorder: "#CFD9B5",
+  apricot: "#FDA769",
+  alertBg: "#FAECE0",
+  alertBorder: "#EFCBA9",
+  blue: "#55692A",
+  success: "#55692A",
+  warning: "#9B4E19",
+  danger: "#9B4E19",
 };
 
-export function getThemeColors(scheme: "light" | "dark" | null | undefined): ThemeColors {
-  return scheme === "light" ? lightColors : darkColors;
+// Retained as alias so any legacy reference resolves safely to Sage & Honey light-only.
+export const darkColors: ThemeColors = lightColors;
+
+export function getThemeColors(_scheme: "light" | "dark" | null | undefined): ThemeColors {
+  return lightColors;
 }

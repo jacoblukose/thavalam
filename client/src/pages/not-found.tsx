@@ -15,7 +15,7 @@ export default function NotFound() {
         variant="soft"
       />
       <div className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <Logo className="size-4 text-primary" />
+        <Logo className="size-4 text-[#5F7536]" />
         <span className="pg-num">404</span>
       </div>
       <h1 className="rg-title mt-2 text-3xl font-semibold tracking-tight">
