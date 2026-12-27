@@ -174,6 +174,10 @@ export async function createDocument(
   return res.json();
 }
 
+export function getDocumentFileUrl(vehicleId: string, docId: string): string {
+  return `${API_BASE}/vehicles/${vehicleId}/documents/${docId}/file`;
+}
+
 export async function fetchDocumentSignedUrl(vehicleId: string, docId: string): Promise<{ url: string; expiresIn: number; fileName: string | null }> {
   const res = await fetch(`${API_BASE}/vehicles/${vehicleId}/documents/${docId}/url`);
   if (!res.ok) throw new Error("Failed to get document URL");

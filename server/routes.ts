@@ -5,7 +5,7 @@ import { z } from "zod";
 import { storage } from "./storage";
 import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema } from "@shared/schema";
 import { fromError } from "zod-validation-error";
-import { uploadToSupabase, deleteFromSupabase, createSignedUrl } from "./supabase-storage";
+import { uploadToSupabase, deleteFromSupabase, createSignedUrl, downloadFromSupabase } from "./supabase-storage";
 import { isRequestAuthenticated } from "./mobile-tokens";
 import { sendPushToUser } from "./push-notifications";
 import {
@@ -39,6 +39,15 @@ function validateMagicBytes(buffer: Buffer, mimetype: string): boolean {
   return signatures.some((sig) =>
     sig.every((byte, i) => buffer[i] === byte)
   );
+}
+
+function sanitizeDownloadFilename(filename: string | null | undefined): string {
+  const cleaned = (filename || "document")
+    .replace(/[\r\n"\\\/]/g, "_")
+    .replace(/[^a-zA-Z0-9._ -]/g, "_")
+    .trim()
+    .slice(0, 120);
+  return cleaned || "document";
 }
 
 function sanitizeFilename(filename: string): string {
@@ -472,6 +481,37 @@ export async function registerRoutes(
       }
       console.error("Error creating document:", error);
       res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  app.get("/api/vehicles/:vehicleId/documents/:docId/file", async (req, res) => {
+    try {
+      const vehicle = await storage.getVehicle(req.params.vehicleId, req.user!.id);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+      const docs = await storage.getDocuments(req.params.vehicleId);
+      const doc = docs.find((d) => d.id === req.params.docId);
+      if (!doc || !doc.fileUrl) {
+        return res.status(404).json({ error: "Document file not found" });
+      }
+
+      const { buffer, contentType } = await downloadFromSupabase(doc.fileUrl);
+      const safeContentType = ALLOWED_MIME_TYPES.includes(contentType)
+        ? contentType
+        : "application/octet-stream";
+      const safeFileName = sanitizeDownloadFilename(doc.fileName);
+
+      res.setHeader("Content-Type", safeContentType);
+      res.setHeader("Content-Length", String(buffer.length));
+      res.setHeader("Content-Disposition", `inline; filename="${safeFileName}"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error proxying document file:", error instanceof Error ? error.message : "unknown error");
+      res.status(500).json({ error: "Failed to load document file" });
     }
   });
 

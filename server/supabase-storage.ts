@@ -138,6 +138,33 @@ export async function createSignedUrl(
   return normalizeSignedUrl(supabaseUrl, rawSignedUrl);
 }
 
+export async function downloadFromSupabase(
+  fileUrlOrPath: string,
+): Promise<{ buffer: Buffer; contentType: string }> {
+  const objectPath = extractObjectPath(fileUrlOrPath);
+  if (!objectPath) {
+    throw new Error("Invalid document storage path");
+  }
+
+  const res = await fetch(
+    `${getSupabaseUrl()}/storage/v1/object/${BUCKET}/${objectPath}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${getServiceKey()}`,
+      },
+    },
+  );
+
+  if (!res.ok) {
+    throw new Error(`Supabase download failed (${res.status})`);
+  }
+
+  const buffer = Buffer.from(await res.arrayBuffer());
+  const contentType = res.headers.get("content-type")?.split(";")[0]?.trim() || "application/octet-stream";
+  return { buffer, contentType };
+}
+
 export async function deleteFromSupabase(fileUrlOrPath: string): Promise<void> {
   const objectPath = extractObjectPath(fileUrlOrPath);
   if (!objectPath) return;

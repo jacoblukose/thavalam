@@ -1,12 +1,14 @@
 import React, { useState } from "react";
-import { ActionSheetIOS, Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import {
   createDocument,
   deleteDocument,
-  fetchDocumentSignedUrl,
+  fetchDocumentFileBytes,
   parseReceiptEntry,
   updateDocument,
 } from "@/api";
@@ -267,12 +269,33 @@ export function DocumentsTab({
 
   const handleOpenFile = async (doc: VehicleDocument) => {
     setOpeningId(doc.id);
+    let tempFile: File | null = null;
     try {
-      const signed = await fetchDocumentSignedUrl(vehicleId, doc.id);
-      await Linking.openURL(signed.url);
+      const { bytes, mimeType } = await fetchDocumentFileBytes(vehicleId, doc.id);
+      const safeName = (doc.fileName || `document-${doc.id}.pdf`)
+        .replace(/[^a-zA-Z0-9._-]/g, "_")
+        .slice(0, 100);
+      tempFile = new File(Paths.cache, `preview-${Date.now()}-${safeName}`);
+      await tempFile.write(bytes);
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(tempFile.uri, {
+          mimeType,
+          dialogTitle: doc.fileName || "Vehicle Document",
+        });
+      } else {
+        Alert.alert("Preview unavailable", "Document preview is not available on this device.");
+      }
     } catch (err) {
       Alert.alert("Could not open document", err instanceof Error ? err.message : "Try again.");
     } finally {
+      if (tempFile) {
+        try {
+          if (tempFile.exists) tempFile.delete();
+        } catch {
+          // ignore cache cleanup errors
+        }
+      }
       setOpeningId(null);
     }
   };

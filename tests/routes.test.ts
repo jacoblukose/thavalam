@@ -45,15 +45,17 @@ vi.mock("../server/supabase-storage", () => ({
   uploadToSupabase: vi.fn(),
   deleteFromSupabase: vi.fn(),
   createSignedUrl: vi.fn(),
+  downloadFromSupabase: vi.fn(),
 }));
 
 import { registerRoutes } from "../server/routes";
 import { storage } from "../server/storage";
-import { createSignedUrl, deleteFromSupabase, uploadToSupabase } from "../server/supabase-storage";
+import { createSignedUrl, deleteFromSupabase, downloadFromSupabase, uploadToSupabase } from "../server/supabase-storage";
 import { ReceiptParseError, setReceiptParserProvider } from "../server/receipt-parser";
 
 const mockCreateSignedUrl = createSignedUrl as unknown as ReturnType<typeof vi.fn>;
 const mockDeleteFromSupabase = deleteFromSupabase as unknown as ReturnType<typeof vi.fn>;
+const mockDownloadFromSupabase = downloadFromSupabase as unknown as ReturnType<typeof vi.fn>;
 const mockUploadToSupabase = uploadToSupabase as unknown as ReturnType<typeof vi.fn>;
 
 const mockStorage = storage as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -636,6 +638,64 @@ describe("Signed document URL and push token routes", () => {
     expect(res.body.fileName).toBe("insurance.pdf");
     expect(res.body.url).toContain("token=abc");
     expect(mockCreateSignedUrl).toHaveBeenCalledWith("user-1/v1/doc.pdf", 300);
+  });
+
+  it("GET /api/vehicles/:id/documents/:docId/file proxies private bytes with strict headers", async () => {
+    mockStorage.getVehicle.mockResolvedValue({ id: "v1" });
+    mockStorage.getDocuments.mockResolvedValue([
+      { id: "d1", fileUrl: "user-1/v1/doc.pdf", fileName: 'my "policy"\r\n.pdf' },
+    ]);
+    mockDownloadFromSupabase.mockResolvedValue({
+      buffer: Buffer.from("%PDF-1.4 sample"),
+      contentType: "application/pdf",
+    });
+
+    const app = buildApp();
+    const httpServer = createServer(app);
+    await registerRoutes(httpServer, app);
+    await new Promise<void>((resolve, reject) => {
+      httpServer.listen(0, async () => {
+        try {
+          const base = `http://127.0.0.1:${(httpServer.address() as any).port}`;
+          const res = await fetch(`${base}/api/vehicles/v1/documents/d1/file`);
+          expect(res.status).toBe(200);
+          expect(res.headers.get("content-type")).toBe("application/pdf");
+          expect(res.headers.get("cache-control")).toBe("private, no-store");
+          expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+          expect(res.headers.get("content-disposition")).toBe('inline; filename="my _policy___.pdf"');
+          expect(await res.text()).toBe("%PDF-1.4 sample");
+
+          // Unexpected content type falls back to application/octet-stream
+          mockDownloadFromSupabase.mockResolvedValue({
+            buffer: Buffer.from("<script>alert(1)</script>"),
+            contentType: "text/html",
+          });
+          const fallbackRes = await fetch(`${base}/api/vehicles/v1/documents/d1/file`);
+          expect(fallbackRes.status).toBe(200);
+          expect(fallbackRes.headers.get("content-type")).toBe("application/octet-stream");
+
+          // Vehicle inaccessible -> 404
+          mockStorage.getVehicle.mockResolvedValueOnce(undefined);
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d1/file`)).status).toBe(404);
+
+          // Missing file -> 404
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d1", fileUrl: null, fileName: null }]);
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d1/file`)).status).toBe(404);
+
+          // Download failure -> 500
+          const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+          mockDownloadFromSupabase.mockRejectedValueOnce(new Error("supabase down"));
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d1/file`)).status).toBe(500);
+          errSpy.mockRestore();
+
+          resolve();
+        } catch (err) {
+          reject(err);
+        } finally {
+          httpServer.close();
+        }
+      });
+    });
   });
 
   it("GET /api/vehicles/:id/documents/:docId/url returns 404 when vehicle inaccessible", async () => {
