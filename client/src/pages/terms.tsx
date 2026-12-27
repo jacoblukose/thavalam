@@ -25,7 +25,7 @@ export default function Terms() {
           </Button>
         </Link>
 
-        <article className="rounded-3xl border border-border bg-card p-7 sm:p-11">
+        <article className="rounded-xl border border-border bg-background p-7 sm:p-11">
           <h1 className="rg-title text-3xl font-semibold tracking-tight sm:text-4xl">
             Terms of Service
           </h1>

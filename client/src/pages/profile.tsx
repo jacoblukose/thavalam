@@ -156,7 +156,7 @@ export default function Profile() {
             Loading profile...
           </div>
         ) : !user ? (
-          <div className="mt-10 rounded-3xl border border-border bg-card p-10 text-center">
+          <div className="mt-10 rounded-xl border border-border bg-background p-10 text-center">
             <p className="text-sm text-muted-foreground">Please sign in to view your profile.</p>
             <a href="/api/auth/google" className="mt-5 inline-block">
               <Button className="rounded-full bg-primary px-6 text-primary-foreground cursor-pointer">
@@ -167,7 +167,7 @@ export default function Profile() {
         ) : (
           <div className="mt-8 space-y-6">
             {/* Identity */}
-            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+            <section className="rounded-xl border border-border bg-background p-6 sm:p-8">
               <div className="text-xs font-medium text-muted-foreground">Driver identity</div>
 
               <div className="mt-5 flex items-center gap-4">
@@ -213,7 +213,7 @@ export default function Profile() {
             </section>
 
             {/* Preferences */}
-            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+            <section className="rounded-xl border border-border bg-background p-6 sm:p-8">
               <div className="text-xs font-medium text-muted-foreground">Preferences</div>
 
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -266,7 +266,7 @@ export default function Profile() {
             </section>
 
             {/* Data & Privacy */}
-            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+            <section className="rounded-xl border border-border bg-background p-6 sm:p-8">
               <div className="text-xs font-medium text-muted-foreground">Data &amp; privacy</div>
 
               <div className="mt-5 divide-y divide-border/70">

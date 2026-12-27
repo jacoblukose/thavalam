@@ -316,14 +316,10 @@ export default function Garage() {
           </div>
         ) : !user ? (
           <div className="mx-auto mt-14 flex max-w-md flex-col items-center text-center">
-            <ThemedIllustration
-              lightSrc="/illustrations/empty-garage.jpg"
-              darkSrc="/illustrations/empty-garage-dark.jpg"
-              alt="Empty garage bay waiting for sign in"
-              className="size-64"
-              variant="soft"
-            />
-            <h2 className="rg-title mt-7 text-2xl font-semibold">Step inside your garage</h2>
+            <div className="grid size-16 place-items-center rounded-2xl border border-[#CFD9B5] bg-[#EDF1E1] text-[#55692A]">
+              <Logo className="size-8" />
+            </div>
+            <h2 className="rg-title mt-6 text-2xl font-medium">Step inside your garage</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Sign in to view your vehicles, service history, fuel logs, and renewal alerts.
             </p>
@@ -339,14 +335,10 @@ export default function Garage() {
           </div>
         ) : allVehicles.length === 0 ? (
           <div className="mx-auto mt-14 flex max-w-md flex-col items-center text-center">
-            <ThemedIllustration
-              lightSrc="/illustrations/empty-garage.jpg"
-              darkSrc="/illustrations/empty-garage-dark.jpg"
-              alt="Open garage bay ready for your first vehicle"
-              className="size-64"
-              variant="soft"
-            />
-            <h2 className="rg-title mt-7 text-2xl font-semibold">This bay is waiting</h2>
+            <div className="grid size-16 place-items-center rounded-2xl border border-[#CFD9B5] bg-[#EDF1E1] text-[#55692A]">
+              <Logo className="size-8" />
+            </div>
+            <h2 className="rg-title mt-6 text-2xl font-medium">This bay is waiting</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Add your first motorcycle or car to start tracking services, fuel stops, and renewals.
             </p>
@@ -448,7 +440,7 @@ export default function Garage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="rounded-3xl border border-border bg-card p-6 sm:p-8"
+                className="rounded-xl border border-border bg-background p-6 sm:p-8"
               >
                 {/* Header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

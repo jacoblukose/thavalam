@@ -289,7 +289,7 @@ export function ScanReceiptDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="rg-title flex items-center gap-2 text-xl font-semibold">
             <ScanLine className="size-5 text-[#55692A]" strokeWidth={1.85} />

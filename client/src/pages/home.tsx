@@ -20,52 +20,18 @@ import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { AuthModal } from "@/components/auth-modal";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
-import type { VehicleDocument } from "@shared/schema";
+import type { Vehicle, VehicleDocument } from "@shared/schema";
 
 function km(n: number) {
   return `${n.toLocaleString("en-IN")} km`;
 }
 
-const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+function isTwoWheeler(v: Vehicle) {
+  const s = `${v.model} ${v.nickname} ${(v.tags || []).join(" ")}`.toLowerCase();
+  return /(bike|motorcycle|enfield|gt\s*650|duke|ktm|cb\d|scooter|activa|ather|indie|river|vespa|yamaha|pulsar|apache|twin)/.test(s);
+}
 
-const SAMPLE_ROWS = [
-  {
-    kind: "bike" as const,
-    tone: "honey" as const,
-    name: "Weekend Twin",
-    model: "Royal Enfield Continental GT 650 · 2023",
-    plate: "KA 03 MQ 4821",
-    odo: "14,280 / 15,000 km",
-    pct: 95,
-    cost: "₹4.10 / km",
-    status: "Service in 720 km",
-    due: true,
-  },
-  {
-    kind: "scooter" as const,
-    tone: "sage" as const,
-    name: "Indi Commuter",
-    model: "River Indie EV · 2025",
-    plate: "KA 05 EV 1104",
-    odo: "5,690 / 10,000 km",
-    pct: 57,
-    cost: "₹0.42 / km",
-    status: "Healthy",
-    due: false,
-  },
-  {
-    kind: "car" as const,
-    tone: "apricot" as const,
-    name: "Sunday Hatch",
-    model: "Volkswagen Polo GT TSI · 2021",
-    plate: "KA 01 NJ 7730",
-    odo: "38,450 / 40,000 km",
-    pct: 96,
-    cost: "₹7.85 / km",
-    status: "PUC due in 9d",
-    due: true,
-  },
-];
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 export default function Home() {
   const [authModal, setAuthModal] = useState<{ open: boolean; mode: "signin" | "signup" }>({
@@ -117,9 +83,9 @@ export default function Home() {
     const diffDays = Math.ceil(
       (new Date(doc.expiryDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
     );
-    if (diffDays < 0) return { text: `Expired ${Math.abs(diffDays)}d ago`, expired: true };
-    if (diffDays === 0) return { text: "Expires today", expired: true };
-    return { text: `${diffDays}d left`, expired: false };
+    if (diffDays < 0) return `Expired ${Math.abs(diffDays)}d ago`;
+    if (diffDays === 0) return "Expires today";
+    return `${diffDays}d left`;
   }
 
   return (
@@ -151,6 +117,12 @@ export default function Home() {
                 className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
               >
                 Features
+              </a>
+              <a
+                href="#how-it-works"
+                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
+              >
+                How it works
               </a>
               <Link
                 href="/garage"
@@ -247,7 +219,7 @@ export default function Home() {
               </div>
             </motion.div>
 
-            {/* Right quiet metrics on the sage band */}
+            {/* Right metrics on the sage band — live when signed in */}
             <div className="border-t border-white/20 pt-6 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-2">
               {user && vehicles.length > 0 ? (
                 <div className="space-y-4">
@@ -269,11 +241,11 @@ export default function Home() {
               ) : (
                 <div className="space-y-4">
                   <div>
-                    <div className="pg-num text-2xl font-medium text-white">Cars, bikes &amp; EVs</div>
+                    <div className="pg-num text-xl font-medium text-white">Cars, bikes &amp; EVs</div>
                     <div className="text-[12px] text-[#E9EEDB]">side by side in one logbook</div>
                   </div>
                   <div className="border-t border-white/20 pt-4">
-                    <div className="pg-num text-2xl font-medium text-white">AI receipt scan</div>
+                    <div className="pg-num text-xl font-medium text-white">Receipt scanning</div>
                     <div className="text-[12px] text-[#E9EEDB]">auto-fill fuel slips &amp; invoices</div>
                   </div>
                 </div>
@@ -289,7 +261,6 @@ export default function Home() {
               </span>
               {urgentDocs.map((doc) => {
                 const v = vehicles.find((item) => item.id === doc.vehicleId);
-                const { text } = docUrgencyText(doc);
                 return (
                   <Link
                     key={doc.id}
@@ -300,7 +271,7 @@ export default function Home() {
                     <span aria-hidden="true" className="opacity-50">·</span>
                     <span>{docLabel(doc.type)}</span>
                     <span aria-hidden="true" className="opacity-50">·</span>
-                    <span className="pg-num text-xs text-[#FDA769]">{text}</span>
+                    <span className="pg-num text-xs text-[#FDA769]">{docUrgencyText(doc)}</span>
                   </Link>
                 );
               })}
@@ -311,107 +282,96 @@ export default function Home() {
 
       {/* Rising Warm Linen Beige Sheet */}
       <main className="pg-top-sheet relative -mt-8 flex-1">
-        {/* Live Hairline Garage Ledger */}
-        <section className="mx-auto max-w-6xl px-5 pt-10 pb-12 sm:px-8">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.12em]">
-            <span className="text-[#55692A]">Inside Pocket Garage</span>
-            <span className="text-[#8B7E6F]">pocketgarage.club/garage</span>
-          </div>
-
-          <div className="mt-5 overflow-x-auto">
-            <div className="min-w-[700px]">
-              <div className="grid grid-cols-12 border-b border-border pb-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#8B7E6F]">
-                <div className="col-span-4">Vehicle</div>
-                <div className="col-span-2">Plate</div>
-                <div className="col-span-3">Odometer / Next</div>
-                <div className="col-span-1">Cost</div>
-                <div className="col-span-2 text-right">Status</div>
-              </div>
-              {SAMPLE_ROWS.map((row) => {
-                const iconBg =
-                  row.tone === "honey"
-                    ? "bg-[#FEC868]"
-                    : row.tone === "apricot"
-                      ? "bg-[#FDA769]"
-                      : "bg-[#EDF1E1] border border-[#CFD9B5]";
-                const barColor =
-                  row.tone === "honey"
-                    ? "bg-[#FEC868]"
-                    : row.tone === "apricot"
-                      ? "bg-[#FDA769]"
-                      : "bg-[#ABC270]";
-                return (
-                  <div
-                    key={row.name}
-                    className="grid grid-cols-12 items-center border-b border-border py-5"
-                  >
-                    <div className="col-span-4 flex items-center gap-3.5">
-                      <div className={`grid size-9 shrink-0 place-items-center rounded-md ${iconBg}`}>
-                        {row.kind === "car" ? (
-                          <Car className="size-4.5 text-[#473C33]" strokeWidth={1.35} />
-                        ) : (
-                          <Bike
-                            className={`size-4.5 ${row.tone === "sage" ? "text-[#55692A]" : "text-[#473C33]"}`}
-                            strokeWidth={1.35}
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[14px] font-medium text-foreground">{row.name}</div>
-                        <div className="truncate text-[12px] text-muted-foreground">{row.model}</div>
-                      </div>
-                    </div>
-                    <div className="col-span-2">
-                      <span className="pg-plate">{row.plate}</span>
-                    </div>
-                    <div className="col-span-3 pr-6">
-                      <div className="pg-num text-[11.5px] text-foreground">{row.odo}</div>
-                      <div className="mt-2 h-[2.5px] w-full overflow-hidden rounded-full bg-[#E8E1D3]">
-                        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${row.pct}%` }} />
-                      </div>
-                    </div>
-                    <div className="col-span-1 pg-num text-[12px] text-foreground">{row.cost}</div>
-                    <div
-                      className={`col-span-2 text-right text-[12px] font-medium ${
-                        row.due ? "text-[#9B4E19]" : "text-[#55692A]"
-                      }`}
-                    >
-                      {row.status}
-                    </div>
-                  </div>
-                );
-              })}
+        {/* Live Garage Snapshot (only shown when signed in with real vehicles) */}
+        {user && vehicles.length > 0 && (
+          <section className="mx-auto max-w-6xl px-5 pt-10 pb-6 sm:px-8">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.12em]">
+              <span className="text-[#55692A]">Your garage</span>
+              <Link href="/garage" className="text-[#55692A] hover:underline underline-offset-4">
+                Manage all →
+              </Link>
             </div>
-          </div>
 
-          {/* Hairline 3-column index */}
-          <div className="mt-10 grid gap-8 border-b border-border pb-12 sm:grid-cols-3">
-            {[
-              {
-                num: "01 / SCAN",
-                desc: "Snap any service bill or fuel slip — date, litres, odometer, and cost fill in cleanly.",
-              },
-              {
-                num: "02 / REMIND",
-                desc: "Gentle heads-ups before insurance, PUC, or your next service interval creeps up.",
-              },
-              {
-                num: "03 / SHARE",
-                desc: "Invite household members to view service logs and document dates while you keep ownership.",
-              },
-            ].map((item, idx) => (
-              <div key={item.num} className={idx > 0 ? "sm:border-l sm:border-border sm:pl-7" : ""}>
-                <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
-                  {item.num}
+            <div className="mt-4 overflow-x-auto">
+              <div className="min-w-[640px]">
+                <div className="grid grid-cols-12 border-b border-border pb-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#8B7E6F]">
+                  <div className="col-span-5">Vehicle</div>
+                  <div className="col-span-4">Odometer / Next Service</div>
+                  <div className="col-span-3 text-right">Status</div>
                 </div>
-                <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{item.desc}</p>
+                {vehicles.map((v) => {
+                  const span = Math.max(1, v.serviceIntervalKm || 5000);
+                  const pct = Math.min(100, Math.max(4, Math.round(((v.odoKm - v.lastServiceKm) / span) * 100)));
+                  const remaining = Math.max(0, v.nextServiceKm - v.odoKm);
+                  const dueCount = urgentDocs.filter((d) => d.vehicleId === v.id).length;
+                  const isDue = dueCount > 0 || remaining <= 500;
+                  const isWarn = !isDue && remaining <= 1000;
+                  const iconBg = isDue
+                    ? "bg-[#FDA769]"
+                    : isWarn
+                      ? "bg-[#FEC868]"
+                      : "bg-[#EDF1E1] border border-[#CFD9B5]";
+                  const barColor = isDue
+                    ? "bg-[#FDA769]"
+                    : isWarn
+                      ? "bg-[#FEC868]"
+                      : "bg-[#ABC270]";
+                  return (
+                    <Link
+                      key={v.id}
+                      href={`/garage?vehicle=${v.id}`}
+                      className="grid grid-cols-12 items-center border-b border-border py-4 transition-colors hover:bg-[#F1ECE2]/60"
+                    >
+                      <div className="col-span-5 flex items-center gap-3.5">
+                        <div className={`grid size-9 shrink-0 place-items-center rounded-md ${iconBg}`}>
+                          {isTwoWheeler(v) ? (
+                            <Bike
+                              className={`size-4.5 ${isDue || isWarn ? "text-[#473C33]" : "text-[#55692A]"}`}
+                              strokeWidth={1.35}
+                            />
+                          ) : (
+                            <Car
+                              className={`size-4.5 ${isDue || isWarn ? "text-[#473C33]" : "text-[#55692A]"}`}
+                              strokeWidth={1.35}
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-medium text-foreground">{v.nickname}</div>
+                          <div className="truncate text-[12px] text-muted-foreground">
+                            {v.model} · {v.year}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="col-span-4 pr-6">
+                        <div className="pg-num text-[11.5px] text-foreground">
+                          {km(v.odoKm)} / {km(v.nextServiceKm)}
+                        </div>
+                        <div className="mt-2 h-[2.5px] w-full overflow-hidden rounded-full bg-[#E8E1D3]">
+                          <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                      <div
+                        className={`col-span-3 text-right text-[12px] font-medium ${
+                          isDue || isWarn ? "text-[#9B4E19]" : "text-[#55692A]"
+                        }`}
+                      >
+                        {dueCount > 0
+                          ? `${dueCount} ${dueCount === 1 ? "renewal" : "renewals"} due`
+                          : remaining === 0
+                            ? "Service overdue"
+                            : `${km(remaining)} left`}
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-        </section>
+            </div>
+          </section>
+        )}
 
         {/* Features — quiet hairline directory */}
-        <section id="features" className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+        <section id="features" className="mx-auto max-w-6xl px-5 pt-12 pb-10 sm:px-8 sm:pt-14">
           <div className="max-w-xl">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#55692A]">
               Designed for everyday clarity
@@ -421,7 +381,7 @@ export default function Home() {
             </h2>
           </div>
 
-          <div className="mt-10 divide-y divide-border border-y border-border">
+          <div className="mt-9 divide-y divide-border border-y border-border">
             {[
               {
                 icon: Wrench,
@@ -500,8 +460,41 @@ export default function Home() {
           </div>
         </section>
 
+        {/* How it works — 3 quiet steps */}
+        <section id="how-it-works" className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+          <div className="grid gap-8 border-b border-border pb-12 sm:grid-cols-3">
+            {[
+              {
+                num: "01 / SIGN IN",
+                title: "One click into your bay",
+                desc: "Use your Google or Apple account — no extra passwords to remember.",
+              },
+              {
+                num: "02 / ADD A RIDE",
+                title: "Park cars, bikes & EVs",
+                desc: "Enter odometer, service interval, and fuel type in under a minute.",
+              },
+              {
+                num: "03 / KEEP IT ROLLING",
+                title: "Scan slips & stay ahead",
+                desc: "Log fills and invoices as you go; Pocket Garage tracks trends and due dates.",
+              },
+            ].map((step, idx) => (
+              <div key={step.num} className={idx > 0 ? "sm:border-l sm:border-border sm:pl-7" : ""}>
+                <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
+                  {step.num}
+                </div>
+                <h3 className="mt-2 text-[15px] font-medium text-foreground">{step.title}</h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                  {step.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* Quiet CTA band */}
-        <section className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
+        <section className="mx-auto max-w-6xl px-5 pb-16 pt-4 sm:px-8">
           <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-[#CFD9B5] bg-[#EDF1E1] px-7 py-8 sm:flex-row sm:items-center">
             <div>
               <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">

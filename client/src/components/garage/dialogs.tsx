@@ -145,7 +145,7 @@ export function AddVehicleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-border bg-card p-6 sm:max-w-lg">
+      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Add vehicle</DialogTitle>
         </DialogHeader>
@@ -401,7 +401,7 @@ export function EditVehicleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-border bg-card p-6 sm:max-w-lg">
+      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit vehicle</DialogTitle>
         </DialogHeader>
@@ -669,7 +669,7 @@ export function AddMaintenanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-border bg-card p-6 sm:max-w-lg">
+      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Log maintenance</DialogTitle>
         </DialogHeader>
@@ -866,7 +866,7 @@ export function EditMaintenanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-border bg-card p-6 sm:max-w-lg">
+      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit maintenance</DialogTitle>
         </DialogHeader>
@@ -1041,7 +1041,7 @@ export function AddDocumentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-border bg-card p-6 sm:max-w-lg">
+      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Add document</DialogTitle>
         </DialogHeader>
@@ -1237,7 +1237,7 @@ export function EditDocumentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-border bg-card p-6 sm:max-w-lg">
+      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit document</DialogTitle>
         </DialogHeader>
@@ -1352,7 +1352,7 @@ export function DocumentPreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-border bg-card p-6 sm:max-w-2xl">
+      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-2xl">
         <DialogHeader className="flex flex-row items-center justify-between gap-4 pr-6">
           <DialogTitle className="rg-title truncate text-lg font-semibold">
             {doc.fileName || docTypeLabel(doc.type)}
@@ -1432,7 +1432,7 @@ export function ShareVehicleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-border bg-card p-6 sm:max-w-md">
+      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">
             Share {vehicleName}

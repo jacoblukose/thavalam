@@ -19,7 +19,7 @@ export function AuthModal({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md rounded-3xl border border-border bg-card p-8 text-card-foreground shadow-xl">
+      <DialogContent className="sm:max-w-md rounded-xl border border-border bg-background p-8 text-foreground shadow-lg">
         <DialogHeader className="items-center text-center">
           <div className="mx-auto mb-2 grid size-14 place-items-center rounded-2xl bg-secondary text-primary">
             <Logo className="size-8" />
