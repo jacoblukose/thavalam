@@ -480,7 +480,7 @@ export default function Home() {
                 Give your vehicles a nicer place to live.
               </h2>
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Free to explore with sample rides pre-loaded, or add your own garage straight away.
+                Keep your service logs, fuel trends, build notes, and renewals together in one calm place.
               </p>
               <div className="mt-7">
                 {user ? (

@@ -293,7 +293,7 @@ export default function Garage() {
             />
             <h2 className="rg-title mt-7 text-2xl font-semibold">Step inside your garage</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Sign in to explore pre-loaded sample rides or start logging your own vehicles right away.
+              Sign in to view your vehicles, service history, fuel logs, and renewal alerts.
             </p>
             <a href="/api/auth/google" className="mt-6">
               <Button className="h-11 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground cursor-pointer">

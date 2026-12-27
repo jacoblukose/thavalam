@@ -102,26 +102,26 @@ const UX_FLOW_STEPS: Array<{
   {
     num: "01",
     screen: "garage",
-    title: "Garage hub",
-    desc: "Odometer in tabular figures, redline service progress bars, and quick-jump cards built for one-handed pit checks.",
+    title: "Your garage",
+    desc: "Odometer readings, service progress bars, and quick-jump cards designed for effortless one-handed checks.",
   },
   {
     num: "02",
     screen: "vehicle",
-    title: "Vehicle bay",
-    desc: "Tap any ride to inspect service logs, fuel efficiency, and saved insurance docs without leaving the thumb zone.",
+    title: "Vehicle details",
+    desc: "Tap any ride to inspect service history, fuel efficiency, build notes, and saved insurance documents.",
   },
   {
     num: "03",
     screen: "scan",
-    title: "Receipt scan flow",
-    desc: "Upgraded center quick-action lets you snap a workshop invoice and auto-fill date, odometer, and spend in one tap.",
+    title: "Receipt scanning",
+    desc: "Snap a workshop bill or fuel receipt to auto-fill date, odometer, and spend in seconds.",
   },
   {
     num: "04",
     screen: "alerts",
-    title: "Pit-wall alerts",
-    desc: "Calm, prioritized renewal reminders with a custom alert window and a clean all-clear checkered-bell state.",
+    title: "Renewal alerts",
+    desc: "Prioritized reminders with a custom alert window so insurance, PUC, and services never slip past you.",
   },
 ];
 
@@ -289,14 +289,13 @@ export default function MobileAppPage() {
               Tuned for one thumb in the pit lane.
             </h1>
             <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
-              The same race-tuning red palette and custom motorsport illustrations adapted for the
-              Expo mobile app. Tap through the live preview to test the updated navigation and
-              receipt-scan quick flow.
+              Every ride, service log, fuel fill-up, and renewal reminder right in your pocket.
+              Built for fast one-handed checks and instant receipt scanning.
             </p>
 
             {/* Phone theme switcher */}
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <span className="text-xs font-medium text-muted-foreground">Preview theme</span>
+              <span className="text-xs font-medium text-muted-foreground">Appearance</span>
               <div className="inline-flex rounded-full border border-border bg-card p-1">
                 {(
                   [
@@ -875,7 +874,7 @@ export default function MobileAppPage() {
                             style={{ backgroundColor: p.primary }}
                           >
                             <ScanLine className="size-3.5" />
-                            {scanState === "scanning" ? "Reading invoice..." : "Scan sample receipt"}
+                            {scanState === "scanning" ? "Reading invoice..." : "Try receipt scan"}
                           </button>
                         </>
                       )}
@@ -942,7 +941,7 @@ export default function MobileAppPage() {
                             className="mt-4 text-xs font-semibold cursor-pointer"
                             style={{ color: p.primary }}
                           >
-                            Restore sample alerts
+                            Reset alerts
                           </button>
                         </div>
                       ) : (
@@ -1115,7 +1114,7 @@ export default function MobileAppPage() {
               </div>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              Interactive preview · tap vehicles, bottom tabs, or the center scan button
+              Tap vehicles, bottom tabs, or the scan button to explore
             </p>
           </div>
         </div>
