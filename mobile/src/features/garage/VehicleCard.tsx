@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Vehicle } from "@/api/types";
+import { Icon } from "@/components/Icon";
 import { VehicleIcon } from "@/components/VehicleIcon";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -79,7 +80,8 @@ export function VehicleCard({
                 }}
                 style={[styles.alertPill, { backgroundColor: colors.primarySoft }]}
               >
-                <Text style={[styles.alertText, { color: colors.primary }]}>! {urgentDocCount}</Text>
+                <Icon name="alertCircle" size={11} color={colors.primary} />
+                <Text style={[styles.alertText, { color: colors.primary }]}>{urgentDocCount}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -89,7 +91,7 @@ export function VehicleCard({
           </Text>
         </View>
 
-        <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
+        <Icon name="chevronRight" size={18} color={colors.textMuted} />
       </View>
 
       <View style={styles.statsRow}>
@@ -150,6 +152,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   alertPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 999,

@@ -129,8 +129,8 @@ export default function GarageScreen() {
           <ThemedIllustration
             name="heroGarage"
             resizeMode="cover"
-            borderRadius={18}
-            style={[styles.heroBanner, { borderColor: colors.border, borderWidth: 1 }]}
+            borderRadius={20}
+            style={styles.heroBanner}
           />
           <View style={[styles.kpiStrip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <KpiTile
@@ -297,7 +297,8 @@ const styles = StyleSheet.create({
   },
   heroBanner: {
     width: "100%",
-    height: 140,
+    height: 150,
+    marginTop: 2,
   },
   kpiStrip: {
     flexDirection: "row",

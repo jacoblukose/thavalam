@@ -19,6 +19,7 @@ import type {
   UploadFileAsset,
 } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { Icon } from "@/components/Icon";
 import { ThemedIllustration } from "@/components/ThemedIllustration";
 import {
   Button,
@@ -264,7 +265,10 @@ export default function ScanScreen() {
 
       {savedTab && activeVehicle ? (
         <Card style={styles.resultCard}>
-          <Text style={[styles.successBadge, { color: colors.success }]}>✓ Saved to {activeVehicle.nickname}</Text>
+          <View style={styles.successRow}>
+            <Icon name="check" size={14} color={colors.success} />
+            <Text style={[styles.successBadge, { color: colors.success }]}>Saved to {activeVehicle.nickname}</Text>
+          </View>
           <Text style={[styles.resultNote, { color: colors.textMuted }]}>
             Your entry has been logged and your garage history is up to date.
           </Text>
@@ -294,7 +298,10 @@ export default function ScanScreen() {
         </Card>
       ) : parsed ? (
         <Card style={styles.resultCard}>
-          <Text style={[styles.successBadge, { color: colors.success }]}>✓ Receipt parsed</Text>
+          <View style={styles.successRow}>
+            <Icon name="check" size={14} color={colors.success} />
+            <Text style={[styles.successBadge, { color: colors.success }]}>Receipt parsed</Text>
+          </View>
 
           {parsed.category === "service" ? (() => {
             const f = parsed.fields as ParsedServiceFields;
@@ -483,6 +490,11 @@ const styles = StyleSheet.create({
   },
   resultCard: {
     gap: 10,
+  },
+  successRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   successBadge: {
     fontSize: 13,
