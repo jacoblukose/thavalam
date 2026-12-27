@@ -161,6 +161,9 @@ export default function GarageScreen() {
               isOwner={v.userId === user?.id}
               urgentDocCount={urgentByVehicle.get(v.id) ?? 0}
               onPress={() => router.push({ pathname: "/vehicle/[id]", params: { id: v.id } })}
+              onAlertPress={() =>
+                router.push({ pathname: "/vehicle/[id]", params: { id: v.id, tab: "docs" } })
+              }
             />
           ))}
         </View>

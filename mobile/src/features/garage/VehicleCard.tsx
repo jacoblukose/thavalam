@@ -10,11 +10,13 @@ export function VehicleCard({
   isOwner,
   urgentDocCount,
   onPress,
+  onAlertPress,
 }: {
   vehicle: Vehicle;
   isOwner: boolean;
   urgentDocCount: number;
   onPress: () => void;
+  onAlertPress?: () => void;
 }) {
   const { colors } = useTheme();
   const service = getServiceSummary(vehicle);
@@ -67,9 +69,19 @@ export function VehicleCard({
             </Text>
           ) : null}
           {urgentDocCount > 0 ? (
-            <View style={[styles.alertPill, { backgroundColor: `${colors.danger}22` }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${urgentDocCount} document alert${urgentDocCount === 1 ? "" : "s"}. Tap to view documents.`}
+              hitSlop={8}
+              onPress={(e) => {
+                e.stopPropagation();
+                if (onAlertPress) onAlertPress();
+                else onPress();
+              }}
+              style={[styles.alertPill, { backgroundColor: `${colors.danger}22` }]}
+            >
               <Text style={[styles.alertText, { color: colors.danger }]}>! {urgentDocCount}</Text>
-            </View>
+            </Pressable>
           ) : null}
         </View>
 
