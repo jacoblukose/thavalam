@@ -237,20 +237,25 @@ export default function VehicleDetailScreen() {
               },
             ]}
           >
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={styles.alertCardHeader}>
               <Text style={[styles.alertCardTitle, { color: colors.danger }]}>
                 {urgentDocs.length} document alert{urgentDocs.length === 1 ? "" : "s"} (≤{windowDays}d)
               </Text>
-              {urgentDocs.map(({ doc, status }) => (
-                <Text key={doc.id} style={[styles.alertCardItem, { color: colors.text }]}>
-                  • {doc.type === "puc" ? "PUC" : "Insurance"}
-                  {doc.label ? ` (${doc.label})` : ""}: {status.label}
-                </Text>
-              ))}
+              <Text
+                style={[
+                  styles.alertCardCta,
+                  { color: colors.danger, opacity: tab !== "docs" ? 1 : 0 },
+                ]}
+              >
+                View ›
+              </Text>
             </View>
-            {tab !== "docs" ? (
-              <Text style={[styles.alertCardCta, { color: colors.danger }]}>View ›</Text>
-            ) : null}
+            {urgentDocs.map(({ doc, status }) => (
+              <Text key={doc.id} style={[styles.alertCardItem, { color: colors.text }]}>
+                • {doc.type === "puc" ? "PUC" : "Insurance"}
+                {doc.label ? ` (${doc.label})` : ""}: {status.label}
+              </Text>
+            ))}
           </Pressable>
         ) : null}
 
@@ -359,15 +364,19 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
   alertCard: {
-    flexDirection: "row",
-    alignItems: "center",
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    gap: 3,
+  },
+  alertCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
   },
-  alertCardTitle: { fontSize: 13, fontWeight: "700" },
+  alertCardTitle: { fontSize: 13, fontWeight: "700", flex: 1 },
   alertCardItem: { fontSize: 12 },
   alertCardCta: { fontSize: 13, fontWeight: "700" },
   tabRow: { flexDirection: "row", gap: 8, paddingVertical: 2 },
