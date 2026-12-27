@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchNotifications } from "@/api";
 import { useAuth } from "@/auth/AuthProvider";
 import { TabIcon } from "@/components/TabIcon";
+import { fonts } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export default function TabsLayout() {
@@ -21,9 +22,25 @@ export default function TabsLayout() {
       screenOptions={{
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
+        headerShadowVisible: false,
+        headerTitleStyle: {
+          fontFamily: fonts.displaySemiBold,
+          fontSize: 20,
+        },
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
+          borderTopWidth: 1,
+        },
+        tabBarLabelStyle: {
+          fontFamily: fonts.sansSemiBold,
+          fontSize: 11,
+        },
+        tabBarBadgeStyle: {
+          backgroundColor: colors.primary,
+          color: colors.primaryText,
+          fontFamily: fonts.monoMedium,
+          fontSize: 10,
         },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,

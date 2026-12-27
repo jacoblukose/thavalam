@@ -13,6 +13,7 @@ import {
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
+import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatMinorMoney } from "@/utils/format";
 
@@ -189,12 +190,12 @@ export function BuildNotesTab({
 
 const styles = StyleSheet.create({
   container: { gap: 12 },
-  totalLabel: { fontSize: 11, fontWeight: "600", textTransform: "uppercase" },
-  totalValue: { fontSize: 20, fontWeight: "700" },
+  totalLabel: { fontSize: 10, fontFamily: fonts.sansSemiBold, textTransform: "uppercase", letterSpacing: 0.45 },
+  totalValue: { fontSize: 22, fontFamily: fonts.monoMedium, ...tabularNums },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
-  key: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.4 },
-  cost: { fontSize: 14, fontWeight: "700" },
-  value: { fontSize: 16, fontWeight: "600" },
-  meta: { fontSize: 13 },
+  key: { fontSize: 11, fontFamily: fonts.sansSemiBold, textTransform: "uppercase", letterSpacing: 0.5 },
+  cost: { fontSize: 14, fontFamily: fonts.monoMedium, ...tabularNums },
+  value: { fontSize: 16, fontFamily: fonts.sansSemiBold },
+  meta: { fontSize: 12, fontFamily: fonts.mono, ...tabularNums },
 });

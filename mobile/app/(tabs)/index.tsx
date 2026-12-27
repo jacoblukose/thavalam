@@ -5,10 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createVehicle, fetchAllDocuments, fetchVehicles } from "@/api";
 import type { InsertVehicleInput } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { ThemedIllustration } from "@/components/ThemedIllustration";
 import { EmptyState, ErrorBanner, triggerLightHaptic, triggerSuccessHaptic } from "@/components/ui";
 import { VehicleCard } from "@/features/garage/VehicleCard";
 import { VehicleFormModal } from "@/features/garage/VehicleFormModal";
 import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
+import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { getDocExpiryStatus } from "@/utils/format";
 
@@ -71,9 +73,12 @@ export default function GarageScreen() {
       }
     >
       <View style={styles.topRow}>
-        <Text style={[styles.greeting, { color: colors.textMuted }]} numberOfLines={1}>
-          {user?.alias || user?.name || "My Garage"}
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.pitEyebrow, { color: colors.textMuted }]}>Pit lane</Text>
+          <Text style={[styles.greeting, { color: colors.text }]} numberOfLines={1}>
+            {user?.alias || user?.name || "Your garage"}
+          </Text>
+        </View>
         <View style={styles.topActions}>
           <Pressable
             accessibilityRole="button"
@@ -109,36 +114,40 @@ export default function GarageScreen() {
       </View>
 
       {vehicles.length > 0 ? (
-        <View style={styles.kpiRow}>
-          <KpiTile
-            value={String(vehicles.length)}
-            label={vehicles.length === 1 ? "Vehicle" : "Vehicles"}
-            color={colors.text}
-            surface={colors.surface}
-            border={colors.border}
-            muted={colors.textMuted}
+        <>
+          <ThemedIllustration
+            name="heroGarage"
+            resizeMode="cover"
+            borderRadius={18}
+            style={[styles.heroBanner, { borderColor: colors.border, borderWidth: 1 }]}
           />
-          <KpiTile
-            value={totalKm >= 1000 ? `${(totalKm / 1000).toFixed(1)}k` : String(totalKm)}
-            label="Total km"
-            color={colors.text}
-            surface={colors.surface}
-            border={colors.border}
-            muted={colors.textMuted}
-          />
-          <KpiTile
-            value={String(totalUrgentDocs)}
-            label={`Due ≤${windowDays}d`}
-            color={totalUrgentDocs > 0 ? colors.danger : colors.success}
-            surface={colors.surface}
-            border={totalUrgentDocs > 0 ? `${colors.danger}4D` : colors.border}
-            muted={colors.textMuted}
-            onPress={() => {
-              triggerLightHaptic();
-              promptWindowPicker();
-            }}
-          />
-        </View>
+          <View style={[styles.kpiStrip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <KpiTile
+              value={String(vehicles.length)}
+              label={vehicles.length === 1 ? "Ride" : "Rides"}
+              color={colors.text}
+              muted={colors.textMuted}
+            />
+            <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
+            <KpiTile
+              value={totalKm >= 1000 ? `${(totalKm / 1000).toFixed(1)}k` : String(totalKm)}
+              label="Total km"
+              color={colors.text}
+              muted={colors.textMuted}
+            />
+            <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
+            <KpiTile
+              value={String(totalUrgentDocs)}
+              label={`Due ≤${windowDays}d`}
+              color={totalUrgentDocs > 0 ? colors.primary : colors.success}
+              muted={colors.textMuted}
+              onPress={() => {
+                triggerLightHaptic();
+                promptWindowPicker();
+              }}
+            />
+          </View>
+        </>
       ) : null}
 
       <ErrorBanner
@@ -147,6 +156,7 @@ export default function GarageScreen() {
 
       {!vehiclesQuery.isLoading && vehicles.length === 0 ? (
         <EmptyState
+          illustration="emptyGarage"
           title="Your garage is empty"
           message="Add your first car or bike to track services, fuel economy, build notes, and expiry alerts."
           actionLabel="Add first vehicle"
@@ -185,16 +195,12 @@ function KpiTile({
   value,
   label,
   color,
-  surface,
-  border,
   muted,
   onPress,
 }: {
   value: string;
   label: string;
   color: string;
-  surface: string;
-  border: string;
   muted: string;
   onPress?: () => void;
 }) {
@@ -202,10 +208,7 @@ function KpiTile({
     return (
       <Pressable
         onPress={onPress}
-        style={({ pressed }) => [
-          styles.kpiTile,
-          { backgroundColor: surface, borderColor: border, opacity: pressed ? 0.78 : 1 },
-        ]}
+        style={({ pressed }) => [styles.kpiTile, { opacity: pressed ? 0.7 : 1 }]}
       >
         <Text style={[styles.kpiValue, { color }]}>{value}</Text>
         <Text style={[styles.kpiLabel, { color: muted }]}>{label}</Text>
@@ -213,7 +216,7 @@ function KpiTile({
     );
   }
   return (
-    <View style={[styles.kpiTile, { backgroundColor: surface, borderColor: border }]}>
+    <View style={styles.kpiTile}>
       <Text style={[styles.kpiValue, { color }]}>{value}</Text>
       <Text style={[styles.kpiLabel, { color: muted }]}>{label}</Text>
     </View>
@@ -222,16 +225,20 @@ function KpiTile({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 28,
-    gap: 10,
+    gap: 12,
   },
   topRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
+  },
+  pitEyebrow: {
+    fontSize: 11,
+    fontFamily: fonts.sansMedium,
   },
   topActions: {
     flexDirection: "row",
@@ -246,46 +253,53 @@ const styles = StyleSheet.create({
   },
   windowPillText: {
     fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fonts.monoMedium,
+    ...tabularNums,
   },
   greeting: {
-    fontSize: 13,
-    fontWeight: "600",
-    flex: 1,
+    fontSize: 22,
+    fontFamily: fonts.displaySemiBold,
+    letterSpacing: -0.3,
   },
   addPill: {
     borderRadius: 999,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     paddingVertical: 7,
   },
   addPillText: {
     fontSize: 13,
-    fontWeight: "700",
+    fontFamily: fonts.sansSemiBold,
   },
-  kpiRow: {
+  heroBanner: {
+    width: "100%",
+    height: 140,
+  },
+  kpiStrip: {
     flexDirection: "row",
-    gap: 8,
+    alignItems: "center",
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 11,
+  },
+  kpiDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 28,
   },
   kpiTile: {
     flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
     alignItems: "center",
     gap: 2,
   },
   kpiValue: {
-    fontSize: 18,
-    fontWeight: "800",
+    fontSize: 17,
+    fontFamily: fonts.monoMedium,
+    ...tabularNums,
   },
   kpiLabel: {
     fontSize: 10,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
+    fontFamily: fonts.sansMedium,
   },
   list: {
-    gap: 8,
+    gap: 10,
   },
 });

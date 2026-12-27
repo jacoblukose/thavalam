@@ -12,6 +12,7 @@ import {
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
+import { fonts } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export function SharingTab({
@@ -111,6 +112,6 @@ export function SharingTab({
 const styles = StyleSheet.create({
   container: { gap: 12 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  name: { fontSize: 15, fontWeight: "700" },
-  email: { fontSize: 13 },
+  name: { fontSize: 15, fontFamily: fonts.sansSemiBold },
+  email: { fontSize: 12, fontFamily: fonts.mono },
 });

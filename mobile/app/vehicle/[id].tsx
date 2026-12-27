@@ -31,6 +31,7 @@ import { FuelTab } from "@/features/vehicle/FuelTab";
 import { ServicesTab } from "@/features/vehicle/ServicesTab";
 import { SharingTab } from "@/features/vehicle/SharingTab";
 import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
+import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, getDocExpiryStatus, getServiceSummary } from "@/utils/format";
 
@@ -216,17 +217,35 @@ export default function VehicleDetailScreen() {
         <Card>
           <View style={styles.headerRow}>
             <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.eyebrow, { color: colors.primary }]}>
+                {vehicle.fuelType.toUpperCase()} · {vehicle.year}
+              </Text>
               <Text style={[styles.title, { color: colors.text }]}>{vehicle.nickname}</Text>
               <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-                {vehicle.model} • {vehicle.year} • {formatKm(vehicle.odoKm)}
+                {vehicle.model}{vehicle.location ? ` · ${vehicle.location}` : ""}
               </Text>
             </View>
             {!isOwner ? <Badge label="Shared (Read-only)" tone="primary" /> : null}
           </View>
+          <View style={[styles.metricsRow, { borderTopColor: colors.border }]}>
+            <View>
+              <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Odometer</Text>
+              <Text style={[styles.metricValue, { color: colors.text }]}>{formatKm(vehicle.odoKm)}</Text>
+            </View>
+            <View style={{ alignItems: "flex-end" }}>
+              <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Next service</Text>
+              <Text
+                style={[
+                  styles.metricValue,
+                  { color: serviceSummary.tone === "danger" ? colors.danger : colors.primary },
+                ]}
+              >
+                {formatKm(vehicle.nextServiceKm)}
+              </Text>
+            </View>
+          </View>
           <View style={styles.badges}>
             <Badge label={serviceSummary.label} tone={serviceSummary.tone} />
-            <Badge label={vehicle.fuelType.toUpperCase()} tone="neutral" />
-            {vehicle.location ? <Badge label={vehicle.location} tone="neutral" /> : null}
             {isOwner && (sharesQuery.data?.length ?? 0) > 0 ? (
               <Pressable onPress={() => setShareOpen(true)}>
                 <Badge
@@ -263,11 +282,7 @@ export default function VehicleDetailScreen() {
           </Pressable>
         ) : null}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabRow}
-        >
+        <View style={[styles.tabRow, { borderBottomColor: colors.border }]}>
           {tabs.map((t) => {
             const active = tab === t.key;
             const label = t.alertCount ? `${t.label} (${t.alertCount})` : t.label;
@@ -278,12 +293,7 @@ export default function VehicleDetailScreen() {
                 style={[
                   styles.tabButton,
                   {
-                    backgroundColor: active ? colors.primary : colors.surface,
-                    borderColor: active
-                      ? colors.primary
-                      : t.alertCount
-                        ? `${colors.danger}66`
-                        : colors.border,
+                    borderBottomColor: active ? colors.primary : "transparent",
                   },
                 ]}
               >
@@ -292,10 +302,10 @@ export default function VehicleDetailScreen() {
                     styles.tabLabel,
                     {
                       color: active
-                        ? colors.primaryText
+                        ? colors.text
                         : t.alertCount
-                          ? colors.danger
-                          : colors.text,
+                          ? colors.primary
+                          : colors.textMuted,
                     },
                   ]}
                 >
@@ -304,7 +314,7 @@ export default function VehicleDetailScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
 
         {tab === "services" ? (
           <ServicesTab
@@ -370,24 +380,38 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   container: { padding: 16, gap: 12, paddingBottom: 36 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
-  title: { fontSize: 22, fontWeight: "800" },
-  subtitle: { fontSize: 13 },
+  eyebrow: { fontSize: 11, fontFamily: fonts.monoMedium, letterSpacing: 0.3 },
+  title: { fontSize: 24, fontFamily: fonts.displaySemiBold, letterSpacing: -0.3 },
+  subtitle: { fontSize: 13, fontFamily: fonts.sans },
+  metricsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    marginTop: 6,
+  },
+  metricLabel: { fontSize: 11, fontFamily: fonts.sansMedium },
+  metricValue: { fontSize: 17, fontFamily: fonts.monoMedium, marginTop: 2, ...tabularNums },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
   alertCard: {
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     gap: 3,
   },
-  alertCardTitle: { fontSize: 13, fontWeight: "700" },
-  alertCardItem: { fontSize: 12 },
-  tabRow: { flexDirection: "row", gap: 8, paddingVertical: 2 },
-  tabButton: {
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+  alertCardTitle: { fontSize: 13, fontFamily: fonts.sansSemiBold },
+  alertCardItem: { fontSize: 12, fontFamily: fonts.sans },
+  tabRow: {
+    flexDirection: "row",
+    gap: 18,
+    borderBottomWidth: 1,
+    paddingHorizontal: 2,
   },
-  tabLabel: { fontSize: 13, fontWeight: "700" },
+  tabButton: {
+    paddingVertical: 10,
+    borderBottomWidth: 2,
+    marginBottom: -1,
+  },
+  tabLabel: { fontSize: 13, fontFamily: fonts.sansSemiBold },
 });

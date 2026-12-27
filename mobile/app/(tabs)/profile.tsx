@@ -14,6 +14,7 @@ import {
   triggerSuccessHaptic,
 } from "@/components/ui";
 import { useTheme, type ThemeMode } from "@/theme/ThemeProvider";
+import { fonts } from "@/theme/fonts";
 import { VALID_CURRENCIES, VALID_TIMEZONES } from "@/utils/format";
 
 const CURRENCY_LABELS: Record<(typeof VALID_CURRENCIES)[number], string> = {
@@ -223,15 +224,15 @@ const styles = StyleSheet.create({
   avatar: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { color: "#FFFFFF", fontSize: 20, fontWeight: "800" },
-  alias: { fontSize: 18, fontWeight: "800" },
-  name: { fontSize: 13 },
-  email: { fontSize: 12 },
-  sectionTitle: { fontSize: 15, fontWeight: "700" },
+  avatarText: { color: "#FFFFFF", fontSize: 20, fontFamily: fonts.displayBold },
+  alias: { fontSize: 21, fontFamily: fonts.displaySemiBold },
+  name: { fontSize: 13, fontFamily: fonts.sans },
+  email: { fontSize: 12, fontFamily: fonts.mono },
+  sectionTitle: { fontSize: 16, fontFamily: fonts.displaySemiBold },
   prefsCard: { gap: 8 },
   divider: { height: StyleSheet.hairlineWidth },
 });

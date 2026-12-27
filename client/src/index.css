@@ -1,13 +1,17 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 6px);
+
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
@@ -26,11 +30,10 @@
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-border: hsl(var(--border));
-  --color-primary-border: hsl(var(--primary-border));
-  --color-accent-border: hsl(var(--accent-border));
-  --color-card-border: hsl(var(--card-border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  --color-teal: hsl(var(--teal));
+  --color-teal-foreground: hsl(var(--teal-foreground));
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
@@ -44,193 +47,109 @@
   --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
   --color-sidebar-border: hsl(var(--sidebar-border));
   --color-sidebar-ring: hsl(var(--sidebar-ring));
-
-  --color-sidebar-primary-border: var(--sidebar-primary-border);
-  --color-sidebar-accent-border: var(--sidebar-accent-border);
-  --color-primary-border: var(--primary-border);
-  --color-secondary-border: var(--secondary-border);
-  --color-muted-border: var(--muted-border);
-  --color-accent-border: var(--accent-border);
-  --color-destructive-border: var(--destructive-border);
 }
 
 :root {
-  --button-outline: rgba(0, 0, 0, 0.08);
-  --badge-outline: rgba(0, 0, 0, 0.06);
-  --opaque-button-border-intensity: -6;
-  --elevate-1: rgba(0, 0, 0, 0.03);
-  --elevate-2: rgba(0, 0, 0, 0.06);
+  /* Pit Wall Chalk — Race Tuning light palette */
+  --background: 220 18% 97%;         /* #F5F7FA cool trackside white */
+  --foreground: 220 20% 10%;         /* #14181F sharp carbon ink */
 
-  /* Light palette */
-  --background: 0 0% 98%;
-  --foreground: 222 22% 12%;
-
-  --card: 0 0% 100%;
-  --card-foreground: 222 22% 12%;
-  --card-border: 220 13% 88%;
-
-  --border: 220 13% 88%;
-  --input: 220 13% 88%;
-  --ring: 38 80% 55%;
+  --card: 0 0% 100%;                 /* #FFFFFF crisp race sheet */
+  --card-foreground: 220 20% 10%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 222 22% 12%;
-  --popover-border: 220 13% 88%;
+  --popover-foreground: 220 20% 10%;
 
-  --primary: 38 86% 54%;
+  --border: 220 14% 87%;             /* cool aluminum hairline */
+  --input: 220 14% 84%;
+  --ring: 356 82% 48%;
+
+  --primary: 356 82% 48%;            /* #DF1627 guards racing red */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 220 14% 94%;
-  --secondary-foreground: 222 22% 12%;
+  --secondary: 220 16% 93%;          /* #EAEEF3 brushed alloy */
+  --secondary-foreground: 220 20% 14%;
 
-  --muted: 220 14% 94%;
-  --muted-foreground: 220 10% 42%;
+  --muted: 220 14% 93%;
+  --muted-foreground: 220 11% 40%;   /* WCAG AA >= 5.2:1 on #F5F7FA */
 
-  --accent: 198 78% 54%;
-  --accent-foreground: 0 0% 100%;
+  --accent: 356 68% 94%;             /* whisper of redline highlight */
+  --accent-foreground: 356 76% 36%;
 
-  --destructive: 0 72% 50%;
+  --teal: 214 64% 44%;               /* #286AB8 anodized steel blue data accent */
+  --teal-foreground: 0 0% 100%;
+
+  --destructive: 356 80% 44%;
   --destructive-foreground: 0 0% 100%;
 
-  --chart-1: 38 96% 50%;
-  --chart-2: 199 92% 45%;
-  --chart-3: 164 84% 35%;
-  --chart-4: 270 80% 55%;
-  --chart-5: 0 84% 52%;
+  --chart-1: 356 82% 48%;
+  --chart-2: 214 64% 44%;
+  --chart-3: 220 16% 32%;
+  --chart-4: 356 60% 66%;
+  --chart-5: 200 44% 52%;
 
-  --sidebar: 220 14% 96%;
-  --sidebar-foreground: 222 22% 12%;
-  --sidebar-border: 220 13% 88%;
-  --sidebar-primary: 38 96% 50%;
+  --sidebar: 220 16% 94%;
+  --sidebar-foreground: 220 20% 10%;
+  --sidebar-border: 220 14% 87%;
+  --sidebar-primary: 356 82% 48%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 220 14% 92%;
-  --sidebar-accent-foreground: 222 22% 12%;
-  --sidebar-ring: 38 96% 50%;
+  --sidebar-accent: 356 54% 93%;
+  --sidebar-accent-foreground: 356 76% 36%;
+  --sidebar-ring: 356 82% 48%;
 
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto,
-    Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
-  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
-
-  --radius: 1rem;
-
-  --shadow-2xs: 0 1px 2px 0 hsl(0 0% 0% / 0.04);
-  --shadow-xs: 0 1px 3px 0 hsl(0 0% 0% / 0.06);
-  --shadow-sm: 0 1px 3px 0 hsl(0 0% 0% / 0.08), 0 4px 12px -4px hsl(0 0% 0% / 0.1);
-  --shadow: 0 2px 6px 0 hsl(0 0% 0% / 0.08), 0 8px 24px -8px hsl(0 0% 0% / 0.12);
-  --shadow-md: 0 4px 12px 0 hsl(0 0% 0% / 0.1), 0 16px 40px -12px hsl(0 0% 0% / 0.14);
-  --shadow-lg: 0 8px 24px 0 hsl(0 0% 0% / 0.1), 0 24px 56px -16px hsl(0 0% 0% / 0.16);
-  --shadow-xl: 0 12px 32px 0 hsl(0 0% 0% / 0.12), 0 40px 80px -24px hsl(0 0% 0% / 0.18);
-  --shadow-2xl: 0 16px 48px 0 hsl(0 0% 0% / 0.14), 0 56px 100px -32px hsl(0 0% 0% / 0.2);
-
-  --tracking-normal: 0em;
-  --spacing: 0.25rem;
-
-  --sidebar-primary-border: hsl(var(--sidebar-primary));
-  --sidebar-primary-border: hsl(
-    from hsl(var(--sidebar-primary)) h s
-      calc(l + var(--opaque-button-border-intensity)) / alpha
-  );
-
-  --sidebar-accent-border: hsl(var(--sidebar-accent));
-  --sidebar-accent-border: hsl(
-    from hsl(var(--sidebar-accent)) h s
-      calc(l + var(--opaque-button-border-intensity)) / alpha
-  );
-
-  --primary-border: hsl(var(--primary));
-  --primary-border: hsl(
-    from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) /
-      alpha
-  );
-
-  --secondary-border: hsl(var(--secondary));
-  --secondary-border: hsl(
-    from hsl(var(--secondary)) h s
-      calc(l + var(--opaque-button-border-intensity)) / alpha
-  );
-
-  --muted-border: hsl(var(--muted));
-  --muted-border: hsl(
-    from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) /
-      alpha
-  );
-
-  --accent-border: hsl(var(--accent));
-  --accent-border: hsl(
-    from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) /
-      alpha
-  );
-
-  --destructive-border: hsl(var(--destructive));
-  --destructive-border: hsl(
-    from hsl(var(--destructive)) h s
-      calc(l + var(--opaque-button-border-intensity)) / alpha
-  );
+  --radius: 0.875rem;
+  --paper-surface: #F5F7FA;
 }
 
 .dark {
-  --button-outline: rgba(255, 255, 255, 0.12);
-  --badge-outline: rgba(255, 255, 255, 0.10);
-  --opaque-button-border-intensity: 8;
-  --elevate-1: rgba(255, 255, 255, 0.045);
-  --elevate-2: rgba(255, 255, 255, 0.08);
+  /* Carbon Asphalt — Race Tuning dark palette */
+  --background: 220 16% 7%;          /* #0F1115 carbon asphalt */
+  --foreground: 220 16% 95%;         /* #EFF2F6 platinum white */
 
-  /* Dark palette */
-  --background: 222 20% 11%;
-  --foreground: 0 0% 96%;
+  --card: 220 15% 10%;               /* #16191F matte anodized panel */
+  --card-foreground: 220 16% 95%;
 
-  --card: 223 18% 14%;
-  --card-foreground: 0 0% 96%;
-  --card-border: 222 12% 26%;
+  --popover: 220 15% 11%;
+  --popover-foreground: 220 16% 95%;
 
-  --border: 222 10% 26%;
-  --input: 222 10% 28%;
-  --ring: 38 80% 55%;
+  --border: 220 12% 19%;             /* precision gunmetal hairline */
+  --input: 220 12% 22%;
+  --ring: 356 82% 52%;
 
-  --popover: 223 18% 14%;
-  --popover-foreground: 0 0% 96%;
-  --popover-border: 222 12% 26%;
+  --primary: 356 80% 50%;            /* #E6192A redline racing red */
+  --primary-foreground: 0 0% 100%;
 
-  --primary: 38 86% 56%;
-  --primary-foreground: 222 22% 10%;
+  --secondary: 220 14% 15%;          /* #21252D dark titanium */
+  --secondary-foreground: 220 14% 92%;
 
-  --secondary: 222 14% 19%;
-  --secondary-foreground: 0 0% 95%;
+  --muted: 220 14% 15%;
+  --muted-foreground: 220 10% 65%;
 
-  --muted: 222 12% 18%;
-  --muted-foreground: 220 8% 64%;
+  --accent: 356 42% 17%;             /* subtle redline glow */
+  --accent-foreground: 220 16% 96%;
 
-  --accent: 198 78% 56%;
-  --accent-foreground: 222 22% 10%;
+  --teal: 212 76% 62%;               /* #559BF2 anodized ice blue data accent */
+  --teal-foreground: 220 20% 9%;
 
-  --destructive: 0 72% 56%;
-  --destructive-foreground: 0 0% 98%;
+  --destructive: 356 82% 58%;
+  --destructive-foreground: 0 0% 100%;
 
-  --chart-1: 38 96% 59%;
-  --chart-2: 199 92% 55%;
-  --chart-3: 164 84% 43%;
-  --chart-4: 270 80% 65%;
-  --chart-5: 0 84% 60%;
+  --chart-1: 356 80% 54%;
+  --chart-2: 212 76% 62%;
+  --chart-3: 220 14% 72%;
+  --chart-4: 356 68% 68%;
+  --chart-5: 200 62% 58%;
 
-  --sidebar: 223 24% 10%;
-  --sidebar-foreground: 0 0% 98%;
-  --sidebar-border: 222 16% 22%;
-  --sidebar-primary: 38 96% 59%;
-  --sidebar-primary-foreground: 222 34% 6%;
-  --sidebar-accent: 222 18% 17%;
-  --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 38 96% 59%;
+  --sidebar: 220 18% 6%;
+  --sidebar-foreground: 220 16% 95%;
+  --sidebar-border: 220 12% 18%;
+  --sidebar-primary: 356 80% 50%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 356 38% 16%;
+  --sidebar-accent-foreground: 220 16% 96%;
+  --sidebar-ring: 356 80% 50%;
 
-  --shadow-2xs: 0 1px 0 0 hsl(0 0% 100% / 0.05);
-  --shadow-xs: 0 1px 0 0 hsl(0 0% 100% / 0.06);
-  --shadow-sm: 0 1px 0 0 hsl(0 0% 100% / 0.06), 0 10px 30px -18px hsl(0 0% 0% / 0.5);
-  --shadow: 0 1px 0 0 hsl(0 0% 100% / 0.08), 0 18px 45px -28px hsl(0 0% 0% / 0.65);
-  --shadow-md: 0 1px 0 0 hsl(0 0% 100% / 0.1), 0 24px 60px -34px hsl(0 0% 0% / 0.7);
-  --shadow-lg: 0 1px 0 0 hsl(0 0% 100% / 0.12), 0 40px 80px -46px hsl(0 0% 0% / 0.75);
-  --shadow-xl: 0 1px 0 0 hsl(0 0% 100% / 0.14), 0 60px 120px -70px hsl(0 0% 0% / 0.8);
-  --shadow-2xl: 0 1px 0 0 hsl(0 0% 100% / 0.14), 0 90px 160px -90px hsl(0 0% 0% / 0.85);
+  --paper-surface: #0F1115;
 }
 
 @layer base {
@@ -238,121 +157,99 @@
     @apply border-border;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   html,
   body {
-    height: 100%;
+    min-height: 100%;
   }
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer utilities {
-  input[type="search"]::-webkit-search-cancel-button {
-    @apply hidden;
-  }
-
-  [contenteditable][data-placeholder]:empty::before {
-    content: attr(data-placeholder);
-    color: hsl(var(--muted-foreground));
-    pointer-events: none;
-  }
-
-  .no-default-hover-elevate {
-  }
-
-  .no-default-active-elevate {
-  }
-
-  .toggle-elevate::before,
-  .toggle-elevate-2::before {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset: 0px;
-    border-radius: inherit;
-    z-index: -1;
-  }
-
-  .toggle-elevate.toggle-elevated::before {
-    background-color: var(--elevate-2);
-  }
-
-  .border.toggle-elevate::before {
-    inset: -1px;
-  }
-
-  .hover-elevate:not(.no-default-hover-elevate),
-  .active-elevate:not(.no-default-active-elevate),
-  .hover-elevate-2:not(.no-default-hover-elevate),
-  .active-elevate-2:not(.no-default-active-elevate) {
-    position: relative;
-    z-index: 0;
-  }
-
-  .hover-elevate:not(.no-default-hover-elevate)::after,
-  .active-elevate:not(.no-default-active-elevate)::after,
-  .hover-elevate-2:not(.no-default-hover-elevate)::after,
-  .active-elevate-2:not(.no-default-active-elevate)::after {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset: 0px;
-    border-radius: inherit;
-    z-index: 999;
-  }
-
-  .hover-elevate:hover:not(.no-default-hover-elevate)::after,
-  .active-elevate:active:not(.no-default-active-elevate)::after {
-    background-color: var(--elevate-1);
-  }
-
-  .hover-elevate-2:hover:not(.no-default-hover-elevate)::after,
-  .active-elevate-2:active:not(.no-default-active-elevate)::after {
-    background-color: var(--elevate-2);
-  }
-
-  .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
-  .border.active-elevate:not(.no-active-interaction-elevate)::after,
-  .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
-  .border.active-elevate-2:not(.no-active-interaction-elevate)::after,
-  .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
-    inset: -1px;
-  }
-
-  .rg-grid {
-    background-image: radial-gradient(
-        circle at 1px 1px,
-        hsl(var(--border) / 0.5) 1px,
-        transparent 0
-      ),
-      radial-gradient(
-        circle at 1px 1px,
-        hsl(var(--border) / 0.12) 1px,
-        transparent 0
-      );
-    background-size: 26px 26px, 52px 52px;
-    background-position: 0 0, 10px 10px;
-  }
-
-  .rg-noise {
-    position: relative;
-  }
-
-  .rg-noise::before {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E");
-    mix-blend-mode: overlay;
-    opacity: 0.08;
-    border-radius: inherit;
-  }
-
   .rg-title {
-    font-family: "Oxanium", var(--font-sans);
-    letter-spacing: -0.02em;
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .pg-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-illustration {
+    background-color: transparent;
+  }
+
+  .pg-art-light {
+    mix-blend-mode: multiply;
+    filter: contrast(1.06) brightness(1.04) saturate(1.06);
+  }
+
+  .pg-art-dark {
+    mix-blend-mode: lighten;
+    filter: contrast(1.1) brightness(0.96);
+  }
+
+  /* Feathered edge mask so full-bleed hero artwork dissolves softly into the page wash */
+  .pg-art-hero {
+    -webkit-mask-image:
+      linear-gradient(to right, transparent 0%, black 12%, black 92%, transparent 100%),
+      linear-gradient(to bottom, transparent 0%, black 10%, black 88%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to right, transparent 0%, black 12%, black 92%, transparent 100%),
+      linear-gradient(to bottom, transparent 0%, black 10%, black 88%, transparent 100%);
+    mask-composite: intersect;
+  }
+
+  /* Gentle radial feather for floating spot illustrations */
+  .pg-art-soft {
+    -webkit-mask-image: radial-gradient(ellipse 92% 90% at 50% 50%, black 66%, transparent 100%);
+    mask-image: radial-gradient(ellipse 92% 90% at 50% 50%, black 66%, transparent 100%);
+  }
+
+  /* Subtle hairline drafting dots for airy background rhythm */
+  .pg-dots {
+    background-image: radial-gradient(hsl(var(--primary) / 0.14) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  /* Crisp trackside redline + cool steel atmospheric wash */
+  .pg-warm-wash {
+    background-image:
+      radial-gradient(ellipse 62% 54% at 88% 10%, hsl(var(--primary) / 0.11), transparent 68%),
+      radial-gradient(ellipse 48% 44% at 8% 92%, hsl(214 64% 48% / 0.08), transparent 68%);
+  }
+
+  .dark .pg-warm-wash {
+    background-image:
+      radial-gradient(ellipse 64% 56% at 88% 12%, hsl(var(--primary) / 0.16), transparent 68%),
+      radial-gradient(ellipse 52% 46% at 8% 92%, hsl(212 76% 56% / 0.10), transparent 68%);
   }
 }

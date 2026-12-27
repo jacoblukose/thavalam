@@ -4,7 +4,8 @@
     "strict": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@shared/*": ["../shared/*"]
+      "@shared/*": ["../shared/*"],
+      "expo-font": ["./node_modules/expo/node_modules/expo-font/build/index.d.ts"]
     }
   },
   "include": [

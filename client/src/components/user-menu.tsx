@@ -1,4 +1,4 @@
-import { LogIn, LogOut, Settings, User } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchCurrentUser, logout } from "@/lib/api";
@@ -21,18 +21,7 @@ export function UserMenu() {
     staleTime: 5 * 60 * 1000,
   });
 
-  if (isLoading) return null;
-
-  if (!user) {
-    return (
-      <a href="/api/auth/google">
-        <Button variant="secondary" className="gap-2 rounded-xl bg-secondary/60">
-          <LogIn className="size-4" />
-          <span className="hidden sm:inline">Sign in</span>
-        </Button>
-      </a>
-    );
-  }
+  if (isLoading || !user) return null;
 
   const initials = user.name
     .split(" ")
@@ -52,11 +41,12 @@ export function UserMenu() {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className="relative size-9 rounded-xl border border-border/70 p-0"
+          aria-label="Account menu"
+          className="relative size-9 rounded-full border border-border/80 p-0 overflow-hidden cursor-pointer shrink-0 hover:ring-2 hover:ring-ring/30 transition-all"
         >
-          <Avatar className="size-9 rounded-xl">
-            <AvatarImage src={user.picture ?? undefined} alt={user.name} />
-            <AvatarFallback className="rounded-xl bg-primary/10 text-xs font-semibold text-primary">
+          <Avatar className="size-9 rounded-full">
+            <AvatarImage src={user.picture ?? undefined} alt={user.name} referrerPolicy="no-referrer" />
+            <AvatarFallback className="rounded-full bg-secondary text-xs font-semibold text-foreground">
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -64,12 +54,12 @@ export function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-64 rounded-2xl border-border/70 bg-card/95 p-2 backdrop-blur"
+        className="w-64 rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-lg"
       >
-        <div className="flex items-center gap-3 px-2 py-3">
-          <Avatar className="size-10 rounded-xl">
-            <AvatarImage src={user.picture ?? undefined} alt={user.name} />
-            <AvatarFallback className="rounded-xl bg-primary/10 text-sm font-semibold text-primary">
+        <div className="flex items-center gap-3 px-2 py-2.5">
+          <Avatar className="size-10 rounded-full border border-border/60">
+            <AvatarImage src={user.picture ?? undefined} alt={user.name} referrerPolicy="no-referrer" />
+            <AvatarFallback className="rounded-full bg-secondary text-sm font-semibold text-foreground">
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -82,18 +72,18 @@ export function UserMenu() {
             </div>
           </div>
         </div>
-        <DropdownMenuSeparator className="bg-border/70" />
+        <DropdownMenuSeparator className="my-1 bg-border" />
         <Link href="/profile">
-          <DropdownMenuItem className="gap-2 rounded-xl px-3 py-2 cursor-pointer">
-            <Settings className="size-4" />
-            Profile & Settings
+          <DropdownMenuItem className="gap-2.5 rounded-xl px-3 py-2 text-sm cursor-pointer">
+            <Settings className="size-4 text-muted-foreground" strokeWidth={1.75} />
+            Profile &amp; Settings
           </DropdownMenuItem>
         </Link>
         <DropdownMenuItem
           onClick={handleLogout}
-          className="gap-2 rounded-xl px-3 py-2 text-destructive focus:text-destructive cursor-pointer"
+          className="gap-2.5 rounded-xl px-3 py-2 text-sm text-destructive focus:text-destructive cursor-pointer"
         >
-          <LogOut className="size-4" />
+          <LogOut className="size-4" strokeWidth={1.75} />
           Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

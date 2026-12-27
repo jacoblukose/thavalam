@@ -17,6 +17,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import { ThemedIllustration, type IllustrationName } from "@/components/ThemedIllustration";
+import { fonts } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export function triggerSuccessHaptic() {
@@ -234,19 +236,28 @@ export function EmptyState({
   message,
   actionLabel,
   onAction,
+  illustration,
 }: {
   title: string;
   message: string;
   actionLabel?: string;
   onAction?: () => void;
+  illustration?: IllustrationName;
 }) {
   const { colors } = useTheme();
   return (
     <Card style={styles.emptyCard}>
+      {illustration ? (
+        <ThemedIllustration
+          name={illustration}
+          style={styles.emptyIllustration}
+          borderRadius={16}
+        />
+      ) : null}
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.emptyMessage, { color: colors.textMuted }]}>{message}</Text>
       {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} style={{ marginTop: 8, alignSelf: "stretch" }} />
+        <Button label={actionLabel} onPress={onAction} style={{ marginTop: 10, alignSelf: "stretch" }} />
       ) : null}
     </Card>
   );
@@ -418,7 +429,10 @@ export function SelectRow<T extends string>({
                   <Text
                     style={[
                       styles.optionLabel,
-                      { color: active ? colors.primary : colors.text, fontWeight: active ? "700" : "500" },
+                      {
+                        color: active ? colors.primary : colors.text,
+                        fontFamily: active ? fonts.sansSemiBold : fonts.sansMedium,
+                      },
                     ]}
                   >
                     {opt.label}
@@ -439,25 +453,25 @@ export function SelectRow<T extends string>({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
     padding: 16,
     gap: 8,
   },
   button: {
-    borderRadius: 12,
+    borderRadius: 999,
     paddingVertical: 13,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     alignItems: "center",
     justifyContent: "center",
     minHeight: 46,
   },
   buttonText: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 14,
+    fontFamily: fonts.sansSemiBold,
   },
   badge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
@@ -465,24 +479,25 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.2,
+    fontFamily: fonts.sansSemiBold,
+    letterSpacing: 0.15,
   },
   field: {
     gap: 6,
   },
   fieldLabel: {
-    fontSize: 12,
-    fontWeight: "600",
+    fontSize: 11,
+    fontFamily: fonts.sansSemiBold,
     textTransform: "uppercase",
-    letterSpacing: 0.4,
+    letterSpacing: 0.45,
   },
   input: {
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderRadius: 12,
+    paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 15,
+    fontFamily: fonts.sans,
   },
   multiline: {
     minHeight: 76,
@@ -496,34 +511,41 @@ const styles = StyleSheet.create({
   chip: {
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 7,
   },
   chipText: {
     fontSize: 13,
-    fontWeight: "600",
+    fontFamily: fonts.sansSemiBold,
   },
   banner: {
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     padding: 12,
   },
   bannerText: {
     fontSize: 13,
-    fontWeight: "500",
+    fontFamily: fonts.sansMedium,
   },
   emptyCard: {
     alignItems: "center",
-    paddingVertical: 28,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
     gap: 8,
   },
+  emptyIllustration: {
+    width: 180,
+    height: 132,
+    marginBottom: 4,
+  },
   emptyTitle: {
-    fontSize: 17,
-    fontWeight: "700",
+    fontSize: 20,
+    fontFamily: fonts.displaySemiBold,
     textAlign: "center",
   },
   emptyMessage: {
     fontSize: 14,
+    fontFamily: fonts.sans,
     lineHeight: 20,
     textAlign: "center",
   },
@@ -536,12 +558,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   sheetTitle: {
-    fontSize: 18,
-    fontWeight: "700",
+    fontSize: 20,
+    fontFamily: fonts.displaySemiBold,
   },
   sheetClose: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 15,
+    fontFamily: fonts.sansSemiBold,
   },
   sheetBody: {
     padding: 20,
@@ -556,7 +578,7 @@ const styles = StyleSheet.create({
   },
   moreDots: {
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: fonts.sansBold,
     letterSpacing: 1,
   },
   selectRow: {
@@ -568,10 +590,11 @@ const styles = StyleSheet.create({
   },
   selectLabel: {
     fontSize: 15,
-    fontWeight: "600",
+    fontFamily: fonts.sansSemiBold,
   },
   selectSubtitle: {
     fontSize: 12,
+    fontFamily: fonts.sans,
     marginTop: 1,
   },
   selectRight: {
@@ -581,15 +604,16 @@ const styles = StyleSheet.create({
     maxWidth: "58%",
   },
   selectValue: {
-    fontSize: 15,
+    fontSize: 14,
+    fontFamily: fonts.sans,
   },
   selectChevron: {
     fontSize: 20,
     lineHeight: 20,
-    fontWeight: "400",
+    fontFamily: fonts.sans,
   },
   optionList: {
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     overflow: "hidden",
   },
@@ -601,13 +625,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   optionLabel: {
-    fontSize: 16,
+    fontSize: 15,
   },
   optionDetail: {
     fontSize: 12,
+    fontFamily: fonts.sans,
   },
   optionCheck: {
     fontSize: 16,
-    fontWeight: "800",
+    fontFamily: fonts.sansBold,
   },
 });

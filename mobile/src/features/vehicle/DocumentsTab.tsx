@@ -28,6 +28,7 @@ import {
   triggerSuccessHaptic,
 } from "@/components/ui";
 import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
+import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { getDocExpiryStatus, todayIsoDate } from "@/utils/format";
 import { previewFileAsync } from "../../../modules/quick-look";
@@ -344,6 +345,7 @@ export function DocumentsTab({
 
       {documents.length === 0 ? (
         <EmptyState
+          illustration="docs"
           title="No documents yet"
           message={isOwner ? "Scan or upload insurance policies and PUC certificates." : "No documents attached."}
           actionLabel={isOwner ? "Upload first document" : undefined}
@@ -478,11 +480,11 @@ const styles = StyleSheet.create({
   topActions: { flexDirection: "row", gap: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
   rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
-  title: { fontSize: 16, fontWeight: "700" },
-  meta: { fontSize: 13 },
-  notes: { fontSize: 13 },
+  title: { fontSize: 16, fontFamily: fonts.sansSemiBold },
+  meta: { fontSize: 12, fontFamily: fonts.mono, ...tabularNums },
+  notes: { fontSize: 13, fontFamily: fonts.sans },
   actionBtn: { minHeight: 38, paddingVertical: 8, marginTop: 4 },
-  attachLabel: { fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.4 },
+  attachLabel: { fontSize: 11, fontFamily: fonts.sansSemiBold, textTransform: "uppercase", letterSpacing: 0.5 },
   pickerRow: { flexDirection: "row", gap: 8 },
   pickerBtn: { flex: 1, minHeight: 40, paddingVertical: 8, paddingHorizontal: 8 },
 });

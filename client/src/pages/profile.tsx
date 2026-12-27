@@ -15,6 +15,7 @@ import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
+import { useToast } from "@/hooks/use-toast";
 import { fetchCurrentUser, updateProfile, downloadUserData, deleteAccount } from "@/lib/api";
 
 const currencies = [
@@ -46,6 +47,7 @@ const timezones = [
 
 export default function Profile() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const { data: user, isLoading } = useQuery({
     queryKey: ["currentUser"],
     queryFn: fetchCurrentUser,
@@ -55,6 +57,7 @@ export default function Profile() {
 
   const [currency, setCurrency] = useState<string | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const effectiveCurrency = currency ?? user?.currency ?? "INR";
   const effectiveTimezone = timezone ?? user?.timezone ?? "Asia/Kolkata";
@@ -69,6 +72,10 @@ export default function Profile() {
       queryClient.setQueryData(["currentUser"], updated);
       setCurrency(null);
       setTimezone(null);
+      toast({ title: "Settings saved", description: "Your preferences have been updated." });
+    },
+    onError: () => {
+      toast({ title: "Could not save settings", description: "Please try again.", variant: "destructive" });
     },
   });
 
@@ -89,240 +96,246 @@ export default function Profile() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <div className="relative flex flex-1 flex-col overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 rg-grid opacity-40" />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(1200px_circle_at_15%_0%,hsl(var(--primary)/0.20),transparent_60%),radial-gradient(900px_circle_at_85%_20%,hsl(var(--accent)/0.18),transparent_55%),radial-gradient(800px_circle_at_50%_90%,hsl(var(--foreground)/0.06),transparent_60%)]" />
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
+          <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer">
+            <Logo className="size-6 text-primary" />
+            <span className="rg-title text-lg font-semibold tracking-tight">Pocket Garage</span>
+          </Link>
 
-        <header className="relative">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-            <Link href="/">
-              <div className="flex items-center gap-3 cursor-pointer">
-                <div className="grid size-11 place-items-center rounded-2xl border border-border/80 bg-card/60 shadow-sm backdrop-blur">
-                  <Logo className="size-6 text-primary" />
-                </div>
-                <div className="leading-tight">
-                  <div className="rg-title text-base font-semibold">
-                    Pocket Garage
-                  </div>
-                </div>
-              </div>
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-muted-foreground">
+            <Link href="/" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
+              Home
             </Link>
-            <div className="flex items-center gap-2">
-              <NotificationBell />
-              <ThemeToggle />
-              <UserMenu />
-            </div>
+            <Link href="/garage" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
+              Garage
+            </Link>
+            <Link href="/mobile" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
+              Mobile app
+            </Link>
+            <Link href="/profile" className="whitespace-nowrap shrink-0 text-foreground">
+              Profile
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <NotificationBell />
+            <ThemeToggle />
+            <UserMenu />
           </div>
-        </header>
+        </div>
+      </header>
 
-        <main className="relative flex-1 px-4 pb-12 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl">
-            <Link href="/garage">
-              <Button variant="ghost" className="mb-4 gap-1.5 rounded-xl px-2 text-muted-foreground hover:text-foreground">
-                <ChevronLeft className="size-4" />
-                Back to garage
+      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 sm:px-8">
+        <Link href="/garage">
+          <Button variant="ghost" className="mb-6 -ml-2 gap-1.5 rounded-full text-sm text-muted-foreground hover:text-foreground cursor-pointer">
+            <ChevronLeft className="size-4" strokeWidth={1.75} />
+            Back to garage
+          </Button>
+        </Link>
+
+        <h1 className="rg-title text-3xl font-semibold tracking-tight text-foreground">
+          Profile &amp; settings
+        </h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Manage your driver identity, display preferences, and personal data.
+        </p>
+
+        {isLoading ? (
+          <div className="mt-12 flex items-center justify-center gap-2.5 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            Loading profile...
+          </div>
+        ) : !user ? (
+          <div className="mt-10 rounded-3xl border border-border bg-card p-10 text-center">
+            <p className="text-sm text-muted-foreground">Please sign in to view your profile.</p>
+            <a href="/api/auth/google" className="mt-5 inline-block">
+              <Button className="rounded-full bg-primary px-6 text-primary-foreground cursor-pointer">
+                Sign in
               </Button>
-            </Link>
+            </a>
+          </div>
+        ) : (
+          <div className="mt-8 space-y-6">
+            {/* Identity */}
+            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+              <div className="text-xs font-medium text-muted-foreground">Driver identity</div>
 
-            {isLoading ? (
-              <div className="mt-12 flex items-center justify-center gap-3 text-muted-foreground">
-                <Loader2 className="size-5 animate-spin" />
-                Loading...
-              </div>
-            ) : !user ? (
-              <div className="mt-12 text-center text-sm text-muted-foreground">
-                Please sign in to view your profile.
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {/* Profile card */}
-                <div className="rg-noise rounded-[28px] border border-border/70 bg-card/40 p-6 shadow-md backdrop-blur md:p-8">
-                  <div className="text-xs font-semibold text-muted-foreground">
-                    Your profile
+              <div className="mt-5 flex items-center gap-4">
+                {user.picture ? (
+                  <img
+                    src={user.picture}
+                    alt={user.name}
+                    referrerPolicy="no-referrer"
+                    className="size-14 rounded-full border border-border object-cover"
+                  />
+                ) : (
+                  <div className="grid size-14 place-items-center rounded-full bg-secondary text-lg font-semibold text-foreground">
+                    {user.name
+                      .split(" ")
+                      .map((n) => n[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase()}
                   </div>
+                )}
+                <div className="min-w-0">
+                  <div className="rg-title text-xl font-semibold text-foreground">{user.name}</div>
+                  <div className="text-sm text-muted-foreground">{user.email}</div>
+                </div>
+              </div>
 
-                  <div className="mt-4 flex items-center gap-5">
-                    {/* Real identity */}
-                    <div className="flex items-center gap-4">
-                      {user.picture ? (
-                        <img
-                          src={user.picture}
-                          alt={user.name}
-                          className="size-14 rounded-2xl border border-border/70 object-cover"
-                        />
-                      ) : (
-                        <div className="grid size-14 place-items-center rounded-2xl border border-border/70 bg-primary/10 text-lg font-semibold text-primary">
-                          {user.name
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")
-                            .slice(0, 2)
-                            .toUpperCase()}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="text-lg font-semibold text-foreground">
-                          {user.name}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          {user.email}
-                        </div>
-                      </div>
-                    </div>
+              <div className="mt-6 flex items-center gap-4 border-t border-border/70 pt-5">
+                <div
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold text-white"
+                  style={{ backgroundColor: user.avatarColor ?? "#2A9D8F" }}
+                >
+                  {aliasInitials}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-foreground">
+                    {user.alias ?? "Alias pending"}
                   </div>
-
-                  {/* Anonymous alias */}
-                  <div className="mt-6 rounded-2xl border border-border/70 bg-background/20 p-4">
-                    <div className="text-xs font-semibold text-muted-foreground">
-                      Anonymous identity (used in feed)
-                    </div>
-                    <div className="mt-3 flex items-center gap-4">
-                      <div
-                        className="grid size-12 place-items-center rounded-2xl text-base font-bold text-white"
-                        style={{ backgroundColor: user.avatarColor ?? "#64B5F6" }}
-                      >
-                        {aliasInitials}
-                      </div>
-                      <div>
-                        <div className="text-base font-semibold text-foreground">
-                          {user.alias ?? "Not assigned"}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          This name is visible to others instead of your real identity.
-                        </div>
-                      </div>
-                    </div>
+                  <div className="text-xs text-muted-foreground">
+                    Public alias shown instead of your real name.
                   </div>
                 </div>
+              </div>
+            </section>
 
-                {/* Settings */}
-                <div className="rg-noise rounded-[28px] border border-border/70 bg-card/40 p-6 shadow-md backdrop-blur md:p-8">
-                  <div className="text-xs font-semibold text-muted-foreground">
-                    Settings
-                  </div>
+            {/* Preferences */}
+            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+              <div className="text-xs font-medium text-muted-foreground">Preferences</div>
 
-                  <div className="mt-4 grid gap-5 sm:grid-cols-2">
-                    <div className="grid gap-2">
-                      <Label htmlFor="currency">Currency</Label>
-                      <Select value={effectiveCurrency} onValueChange={setCurrency}>
-                        <SelectTrigger id="currency">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {currencies.map((c) => (
-                            <SelectItem key={c.value} value={c.value}>
-                              {c.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="timezone">Timezone</Label>
-                      <Select value={effectiveTimezone} onValueChange={setTimezone}>
-                        <SelectTrigger id="timezone">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {timezones.map((tz) => (
-                            <SelectItem key={tz.value} value={tz.value}>
-                              {tz.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="currency">Currency</Label>
+                  <Select value={effectiveCurrency} onValueChange={setCurrency}>
+                    <SelectTrigger id="currency" className="h-11 rounded-xl border-border bg-background">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {currencies.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {c.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="timezone">Timezone</Label>
+                  <Select value={effectiveTimezone} onValueChange={setTimezone}>
+                    <SelectTrigger id="timezone" className="h-11 rounded-xl border-border bg-background">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {timezones.map((tz) => (
+                        <SelectItem key={tz.value} value={tz.value}>
+                          {tz.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
 
-                  {hasChanges && (
-                    <Button
-                      className="mt-5 bg-primary text-primary-foreground"
-                      onClick={handleSave}
-                      disabled={mutation.isPending}
-                    >
-                      {mutation.isPending ? (
-                        <Loader2 className="mr-2 size-4 animate-spin" />
-                      ) : (
-                        <Save className="mr-2 size-4" />
-                      )}
-                      Save settings
-                    </Button>
+              {hasChanges && (
+                <Button
+                  className="mt-6 rounded-full bg-primary px-6 text-primary-foreground cursor-pointer"
+                  onClick={handleSave}
+                  disabled={mutation.isPending}
+                >
+                  {mutation.isPending ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <Save className="mr-2 size-4" strokeWidth={1.75} />
                   )}
-                  {mutation.isError && (
-                    <p className="mt-2 text-sm text-destructive">
-                      Failed to save. Please try again.
-                    </p>
-                  )}
+                  Save preferences
+                </Button>
+              )}
+            </section>
+
+            {/* Data & Privacy */}
+            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+              <div className="text-xs font-medium text-muted-foreground">Data &amp; privacy</div>
+
+              <div className="mt-5 divide-y divide-border/70">
+                <div className="flex flex-col gap-3 pb-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="text-sm font-semibold text-foreground">Export your data</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      Download all vehicles, service logs, fuel entries, and notes as JSON.
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 shrink-0 rounded-full px-4 cursor-pointer"
+                    onClick={async () => {
+                      try {
+                        await downloadUserData();
+                        toast({ title: "Export ready", description: "Your data download has started." });
+                      } catch {
+                        toast({ title: "Export failed", description: "Please try again.", variant: "destructive" });
+                      }
+                    }}
+                  >
+                    <Download className="mr-2 size-3.5" strokeWidth={1.75} />
+                    Download JSON
+                  </Button>
                 </div>
 
-                {/* Data & Privacy */}
-                <div className="rg-noise rounded-[28px] border border-border/70 bg-card/40 p-6 shadow-md backdrop-blur md:p-8">
-                  <div className="text-xs font-semibold text-muted-foreground">
-                    Data &amp; Privacy
+                <div className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="text-sm font-semibold text-destructive">Delete account</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      Permanently remove your profile and every vehicle record.
+                    </div>
                   </div>
-
-                  <div className="mt-4 space-y-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <div className="text-sm font-medium text-foreground">Download your data</div>
-                        <div className="text-xs text-muted-foreground">
-                          Export all your data as a JSON file including vehicles, service records, fuel logs, and documents.
-                        </div>
-                      </div>
+                  {confirmDelete ? (
+                    <div className="flex items-center gap-2 shrink-0">
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        className="shrink-0"
-                        onClick={async () => {
-                          try {
-                            await downloadUserData();
-                          } catch {
-                            alert("Failed to download data. Please try again.");
-                          }
-                        }}
+                        className="h-9 rounded-full cursor-pointer"
+                        onClick={() => setConfirmDelete(false)}
                       >
-                        <Download className="mr-2 size-4" />
-                        Export
+                        Cancel
                       </Button>
-                    </div>
-
-                    <div className="border-t border-border/70" />
-
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <div className="text-sm font-medium text-destructive">Delete account</div>
-                        <div className="text-xs text-muted-foreground">
-                          Permanently delete your account and all associated data. This action cannot be undone.
-                        </div>
-                      </div>
                       <Button
                         variant="destructive"
                         size="sm"
-                        className="shrink-0"
+                        className="h-9 rounded-full px-4 cursor-pointer"
                         onClick={async () => {
-                          const confirmed = window.confirm(
-                            "Are you sure you want to delete your account? All your vehicles, service records, fuel logs, and documents will be permanently deleted. This cannot be undone."
-                          );
-                          if (!confirmed) return;
                           try {
                             await deleteAccount();
                             window.location.href = "/";
                           } catch {
-                            alert("Failed to delete account. Please try again.");
+                            toast({ title: "Could not delete account", description: "Please try again.", variant: "destructive" });
                           }
                         }}
                       >
-                        <Trash2 className="mr-2 size-4" />
-                        Delete
+                        Confirm delete
                       </Button>
                     </div>
-                  </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 shrink-0 rounded-full border-destructive/40 px-4 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                      onClick={() => setConfirmDelete(true)}
+                    >
+                      <Trash2 className="mr-2 size-3.5" strokeWidth={1.75} />
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </div>
-            )}
+            </section>
           </div>
-        </main>
-      </div>
+        )}
+      </main>
     </div>
   );
 }

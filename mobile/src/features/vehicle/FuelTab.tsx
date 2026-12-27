@@ -16,6 +16,7 @@ import {
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
+import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import {
   calculateFuelStats,
@@ -250,6 +251,7 @@ export function FuelTab({
 
       {logs.length === 0 ? (
         <EmptyState
+          illustration="fuel"
           title="No logs yet"
           message={isOwner ? "Log fill-ups or charges to track spending and efficiency." : "No fuel logs yet."}
           actionLabel={isOwner ? "Add first log" : undefined}
@@ -331,8 +333,8 @@ export function FuelTab({
 function Stat({ label, value, color, muted }: { label: string; value: string; color: string; muted: string }) {
   return (
     <View style={{ flex: 1 }}>
-      <Text style={{ fontSize: 11, fontWeight: "600", color: muted, textTransform: "uppercase" }}>{label}</Text>
-      <Text style={{ fontSize: 15, fontWeight: "700", color, marginTop: 2 }}>{value}</Text>
+      <Text style={{ fontSize: 10, fontFamily: fonts.sansSemiBold, color: muted, textTransform: "uppercase", letterSpacing: 0.45 }}>{label}</Text>
+      <Text style={{ fontSize: 15, fontFamily: fonts.monoMedium, color, marginTop: 2, ...tabularNums }}>{value}</Text>
     </View>
   );
 }
@@ -343,11 +345,11 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: "row", gap: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
-  title: { fontSize: 16, fontWeight: "700" },
-  cost: { fontSize: 15, fontWeight: "700" },
+  title: { fontSize: 16, fontFamily: fonts.sansSemiBold },
+  cost: { fontSize: 14, fontFamily: fonts.monoMedium, ...tabularNums },
   metaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  meta: { fontSize: 13, flex: 1 },
-  notes: { fontSize: 13 },
+  meta: { fontSize: 12, fontFamily: fonts.mono, flex: 1, ...tabularNums },
+  notes: { fontSize: 13, fontFamily: fonts.sans },
   switchRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4 },
-  switchLabel: { fontSize: 15, fontWeight: "500" },
+  switchLabel: { fontSize: 15, fontFamily: fonts.sansMedium },
 });
