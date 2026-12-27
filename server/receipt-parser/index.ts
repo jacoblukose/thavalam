@@ -27,10 +27,19 @@ function inferProviderName(baseUrl: string): string {
   if (process.env.VISION_PROVIDER_NAME?.trim()) {
     return process.env.VISION_PROVIDER_NAME.trim();
   }
+  if (baseUrl.includes("openai.azure.com")) return "azure-openai";
   if (baseUrl.includes("generativelanguage.googleapis.com")) return "gemini";
   if (baseUrl.includes("openrouter.ai")) return "openrouter";
   if (isLocalUrl(baseUrl)) return "ollama";
   return "openai-compatible";
+}
+
+function inferPdfContentMode(baseUrl: string): "file" | "image_url" {
+  // Azure OpenAI / OpenAI v1 Chat Completions expect `{ type: "file" }` for PDFs.
+  if (baseUrl.includes("openai.azure.com") || baseUrl.includes("api.openai.com")) {
+    return "file";
+  }
+  return "image_url";
 }
 
 function resolveTimeoutMs(): number {
@@ -67,6 +76,7 @@ export function getReceiptParserProvider(): ReceiptParserProvider {
     apiKey,
     model,
     providerName: inferProviderName(baseUrl),
+    pdfContentMode: inferPdfContentMode(baseUrl),
     timeoutMs: resolveTimeoutMs(),
   });
 }

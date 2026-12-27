@@ -8,12 +8,15 @@ import {
   type ReceiptParserProvider,
 } from "./types";
 
+export type PdfContentMode = "image_url" | "file";
+
 export interface OpenAiCompatibleConfig {
   baseUrl: string;
   apiKey?: string;
   model: string;
   providerName: string;
   timeoutMs?: number;
+  pdfContentMode?: PdfContentMode;
   fetchImpl?: typeof fetch;
   onLog?: (event: ReceiptParseLogEvent) => void;
 }
@@ -68,8 +71,34 @@ function isTimeoutError(err: unknown): boolean {
   );
 }
 
+function sanitizePdfFilename(fileName?: string): string {
+  const cleaned = (fileName || "document.pdf")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .slice(0, 120);
+  if (!cleaned) return "document.pdf";
+  return cleaned.toLowerCase().endsWith(".pdf") ? cleaned : `${cleaned}.pdf`;
+}
+
+function buildMediaContentPart(
+  input: ReceiptFileInput,
+  dataUri: string,
+  pdfContentMode: PdfContentMode,
+) {
+  if (input.mimeType === "application/pdf" && pdfContentMode === "file") {
+    return {
+      type: "file",
+      file: {
+        filename: sanitizePdfFilename(input.fileName),
+        file_data: dataUri,
+      },
+    };
+  }
+  return { type: "image_url", image_url: { url: dataUri } };
+}
+
 /**
  * Provider implementation for any OpenAI-compatible Chat Completions vision API:
+ * - Azure OpenAI:     https://<resource>.openai.azure.com/openai/v1
  * - Google Gemini:    https://generativelanguage.googleapis.com/v1beta/openai
  * - OpenRouter:       https://openrouter.ai/api/v1  (e.g. qwen/qwen2.5-vl-72b-instruct:free)
  * - Local Ollama:     http://localhost:11434/v1     (e.g. qwen2.5vl:7b)
@@ -84,6 +113,7 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
   private readonly baseUrl: string;
   private readonly apiKey?: string;
   private readonly timeoutMs: number;
+  private readonly pdfContentMode: PdfContentMode;
   private readonly fetchImpl: typeof fetch;
   private readonly onLog: (event: ReceiptParseLogEvent) => void;
 
@@ -93,6 +123,7 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
     this.baseUrl = validateBaseUrl(config.baseUrl);
     this.apiKey = config.apiKey;
     this.timeoutMs = config.timeoutMs ?? 25_000;
+    this.pdfContentMode = config.pdfContentMode ?? "image_url";
     this.fetchImpl = config.fetchImpl ?? fetch;
     this.onLog = config.onLog ?? defaultLogger;
   }
@@ -127,7 +158,7 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
               role: "user",
               content: [
                 { type: "text", text: spec.prompt },
-                { type: "image_url", image_url: { url: dataUri } },
+                buildMediaContentPart(input, dataUri, this.pdfContentMode),
               ],
             },
           ],
