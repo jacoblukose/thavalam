@@ -296,7 +296,7 @@ export default function MobileAppPage() {
           {/* Left: UX flow guide & tokens */}
           <div className="lg:col-span-6">
             <p className="text-sm font-medium text-primary">
-              Companion iOS &amp; Android concept
+              Companion iOS &amp; Android app
             </p>
             <h1
               className="rg-title mt-3 font-semibold tracking-tight text-foreground"
