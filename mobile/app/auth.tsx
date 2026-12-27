@@ -1,5 +1,5 @@
 import React from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { APP_CONFIG } from "@/config";
@@ -35,29 +35,31 @@ export default function AuthScreen() {
         <Card style={styles.authCard}>
           <ErrorBanner message={error} />
 
-          {appleAvailable ? (
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-              buttonStyle={
-                isDark
-                  ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-                  : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-              }
-              cornerRadius={12}
-              style={styles.appleButton}
-              onPress={() => {
-                if (!busy) void signInWithApple();
-              }}
-            />
-          ) : (
-            <Button
-              label="Sign in with Apple"
-              variant="secondary"
-              loading={signingInWith === "apple"}
-              disabled={busy}
-              onPress={() => void signInWithApple()}
-            />
-          )}
+          {Platform.OS === "ios" ? (
+            appleAvailable ? (
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                buttonStyle={
+                  isDark
+                    ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                    : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                }
+                cornerRadius={12}
+                style={styles.appleButton}
+                onPress={() => {
+                  if (!busy) void signInWithApple();
+                }}
+              />
+            ) : (
+              <Button
+                label="Sign in with Apple"
+                variant="secondary"
+                loading={signingInWith === "apple"}
+                disabled={busy}
+                onPress={() => void signInWithApple()}
+              />
+            )
+          ) : null}
 
           <Button
             label="Continue with Google"
