@@ -23,7 +23,7 @@ import {
 } from "@/api";
 import type { InsertVehicleInput } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Badge, Card, ErrorBanner, MoreMenuButton, triggerSuccessHaptic } from "@/components/ui";
+import { Badge, Card, ErrorBanner, ModalSheet, MoreMenuButton, triggerSuccessHaptic } from "@/components/ui";
 import { VehicleFormModal } from "@/features/garage/VehicleFormModal";
 import { BuildNotesTab } from "@/features/vehicle/BuildNotesTab";
 import { DocumentsTab } from "@/features/vehicle/DocumentsTab";
@@ -34,7 +34,7 @@ import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, getDocExpiryStatus, getServiceSummary } from "@/utils/format";
 
-type TabKey = "services" | "fuel" | "notes" | "docs" | "sharing";
+type TabKey = "services" | "fuel" | "notes" | "docs";
 
 export default function VehicleDetailScreen() {
   const { id, tab: initialTabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
@@ -48,11 +48,12 @@ export default function VehicleDetailScreen() {
   const currency = user?.currency || "INR";
 
   const [tab, setTab] = useState<TabKey>(
-    initialTab === "docs" || initialTab === "fuel" || initialTab === "notes" || initialTab === "sharing"
+    initialTab === "docs" || initialTab === "fuel" || initialTab === "notes"
       ? initialTab
       : "services",
   );
   const [editOpen, setEditOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const vehicleQuery = useQuery({
     queryKey: ["vehicle", vehicleId],
@@ -121,15 +122,13 @@ export default function VehicleDetailScreen() {
   );
 
   const tabs = useMemo<Array<{ key: TabKey; label: string; alertCount?: number }>>(() => {
-    const base: Array<{ key: TabKey; label: string; alertCount?: number }> = [
+    return [
       { key: "services", label: "Services" },
       { key: "fuel", label: vehicle?.fuelType === "electric" ? "Charge" : "Fuel" },
-      { key: "notes", label: "Notes" },
+      { key: "notes", label: "Build" },
       { key: "docs", label: "Docs", alertCount: urgentDocs.length },
     ];
-    if (isOwner) base.push({ key: "sharing", label: "Share" });
-    return base;
-  }, [isOwner, vehicle?.fuelType, urgentDocs.length]);
+  }, [vehicle?.fuelType, urgentDocs.length]);
 
   const refreshing =
     vehicleQuery.isRefetching ||
@@ -178,6 +177,13 @@ export default function VehicleDetailScreen() {
                   options={[
                     { label: "Edit Vehicle", onPress: () => setEditOpen(true) },
                     {
+                      label:
+                        (sharesQuery.data?.length ?? 0) > 0
+                          ? `Share Vehicle (${sharesQuery.data!.length})`
+                          : "Share Vehicle",
+                      onPress: () => setShareOpen(true),
+                    },
+                    {
                       label: "Delete Vehicle",
                       destructive: true,
                       onPress: () =>
@@ -221,6 +227,14 @@ export default function VehicleDetailScreen() {
             <Badge label={serviceSummary.label} tone={serviceSummary.tone} />
             <Badge label={vehicle.fuelType.toUpperCase()} tone="neutral" />
             {vehicle.location ? <Badge label={vehicle.location} tone="neutral" /> : null}
+            {isOwner && (sharesQuery.data?.length ?? 0) > 0 ? (
+              <Pressable onPress={() => setShareOpen(true)}>
+                <Badge
+                  label={`Shared (${sharesQuery.data!.length})`}
+                  tone="primary"
+                />
+              </Pressable>
+            ) : null}
           </View>
         </Card>
 
@@ -328,8 +342,14 @@ export default function VehicleDetailScreen() {
           />
         ) : null}
 
-        {tab === "sharing" && isOwner ? (
-          <SharingTab vehicleId={vehicleId} shares={sharesQuery.data ?? []} />
+        {isOwner ? (
+          <ModalSheet
+            visible={shareOpen}
+            title="Share Vehicle"
+            onClose={() => setShareOpen(false)}
+          >
+            <SharingTab vehicleId={vehicleId} shares={sharesQuery.data ?? []} />
+          </ModalSheet>
         ) : null}
 
         <VehicleFormModal
