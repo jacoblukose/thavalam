@@ -61,7 +61,7 @@ public final class QuickLookModule: Module {
   private var activeSession: QuickLookSession?
 
   public func definition() -> ModuleDefinition {
-    Name("QuickLook")
+    Name("PGQuickLook")
 
     AsyncFunction("previewFileAsync") { (url: URL, title: String?, promise: Promise) in
       guard FileSystemUtilities.isReadableFile(self.appContext, url) else {

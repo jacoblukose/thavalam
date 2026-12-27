@@ -4,7 +4,7 @@ interface NativeQuickLookModule {
   previewFileAsync(uri: string, title?: string): Promise<void>;
 }
 
-const nativeModule = requireOptionalNativeModule<NativeQuickLookModule>("QuickLook");
+const nativeModule = requireOptionalNativeModule<NativeQuickLookModule>("PGQuickLook");
 
 /**
  * Opens a local file directly in iOS native Quick Look (full-screen PDF/image viewer).
