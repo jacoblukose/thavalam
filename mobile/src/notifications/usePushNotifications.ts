@@ -32,6 +32,14 @@ export async function unregisterStoredPushToken(): Promise<void> {
 async function registerForPushAsync(): Promise<string | null> {
   if (Platform.OS !== "ios" && Platform.OS !== "android") return null;
 
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "Default",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+    });
+  }
+
   const { status: existing } = await Notifications.getPermissionsAsync();
   let finalStatus = existing;
   if (existing !== "granted") {

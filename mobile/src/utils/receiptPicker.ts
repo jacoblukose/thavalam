@@ -144,11 +144,16 @@ export function promptReceiptSource(
       },
     );
   } else {
-    Alert.alert(title, "Choose a source", [
-      { text: "Take Photo", onPress: () => onPicked("camera") },
-      { text: "Photos", onPress: () => onPicked("photos") },
-      { text: "PDF / File", onPress: () => onPicked("file") },
-      { text: "Cancel", style: "cancel" },
-    ]);
+    // Android Alert supports at most 3 buttons; use cancelable dismissal instead of a 4th Cancel button.
+    Alert.alert(
+      title,
+      "Choose a source",
+      [
+        { text: "Take Photo", onPress: () => onPicked("camera") },
+        { text: "Photos", onPress: () => onPicked("photos") },
+        { text: "PDF / File", onPress: () => onPicked("file") },
+      ],
+      { cancelable: true },
+    );
   }
 }

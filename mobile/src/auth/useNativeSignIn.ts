@@ -11,7 +11,7 @@ let googleConfigured = false;
 function ensureGoogleConfigured() {
   if (googleConfigured) return;
   GoogleSignin.configure({
-    iosClientId: APP_CONFIG.googleIosClientId,
+    ...(Platform.OS === "ios" ? { iosClientId: APP_CONFIG.googleIosClientId } : {}),
     webClientId: APP_CONFIG.googleWebClientId || undefined,
     offlineAccess: false,
   });
@@ -33,6 +33,10 @@ export function useNativeSignIn() {
   }, []);
 
   const signInWithApple = useCallback(async () => {
+    if (Platform.OS !== "ios") {
+      setError("Sign in with Apple is only available on iOS.");
+      return;
+    }
     setError(null);
     setSigningInWith("apple");
     try {
@@ -91,7 +95,11 @@ export function useNativeSignIn() {
       await setSession(response.token, response.user);
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
-      if (code === statusCodes.SIGN_IN_CANCELLED) {
+      if (code === statusCodes.SIGN_IN_CANCELLED || code === statusCodes.IN_PROGRESS) {
+        return;
+      }
+      if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        setError("Google Play Services is unavailable or out of date on this device.");
         return;
       }
       setError(err instanceof Error ? err.message : "Google Sign-In failed");

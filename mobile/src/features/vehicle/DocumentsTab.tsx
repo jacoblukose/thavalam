@@ -203,11 +203,16 @@ export function DocumentsTab({
         },
       );
     } else {
-      Alert.alert("Scan Document to Auto-fill", "Select document type", [
-        { text: "Insurance Policy", onPress: () => pickSource("insurance") },
-        { text: "PUC Certificate", onPress: () => pickSource("puc") },
-        { text: "Cancel", style: "cancel" },
-      ]);
+      Alert.alert(
+        "Scan Document to Auto-fill",
+        "Select document type",
+        [
+          { text: "Insurance Policy", onPress: () => pickSource("insurance") },
+          { text: "PUC Certificate", onPress: () => pickSource("puc") },
+          { text: "Cancel", style: "cancel" },
+        ],
+        { cancelable: true },
+      );
     }
   };
 
@@ -238,7 +243,7 @@ export function DocumentsTab({
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       quality: 0.85,
     });
     if (!result.canceled && result.assets[0]) {

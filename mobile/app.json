@@ -21,6 +21,15 @@
         "NSPhotoLibraryUsageDescription": "Pocket Garage accesses your photos to attach insurance policies, PUC certificates, and vehicle documents."
       }
     },
+    "android": {
+      "package": "club.pocketgarage.app",
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -35,7 +44,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Pocket Garage accesses your photos to attach insurance policies and PUC certificates.",
-          "cameraPermission": "Pocket Garage uses the camera to scan vehicle documents."
+          "cameraPermission": "Pocket Garage uses the camera to scan vehicle documents.",
+          "microphonePermission": false
         }
       ],
       [

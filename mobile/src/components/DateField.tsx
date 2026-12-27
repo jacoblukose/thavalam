@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { TextField, triggerLightHaptic } from "./ui";
 
@@ -40,7 +40,7 @@ export function DateField({
         onChangeText={onChangeText}
         placeholder="YYYY-MM-DD"
         autoCapitalize="none"
-        keyboardType="numbers-and-punctuation"
+        keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "default"}
       />
       <View style={styles.presets}>
         {options.map((opt) => (

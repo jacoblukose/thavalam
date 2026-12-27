@@ -25,11 +25,18 @@ mobile/
 
 > Types are imported from `@shared/schema` using `import type` only so server packages (`drizzle-orm`) are never bundled into React Native.
 
-## Local iOS Development
+## Local Development (iOS & Android)
 
 ```bash
 npm install
-npm run prebuild:ios   # Generates ios/ Xcode project (gitignored)
-npm run typecheck      # Runs tsc --noEmit
-npm start              # Starts Metro bundler
+npm run prebuild:ios      # Generates ios/ Xcode project (gitignored)
+npm run prebuild:android  # Generates android/ Gradle project (gitignored)
+npm run typecheck         # Runs tsc --noEmit
+npm start                 # Starts Metro bundler
 ```
+
+### Android Requirements
+- **Local build:** JDK 17+, Android Studio / Android SDK (`ANDROID_HOME`), and `npm run android`.
+- **Cloud build (recommended for Play Store):** `eas build --platform android` via EAS Build.
+- **Google Sign-In:** Requires `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` plus an Android OAuth client ID in Google Cloud Console (`club.pocketgarage.app` + SHA-1 fingerprints for debug, upload, and Play App Signing keys).
+- **Push notifications:** Requires a Firebase project + `google-services.json` (FCM v1) configured for Android.
