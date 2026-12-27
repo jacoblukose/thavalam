@@ -996,11 +996,11 @@ export default function MobileAppPage() {
                           className="grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold text-white"
                           style={{ backgroundColor: p.primary }}
                         >
-                          {(user?.name ?? "Aarav Menon").charAt(0).toUpperCase()}
+                          {(user?.name ?? "Sam Carter").charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
                           <div className="truncate text-sm font-semibold">
-                            {user?.name ?? "Aarav Menon"}
+                            {user?.name ?? "Sam Carter"}
                           </div>
                           <div className="truncate text-[11px]" style={{ color: p.muted }}>
                             {user?.email ?? "driver@pocketgarage.club"}
