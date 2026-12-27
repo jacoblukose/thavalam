@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { usePushNotifications } from "@/notifications/usePushNotifications";
+import { ExpiryWindowProvider } from "@/settings/ExpiryWindowProvider";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 
 const queryClient = new QueryClient({
@@ -89,9 +90,11 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
-            <AuthProvider>
-              <RootNavigator />
-            </AuthProvider>
+            <ExpiryWindowProvider>
+              <AuthProvider>
+                <RootNavigator />
+              </AuthProvider>
+            </ExpiryWindowProvider>
           </ThemeProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

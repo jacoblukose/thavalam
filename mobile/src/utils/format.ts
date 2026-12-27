@@ -128,7 +128,7 @@ export interface ExpiryStatus {
   daysLeft: number;
 }
 
-export function getDocExpiryStatus(expiryDate: string): ExpiryStatus {
+export function getDocExpiryStatus(expiryDate: string, warningDays = 30): ExpiryStatus {
   const target = new Date(`${expiryDate}T00:00:00`);
   const now = new Date();
   now.setHours(0, 0, 0, 0);
@@ -143,7 +143,7 @@ export function getDocExpiryStatus(expiryDate: string): ExpiryStatus {
   if (diffDays === 0) {
     return { label: "Expires today", tone: "danger", urgent: true, daysLeft: 0 };
   }
-  if (diffDays <= 30) {
+  if (diffDays <= warningDays) {
     return { label: `Due in ${diffDays}d`, tone: "warning", urgent: true, daysLeft: diffDays };
   }
   return { label: `Valid (${diffDays}d)`, tone: "success", urgent: false, daysLeft: diffDays };

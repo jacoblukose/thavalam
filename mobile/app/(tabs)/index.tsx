@@ -8,11 +8,13 @@ import { useAuth } from "@/auth/AuthProvider";
 import { EmptyState, ErrorBanner, triggerLightHaptic, triggerSuccessHaptic } from "@/components/ui";
 import { VehicleCard } from "@/features/garage/VehicleCard";
 import { VehicleFormModal } from "@/features/garage/VehicleFormModal";
+import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { getDocExpiryStatus } from "@/utils/format";
 
 export default function GarageScreen() {
   const { colors } = useTheme();
+  const { windowDays, promptWindowPicker } = useExpiryWindow();
   const { user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -44,14 +46,14 @@ export default function GarageScreen() {
     const map = new Map<string, number>();
     let urgent = 0;
     for (const doc of allDocs) {
-      if (getDocExpiryStatus(doc.expiryDate).urgent) {
+      if (getDocExpiryStatus(doc.expiryDate, windowDays).urgent) {
         map.set(doc.vehicleId, (map.get(doc.vehicleId) ?? 0) + 1);
         urgent += 1;
       }
     }
     const km = vehicles.reduce((sum, v) => sum + (v.odoKm || 0), 0);
     return { urgentByVehicle: map, totalUrgentDocs: urgent, totalKm: km };
-  }, [allDocs, vehicles]);
+  }, [allDocs, vehicles, windowDays]);
 
   const refreshing = vehiclesQuery.isRefetching || docsQuery.isRefetching;
 
@@ -72,18 +74,38 @@ export default function GarageScreen() {
         <Text style={[styles.greeting, { color: colors.textMuted }]} numberOfLines={1}>
           {user?.alias || user?.name || "My Garage"}
         </Text>
-        <Pressable
-          onPress={() => {
-            triggerLightHaptic();
-            setModalOpen(true);
-          }}
-          style={({ pressed }) => [
-            styles.addPill,
-            { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 },
-          ]}
-        >
-          <Text style={[styles.addPillText, { color: colors.primaryText }]}>+ Add</Text>
-        </Pressable>
+        <View style={styles.topActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Expiry alert window: ${windowDays} days. Tap to change.`}
+            onPress={() => {
+              triggerLightHaptic();
+              promptWindowPicker();
+            }}
+            style={({ pressed }) => [
+              styles.windowPill,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.windowPillText, { color: colors.text }]}>{windowDays}d ▾</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              triggerLightHaptic();
+              setModalOpen(true);
+            }}
+            style={({ pressed }) => [
+              styles.addPill,
+              { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Text style={[styles.addPillText, { color: colors.primaryText }]}>+ Add</Text>
+          </Pressable>
+        </View>
       </View>
 
       {vehicles.length > 0 ? (
@@ -106,11 +128,15 @@ export default function GarageScreen() {
           />
           <KpiTile
             value={String(totalUrgentDocs)}
-            label="Doc alerts"
+            label={`Due ≤${windowDays}d`}
             color={totalUrgentDocs > 0 ? colors.danger : colors.success}
             surface={colors.surface}
             border={totalUrgentDocs > 0 ? `${colors.danger}4D` : colors.border}
             muted={colors.textMuted}
+            onPress={() => {
+              triggerLightHaptic();
+              promptWindowPicker();
+            }}
           />
         </View>
       ) : null}
@@ -159,6 +185,7 @@ function KpiTile({
   surface,
   border,
   muted,
+  onPress,
 }: {
   value: string;
   label: string;
@@ -166,7 +193,22 @@ function KpiTile({
   surface: string;
   border: string;
   muted: string;
+  onPress?: () => void;
 }) {
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.kpiTile,
+          { backgroundColor: surface, borderColor: border, opacity: pressed ? 0.78 : 1 },
+        ]}
+      >
+        <Text style={[styles.kpiValue, { color }]}>{value}</Text>
+        <Text style={[styles.kpiLabel, { color: muted }]}>{label}</Text>
+      </Pressable>
+    );
+  }
   return (
     <View style={[styles.kpiTile, { backgroundColor: surface, borderColor: border }]}>
       <Text style={[styles.kpiValue, { color }]}>{value}</Text>
@@ -186,10 +228,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
+  },
+  topActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  windowPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  windowPillText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   greeting: {
     fontSize: 13,
     fontWeight: "600",
+    flex: 1,
   },
   addPill: {
     borderRadius: 999,
