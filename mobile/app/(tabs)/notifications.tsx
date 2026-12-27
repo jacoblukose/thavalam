@@ -58,6 +58,11 @@ export default function NotificationsScreen() {
         />
       }
     >
+      <View style={styles.screenHeader}>
+        <Text style={[styles.eyebrow, { color: colors.textMuted }]}>Renewal feed</Text>
+        <Text style={[styles.screenTitle, { color: colors.text }]}>Alerts</Text>
+      </View>
+
       {items.length > 0 ? (
         <View style={styles.actions}>
           <Button
@@ -90,8 +95,8 @@ export default function NotificationsScreen() {
       {!notifQuery.isLoading && items.length === 0 ? (
         <EmptyState
           illustration="alerts"
-          title="All caught up"
-          message="Vehicle sharing invites and alerts will appear here."
+          title="All clear on track"
+          message="Every service interval, renewal alert, and sharing invite is up to date."
         />
       ) : (
         items.map((n) => (
@@ -120,6 +125,9 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 12, paddingBottom: 32 },
+  screenHeader: { gap: 1 },
+  eyebrow: { fontSize: 11, fontFamily: fonts.sansMedium },
+  screenTitle: { fontSize: 26, fontFamily: fonts.displaySemiBold, letterSpacing: -0.3 },
   actions: { flexDirection: "row", gap: 8 },
   actionBtn: { flex: 1, minHeight: 40, paddingVertical: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
