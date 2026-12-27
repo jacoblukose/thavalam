@@ -1,0 +1,7 @@
+{
+  "name": "quick-look",
+  "version": "1.0.0",
+  "description": "Native iOS Quick Look preview module for private in-app document viewing.",
+  "main": "index.ts",
+  "private": true
+}
