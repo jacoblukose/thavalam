@@ -1,4 +1,5 @@
 import type { Vehicle, InsertVehicle, ServiceRecord, InsertServiceRecord, BuildNote, VehicleDocument, VehicleShare, FuelLog, InsertFuelLog, Notification } from "@shared/schema";
+import type { ParseCategory, ParseEntryResult } from "@/lib/receipt-scan";
 
 const API_BASE = "/api";
 
@@ -295,4 +296,31 @@ export async function markAllNotificationsRead(): Promise<void> {
 
 export async function clearNotifications(): Promise<void> {
   await fetch(`${API_BASE}/notifications`, { method: "DELETE" });
+}
+
+export async function parseReceiptEntry<C extends ParseCategory>(
+  category: C,
+  file: File,
+): Promise<ParseEntryResult<C>> {
+  const formData = new FormData();
+  formData.append("category", category);
+  formData.append("file", file);
+
+  const res = await fetch(`${API_BASE}/parse-entry`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    let message = "Failed to scan receipt";
+    try {
+      const data = await res.json();
+      if (data && typeof data.error === "string" && data.error.trim()) {
+        message = data.error;
+      }
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new Error(message);
+  }
+  return res.json();
 }

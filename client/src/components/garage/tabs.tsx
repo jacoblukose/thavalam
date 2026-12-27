@@ -7,6 +7,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  ScanLine,
   Sparkles,
   Trash2,
   Wrench,
@@ -84,12 +85,16 @@ function EmptyTabState({
   description,
   actionLabel,
   onAction,
+  secondaryLabel,
+  onSecondaryAction,
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
   actionLabel: string;
   onAction: () => void;
+  secondaryLabel?: string;
+  onSecondaryAction?: () => void;
 }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border py-12 px-6 text-center">
@@ -100,13 +105,25 @@ function EmptyTabState({
         <div className="rg-title text-base font-semibold text-foreground">{title}</div>
         <p className="mt-1 max-w-xs text-sm text-muted-foreground">{description}</p>
       </div>
-      <Button
-        className="mt-2 h-10 rounded-full bg-primary px-5 text-sm text-primary-foreground cursor-pointer"
-        onClick={onAction}
-      >
-        <Plus className="mr-1.5 size-4" strokeWidth={2} />
-        {actionLabel}
-      </Button>
+      <div className="mt-2 flex flex-wrap justify-center gap-2">
+        <Button
+          className="h-10 rounded-full bg-primary px-5 text-sm text-primary-foreground cursor-pointer"
+          onClick={onAction}
+        >
+          <Plus className="mr-1.5 size-4" strokeWidth={2} />
+          {actionLabel}
+        </Button>
+        {secondaryLabel && onSecondaryAction && (
+          <Button
+            variant="outline"
+            className="h-10 rounded-full px-5 text-sm cursor-pointer"
+            onClick={onSecondaryAction}
+          >
+            <ScanLine className="mr-1.5 size-4 text-primary" strokeWidth={1.85} />
+            {secondaryLabel}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -117,12 +134,14 @@ export function ServiceHistoryTab({
   currency,
   onAdd,
   onEdit,
+  onScan,
 }: {
   records: ServiceRecord[];
   vehicleId: string;
   currency: string;
   onAdd: () => void;
   onEdit: (record: ServiceRecord) => void;
+  onScan?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -142,6 +161,8 @@ export function ServiceHistoryTab({
         description="Record workshop visits, oil changes, and parts to build a clear service story."
         actionLabel="Log maintenance"
         onAction={onAdd}
+        secondaryLabel={onScan ? "Scan bill" : undefined}
+        onSecondaryAction={onScan}
       />
     );
   }
@@ -222,14 +243,26 @@ export function ServiceHistoryTab({
           </tbody>
         </table>
       </div>
-      <Button
-        variant="outline"
-        className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-        onClick={onAdd}
-      >
-        <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
-        Log maintenance
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+          onClick={onAdd}
+        >
+          <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
+          Log maintenance
+        </Button>
+        {onScan && (
+          <Button
+            variant="outline"
+            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+            onClick={onScan}
+          >
+            <ScanLine className="mr-1.5 size-3.5 text-primary" strokeWidth={1.85} />
+            Scan bill
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -239,11 +272,13 @@ export function DocumentsTab({
   vehicleId,
   expiryWindowDays,
   onAdd,
+  onScan,
 }: {
   documents: VehicleDocument[];
   vehicleId: string;
   expiryWindowDays: number;
   onAdd: () => void;
+  onScan?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [editingDoc, setEditingDoc] = useState<VehicleDocument | null>(null);
@@ -267,6 +302,8 @@ export function DocumentsTab({
         description="Store insurance policies and PUC certificates with gentle expiry reminders."
         actionLabel="Add document"
         onAction={onAdd}
+        secondaryLabel={onScan ? "Scan document" : undefined}
+        onSecondaryAction={onScan}
       />
     );
   }
@@ -362,14 +399,26 @@ export function DocumentsTab({
           </tbody>
         </table>
       </div>
-      <Button
-        variant="outline"
-        className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-        onClick={onAdd}
-      >
-        <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
-        Add document
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+          onClick={onAdd}
+        >
+          <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
+          Add document
+        </Button>
+        {onScan && (
+          <Button
+            variant="outline"
+            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+            onClick={onScan}
+          >
+            <ScanLine className="mr-1.5 size-3.5 text-primary" strokeWidth={1.85} />
+            Scan document
+          </Button>
+        )}
+      </div>
 
       {editingDoc && (
         <EditDocumentDialog
@@ -408,11 +457,13 @@ export function FuelTab({
   vehicle,
   vehicleId,
   currency,
+  onScan,
 }: {
   logs: FuelLog[];
   vehicle: Vehicle | undefined;
   vehicleId: string;
   currency: string;
+  onScan?: () => void;
 }) {
   const queryClient = useQueryClient();
   const ft = vehicle?.fuelType ?? "petrol";
@@ -578,6 +629,8 @@ export function FuelTab({
           setForm(emptyForm);
           setAdding(true);
         }}
+        secondaryLabel={onScan ? "Scan receipt" : undefined}
+        onSecondaryAction={onScan}
       />
     );
   }
@@ -730,18 +783,30 @@ export function FuelTab({
       </div>
 
       {!adding && !editingId && (
-        <Button
-          variant="outline"
-          className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-          onClick={() => {
-            setEditingId(null);
-            setForm(emptyForm);
-            setAdding(true);
-          }}
-        >
-          <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
-          Add fuel log
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+            onClick={() => {
+              setEditingId(null);
+              setForm(emptyForm);
+              setAdding(true);
+            }}
+          >
+            <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
+            Add fuel log
+          </Button>
+          {onScan && (
+            <Button
+              variant="outline"
+              className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+              onClick={onScan}
+            >
+              <ScanLine className="mr-1.5 size-3.5 text-primary" strokeWidth={1.85} />
+              Scan receipt
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

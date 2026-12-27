@@ -8,6 +8,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  ScanLine,
   Search,
   Share2,
   Trash2,
@@ -47,6 +48,8 @@ import {
   EditVehicleDialog,
   ShareVehicleDialog,
 } from "@/components/garage/dialogs";
+import { ScanReceiptDialog } from "@/components/garage/scan-dialog";
+import type { ParseCategory } from "@/lib/receipt-scan";
 import {
   BuildNotesTab,
   DocumentsTab,
@@ -109,6 +112,11 @@ export default function Garage() {
   const [defaultTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get("tab") || "history";
+  });
+  const [activeTab, setActiveTab] = useState(defaultTab);
+  const [scanDialog, setScanDialog] = useState<{ open: boolean; category: ParseCategory }>({
+    open: false,
+    category: "service",
   });
   const [search, setSearch] = useState("");
   const [showAddVehicle, setShowAddVehicle] = useState(false);
@@ -266,13 +274,25 @@ export default function Garage() {
           </div>
 
           {user && (
-            <Button
-              className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-none hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
-              onClick={() => setShowAddVehicle(true)}
-            >
-              <Plus className="mr-1.5 size-4" strokeWidth={2} />
-              Add vehicle
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {allVehicles.length > 0 && (
+                <Button
+                  variant="outline"
+                  className="h-10 rounded-full px-4 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={() => setScanDialog({ open: true, category: "service" })}
+                >
+                  <ScanLine className="mr-1.5 size-4 text-primary" strokeWidth={1.85} />
+                  Scan receipt
+                </Button>
+              )}
+              <Button
+                className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-none hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => setShowAddVehicle(true)}
+              >
+                <Plus className="mr-1.5 size-4" strokeWidth={2} />
+                Add vehicle
+              </Button>
+            </div>
           )}
         </div>
 
@@ -595,7 +615,7 @@ export default function Garage() {
                 })()}
 
                 {/* Clean Underline Tabs */}
-                <Tabs defaultValue={defaultTab} className="mt-8 w-full">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8 w-full">
                   <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b border-border/70 bg-transparent p-0 overflow-x-auto">
                     <TabsTrigger
                       value="history"
@@ -630,6 +650,7 @@ export default function Garage() {
                       currency={currency}
                       onAdd={() => setShowAddMaintenance(true)}
                       onEdit={setEditingRecord}
+                      onScan={() => setScanDialog({ open: true, category: "service" })}
                     />
                   </TabsContent>
 
@@ -639,6 +660,7 @@ export default function Garage() {
                       vehicleId={currentActiveId!}
                       expiryWindowDays={expiryWindowDays}
                       onAdd={() => setShowAddDocument(true)}
+                      onScan={() => setScanDialog({ open: true, category: "insurance" })}
                     />
                   </TabsContent>
 
@@ -648,6 +670,7 @@ export default function Garage() {
                       vehicle={activeVehicle}
                       vehicleId={currentActiveId!}
                       currency={currency}
+                      onScan={() => setScanDialog({ open: true, category: "fuel" })}
                     />
                   </TabsContent>
 
@@ -666,6 +689,20 @@ export default function Garage() {
       </main>
 
       <AddVehicleDialog open={showAddVehicle} onOpenChange={setShowAddVehicle} />
+      {user && allVehicles.length > 0 && currentActiveId && (
+        <ScanReceiptDialog
+          open={scanDialog.open}
+          onOpenChange={(open) => setScanDialog((prev) => ({ ...prev, open }))}
+          vehicles={allVehicles}
+          defaultVehicleId={currentActiveId}
+          defaultCategory={scanDialog.category}
+          currency={currency}
+          onSaved={(savedVehicleId, tab) => {
+            setActiveId(savedVehicleId);
+            setActiveTab(tab);
+          }}
+        />
+      )}
       {currentActiveId && (
         <>
           <AddMaintenanceDialog

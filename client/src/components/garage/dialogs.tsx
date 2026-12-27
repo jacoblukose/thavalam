@@ -9,6 +9,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  ScanLine,
   Upload,
   UserPlus,
   Wrench,
@@ -43,12 +44,20 @@ import {
   createVehicle,
   fetchShares,
   getDocumentFileUrl,
+  parseReceiptEntry,
   shareVehicle,
   unshareVehicle,
   updateDocument,
   updateServiceRecord,
   updateVehicle,
 } from "@/lib/api";
+import {
+  buildAutoFillSummary,
+  parseIsoDateToLocalDate,
+  prepareReceiptFile,
+  type AutoFillSummary,
+} from "@/lib/receipt-scan";
+import { ReceiptAutoFillBanner } from "./scan-dialog";
 import type { ServiceRecord, Vehicle, VehicleDocument } from "@shared/schema";
 
 export const DOC_TYPES = [
@@ -581,6 +590,9 @@ export function AddMaintenanceDialog({
 }) {
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
   const [form, setForm] = useState({
     title: "",
     odometerKm: "",
@@ -588,6 +600,40 @@ export function AddMaintenanceDialog({
     workshop: "",
     items: "",
   });
+
+  useEffect(() => {
+    if (!open) {
+      setScanError(null);
+      setAutoFillInfo(null);
+      setScanning(false);
+    }
+  }, [open]);
+
+  const handleScanFile = async (rawFile: File | null | undefined) => {
+    if (!rawFile || scanning) return;
+    setScanError(null);
+    setAutoFillInfo(null);
+    setScanning(true);
+    try {
+      const prepared = await prepareReceiptFile(rawFile);
+      const result = await parseReceiptEntry("service", prepared);
+      const f = result.fields;
+      setForm((prev) => ({
+        title: f.title ?? prev.title,
+        odometerKm: f.odometerKm != null ? String(f.odometerKm) : prev.odometerKm,
+        amount: f.amount != null ? String(f.amount) : prev.amount,
+        workshop: f.workshop ?? prev.workshop,
+        items: f.items.length > 0 ? f.items.join(", ") : prev.items,
+      }));
+      const parsedDate = parseIsoDateToLocalDate(f.date);
+      if (parsedDate) setSelectedDate(parsedDate);
+      setAutoFillInfo(buildAutoFillSummary(result));
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : "Could not scan service bill.");
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: (data: Parameters<typeof createServiceRecord>[1]) =>
@@ -597,6 +643,8 @@ export function AddMaintenanceDialog({
       onOpenChange(false);
       setForm({ title: "", odometerKm: "", amount: "", workshop: "", items: "" });
       setSelectedDate(new Date());
+      setAutoFillInfo(null);
+      setScanError(null);
     },
   });
 
@@ -626,6 +674,35 @@ export function AddMaintenanceDialog({
           <DialogTitle className="rg-title text-xl font-semibold">Log maintenance</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-border bg-secondary/35 px-3.5 py-2.5">
+            <span className="text-xs text-muted-foreground">
+              {scanning ? "Scanning service bill..." : "Have a bill photo or PDF?"}
+            </span>
+            <label
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary ${
+                scanning ? "pointer-events-none opacity-60" : ""
+              }`}
+            >
+              {scanning ? (
+                <Loader2 className="size-3.5 animate-spin text-primary" />
+              ) : (
+                <ScanLine className="size-3.5 text-primary" strokeWidth={1.85} />
+              )}
+              Scan &amp; auto-fill
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                disabled={scanning}
+                onChange={(e) => {
+                  void handleScanFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+          {scanError && <p className="text-xs text-destructive">{scanError}</p>}
+          <ReceiptAutoFillBanner info={autoFillInfo} />
           <div className="grid gap-1.5">
             <Label htmlFor="svc-title">Service title</Label>
             <Input
@@ -896,7 +973,44 @@ export function AddDocumentDialog({
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [file, setFile] = useState<File | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
   const [form, setForm] = useState({ type: "insurance", label: "", notes: "" });
+
+  useEffect(() => {
+    if (!open) {
+      setScanError(null);
+      setAutoFillInfo(null);
+      setScanning(false);
+    }
+  }, [open]);
+
+  const handleScanFile = async (rawFile: File | null | undefined) => {
+    if (!rawFile || scanning) return;
+    setScanError(null);
+    setAutoFillInfo(null);
+    setScanning(true);
+    try {
+      const prepared = await prepareReceiptFile(rawFile);
+      const parseCat = form.type === "puc" ? "pollution" : "insurance";
+      const result = await parseReceiptEntry(parseCat, prepared);
+      const f = result.fields;
+      setFile(prepared);
+      setForm((prev) => ({
+        ...prev,
+        label: f.label ?? prev.label,
+        notes: f.notes ?? prev.notes,
+      }));
+      const parsedDate = parseIsoDateToLocalDate(f.expiryDate);
+      if (parsedDate) setSelectedDate(parsedDate);
+      setAutoFillInfo(buildAutoFillSummary(result));
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : "Could not scan document.");
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: (data: Parameters<typeof createDocument>[1]) =>
@@ -908,6 +1022,8 @@ export function AddDocumentDialog({
       setForm({ type: "insurance", label: "", notes: "" });
       setSelectedDate(undefined);
       setFile(null);
+      setAutoFillInfo(null);
+      setScanError(null);
     },
   });
 
@@ -930,6 +1046,35 @@ export function AddDocumentDialog({
           <DialogTitle className="rg-title text-xl font-semibold">Add document</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-border bg-secondary/35 px-3.5 py-2.5">
+            <span className="text-xs text-muted-foreground">
+              {scanning ? `Scanning ${docTypeLabel(form.type).toLowerCase()}...` : "Auto-fill & attach from PDF or photo"}
+            </span>
+            <label
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary ${
+                scanning ? "pointer-events-none opacity-60" : ""
+              }`}
+            >
+              {scanning ? (
+                <Loader2 className="size-3.5 animate-spin text-primary" />
+              ) : (
+                <ScanLine className="size-3.5 text-primary" strokeWidth={1.85} />
+              )}
+              Scan &amp; auto-fill
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                disabled={scanning}
+                onChange={(e) => {
+                  void handleScanFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+          {scanError && <p className="text-xs text-destructive">{scanError}</p>}
+          <ReceiptAutoFillBanner info={autoFillInfo} />
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">
               <Label>Type</Label>
