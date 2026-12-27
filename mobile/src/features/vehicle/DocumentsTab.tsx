@@ -287,7 +287,7 @@ export function DocumentsTab({
       await tempFile.write(bytes);
 
       const title = doc.fileName || "Vehicle Document";
-      const previewed = await previewFileAsync(tempFile.uri, title);
+      const previewed = await previewFileAsync(tempFile.uri, title, mimeType);
       if (!previewed) {
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(tempFile.uri, {
@@ -301,7 +301,9 @@ export function DocumentsTab({
     } catch (err) {
       Alert.alert("Could not open document", err instanceof Error ? err.message : "Try again.");
     } finally {
-      if (tempFile) {
+      // On Android, external ACTION_VIEW viewers may read the content:// URI asynchronously;
+      // PGQuickLookModule cleans up prior preview-* cache files on next create/preview.
+      if (tempFile && Platform.OS !== "android") {
         try {
           if (tempFile.exists) tempFile.delete();
         } catch {
