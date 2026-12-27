@@ -1101,16 +1101,28 @@ function docTypeLabel(type: string) {
   return DOC_TYPES.find((d) => d.value === type)?.label ?? type;
 }
 
-function expiryStatus(expiryDate: string): { label: string; color: string; urgent: boolean } {
+const EXPIRY_WINDOW_OPTIONS = [7, 14, 30, 60, 90] as const;
+const EXPIRY_WINDOW_STORAGE_KEY = "pocket_garage_expiry_window_days";
+
+function loadStoredExpiryWindow(): number {
+  try {
+    const raw = Number(window.localStorage.getItem(EXPIRY_WINDOW_STORAGE_KEY));
+    return (EXPIRY_WINDOW_OPTIONS as readonly number[]).includes(raw) ? raw : 30;
+  } catch {
+    return 30;
+  }
+}
+
+function expiryStatus(expiryDate: string, warningDays = 30): { label: string; color: string; urgent: boolean } {
   const now = new Date();
+  now.setHours(0, 0, 0, 0);
   const expiry = new Date(expiryDate);
   const diffMs = expiry.getTime() - now.getTime();
   const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) return { label: `Expired ${Math.abs(diffDays)}d ago`, color: "text-destructive", urgent: true };
   if (diffDays === 0) return { label: "Expires today", color: "text-destructive", urgent: true };
-  if (diffDays <= 14) return { label: `${diffDays}d left`, color: "text-amber-500", urgent: true };
-  if (diffDays <= 30) return { label: `${diffDays}d left`, color: "text-muted-foreground", urgent: false };
+  if (diffDays <= warningDays) return { label: `${diffDays}d left`, color: "text-amber-500", urgent: true };
   return { label: format(expiry, "dd MMM yyyy"), color: "text-muted-foreground", urgent: false };
 }
 
@@ -2058,6 +2070,15 @@ export default function Garage() {
     const params = new URLSearchParams(window.location.search);
     return params.get("tab") || "history";
   });
+  const [expiryWindowDays, setExpiryWindowDays] = useState<number>(() => loadStoredExpiryWindow());
+  const updateExpiryWindow = (days: number) => {
+    setExpiryWindowDays(days);
+    try {
+      window.localStorage.setItem(EXPIRY_WINDOW_STORAGE_KEY, String(days));
+    } catch {
+      // ignore storage errors
+    }
+  };
   const queryClient = useQueryClient();
 
   const { data: user } = useQuery({
@@ -2301,6 +2322,24 @@ export default function Garage() {
                         placeholder="Search vehicles, tags, city…"
                         className="h-11 rounded-2xl border-border/70 bg-background/30"
                       />
+                      <Select
+                        value={String(expiryWindowDays)}
+                        onValueChange={(val) => updateExpiryWindow(Number(val))}
+                      >
+                        <SelectTrigger
+                          aria-label="Document expiry alert window"
+                          className="h-11 w-[100px] shrink-0 rounded-2xl border-border/70 bg-background/30 text-xs font-semibold"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {EXPIRY_WINDOW_OPTIONS.map((days) => (
+                            <SelectItem key={days} value={String(days)}>
+                              {days === 30 ? "30d (def)" : `${days}d`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <Button
                         variant="secondary"
                         className="h-11 rounded-2xl bg-secondary/60"
@@ -2359,10 +2398,27 @@ export default function Garage() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <Badge className="bg-primary text-primary-foreground">
-                          <CheckCircle2 className="mr-1.5 size-4" />
-                          {activeVehicle.health}%
-                        </Badge>
+                        {(() => {
+                          const prog = serviceProgress(activeVehicle);
+                          const hasUrgentDoc = documents.some(
+                            (doc) => expiryStatus(doc.expiryDate, expiryWindowDays).urgent,
+                          );
+                          const status =
+                            prog.remainingKm <= 0
+                              ? { label: "Service overdue", dot: "bg-destructive", ring: "border-destructive/30 bg-destructive/10" }
+                              : prog.remainingKm <= 1000 || hasUrgentDoc
+                                ? { label: `Attention needed (≤${expiryWindowDays}d)`, dot: "bg-amber-500", ring: "border-amber-500/30 bg-amber-500/10" }
+                                : { label: "All good", dot: "bg-emerald-500", ring: "border-emerald-500/30 bg-emerald-500/10" };
+                          return (
+                            <span
+                              title={status.label}
+                              aria-label={status.label}
+                              className={`inline-flex size-7 items-center justify-center rounded-full border ${status.ring}`}
+                            >
+                              <span className={`size-2.5 rounded-full ${status.dot}`} />
+                            </span>
+                          );
+                        })()}
                         {activeVehicle.userId === user?.id && (
                           <Button
                             variant="ghost"
@@ -2433,7 +2489,7 @@ export default function Garage() {
                         const nearestDoc = documents.reduce((a, b) =>
                           new Date(a.expiryDate) < new Date(b.expiryDate) ? a : b
                         );
-                        const status = expiryStatus(nearestDoc.expiryDate);
+                        const status = expiryStatus(nearestDoc.expiryDate, expiryWindowDays);
                         return (
                           <div className={
                             "rounded-3xl border p-4 " +
@@ -2575,7 +2631,7 @@ export default function Garage() {
                                 </thead>
                                 <tbody>
                                   {documents.map((doc) => {
-                                    const status = expiryStatus(doc.expiryDate);
+                                    const status = expiryStatus(doc.expiryDate, expiryWindowDays);
                                     return (
                                       <DocumentRow key={doc.id} doc={doc} status={status} vehicleId={activeVehicle.id} />
                                     );

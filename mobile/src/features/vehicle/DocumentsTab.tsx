@@ -27,6 +27,7 @@ import {
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
+import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { getDocExpiryStatus, todayIsoDate } from "@/utils/format";
 import { previewFileAsync } from "../../../modules/quick-look";
@@ -51,6 +52,7 @@ export function DocumentsTab({
   isOwner: boolean;
 }) {
   const { colors } = useTheme();
+  const { windowDays } = useExpiryWindow();
   const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<VehicleDocument | null>(null);
@@ -347,7 +349,7 @@ export function DocumentsTab({
         />
       ) : (
         documents.map((doc) => {
-          const status = getDocExpiryStatus(doc.expiryDate);
+          const status = getDocExpiryStatus(doc.expiryDate, windowDays);
           return (
             <Card key={doc.id}>
               <View style={styles.row}>

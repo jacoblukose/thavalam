@@ -10,20 +10,28 @@ export function VehicleCard({
   isOwner,
   urgentDocCount,
   onPress,
+  onAlertPress,
 }: {
   vehicle: Vehicle;
   isOwner: boolean;
   urgentDocCount: number;
   onPress: () => void;
+  onAlertPress?: () => void;
 }) {
   const { colors } = useTheme();
   const service = getServiceSummary(vehicle);
-  const healthColor =
-    vehicle.health >= 70
-      ? colors.success
-      : vehicle.health >= 40
+  const statusTone =
+    service.tone === "danger"
+      ? "danger"
+      : service.tone === "warning" || urgentDocCount > 0
+        ? "warning"
+        : "success";
+  const statusColor =
+    statusTone === "danger"
+      ? colors.danger
+      : statusTone === "warning"
         ? colors.warning
-        : colors.danger;
+        : colors.success;
   const serviceColor =
     service.tone === "danger"
       ? colors.danger
@@ -43,7 +51,7 @@ export function VehicleCard({
         },
       ]}
     >
-      <VehicleIcon vehicle={vehicle} color={healthColor} size={44} />
+      <VehicleIcon vehicle={vehicle} color={statusColor} size={44} />
 
       <View style={styles.body}>
         <View style={styles.topLine}>
@@ -61,9 +69,19 @@ export function VehicleCard({
             </Text>
           ) : null}
           {urgentDocCount > 0 ? (
-            <View style={[styles.alertPill, { backgroundColor: `${colors.danger}22` }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${urgentDocCount} document alert${urgentDocCount === 1 ? "" : "s"}. Tap to view documents.`}
+              hitSlop={8}
+              onPress={(e) => {
+                e.stopPropagation();
+                if (onAlertPress) onAlertPress();
+                else onPress();
+              }}
+              style={[styles.alertPill, { backgroundColor: `${colors.danger}22` }]}
+            >
               <Text style={[styles.alertText, { color: colors.danger }]}>! {urgentDocCount}</Text>
-            </View>
+            </Pressable>
           ) : null}
         </View>
 
@@ -72,18 +90,16 @@ export function VehicleCard({
         </Text>
 
         <View style={styles.bottomLine}>
-          <View style={[styles.healthTrack, { backgroundColor: colors.surfaceElevated }]}>
-            <View
-              style={[
-                styles.healthFill,
-                {
-                  width: `${Math.max(0, Math.min(100, vehicle.health))}%`,
-                  backgroundColor: healthColor,
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.healthPct, { color: healthColor }]}>{vehicle.health}%</Text>
+          <View
+            accessibilityLabel={
+              statusTone === "danger"
+                ? "Status: overdue"
+                : statusTone === "warning"
+                  ? "Status: attention needed"
+                  : "Status: good"
+            }
+            style={[styles.statusDot, { backgroundColor: statusColor }]}
+          />
           <Text style={[styles.serviceText, { color: serviceColor }]} numberOfLines={1}>
             {service.label.replace("Next service at ", "Svc ").replace("Service overdue ", "Overdue ")}
           </Text>
@@ -146,19 +162,10 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 2,
   },
-  healthTrack: {
-    width: 48,
-    height: 4,
+  statusDot: {
+    width: 8,
+    height: 8,
     borderRadius: 999,
-    overflow: "hidden",
-  },
-  healthFill: {
-    height: "100%",
-    borderRadius: 999,
-  },
-  healthPct: {
-    fontSize: 11,
-    fontWeight: "700",
   },
   serviceText: {
     fontSize: 11,

@@ -23,29 +23,37 @@ import {
 } from "@/api";
 import type { InsertVehicleInput } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Badge, Card, ErrorBanner, MoreMenuButton, triggerSuccessHaptic } from "@/components/ui";
+import { Badge, Card, ErrorBanner, ModalSheet, MoreMenuButton, triggerSuccessHaptic } from "@/components/ui";
 import { VehicleFormModal } from "@/features/garage/VehicleFormModal";
 import { BuildNotesTab } from "@/features/vehicle/BuildNotesTab";
 import { DocumentsTab } from "@/features/vehicle/DocumentsTab";
 import { FuelTab } from "@/features/vehicle/FuelTab";
 import { ServicesTab } from "@/features/vehicle/ServicesTab";
 import { SharingTab } from "@/features/vehicle/SharingTab";
+import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { useTheme } from "@/theme/ThemeProvider";
-import { formatKm, getServiceSummary } from "@/utils/format";
+import { formatKm, getDocExpiryStatus, getServiceSummary } from "@/utils/format";
 
-type TabKey = "services" | "fuel" | "notes" | "docs" | "sharing";
+type TabKey = "services" | "fuel" | "notes" | "docs";
 
 export default function VehicleDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: initialTabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
   const vehicleId = Array.isArray(id) ? id[0] : id;
+  const initialTab = Array.isArray(initialTabParam) ? initialTabParam[0] : initialTabParam;
   const router = useRouter();
   const queryClient = useQueryClient();
   const { colors } = useTheme();
+  const { windowDays } = useExpiryWindow();
   const { user } = useAuth();
   const currency = user?.currency || "INR";
 
-  const [tab, setTab] = useState<TabKey>("services");
+  const [tab, setTab] = useState<TabKey>(
+    initialTab === "docs" || initialTab === "fuel" || initialTab === "notes"
+      ? initialTab
+      : "services",
+  );
   const [editOpen, setEditOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const vehicleQuery = useQuery({
     queryKey: ["vehicle", vehicleId],
@@ -105,16 +113,22 @@ export default function VehicleDetailScreen() {
     },
   });
 
-  const tabs = useMemo<Array<{ key: TabKey; label: string }>>(() => {
-    const base: Array<{ key: TabKey; label: string }> = [
+  const urgentDocs = useMemo(
+    () =>
+      (docsQuery.data ?? [])
+        .map((doc) => ({ doc, status: getDocExpiryStatus(doc.expiryDate, windowDays) }))
+        .filter((item) => item.status.urgent),
+    [docsQuery.data, windowDays],
+  );
+
+  const tabs = useMemo<Array<{ key: TabKey; label: string; alertCount?: number }>>(() => {
+    return [
       { key: "services", label: "Services" },
       { key: "fuel", label: vehicle?.fuelType === "electric" ? "Charge" : "Fuel" },
-      { key: "notes", label: "Notes" },
-      { key: "docs", label: "Docs" },
+      { key: "notes", label: "Build" },
+      { key: "docs", label: "Docs", alertCount: urgentDocs.length },
     ];
-    if (isOwner) base.push({ key: "sharing", label: "Share" });
-    return base;
-  }, [isOwner, vehicle?.fuelType]);
+  }, [vehicle?.fuelType, urgentDocs.length]);
 
   const refreshing =
     vehicleQuery.isRefetching ||
@@ -163,6 +177,13 @@ export default function VehicleDetailScreen() {
                   options={[
                     { label: "Edit Vehicle", onPress: () => setEditOpen(true) },
                     {
+                      label:
+                        (sharesQuery.data?.length ?? 0) > 0
+                          ? `Share Vehicle (${sharesQuery.data!.length})`
+                          : "Share Vehicle",
+                      onPress: () => setShareOpen(true),
+                    },
+                    {
                       label: "Delete Vehicle",
                       destructive: true,
                       onPress: () =>
@@ -206,8 +227,41 @@ export default function VehicleDetailScreen() {
             <Badge label={serviceSummary.label} tone={serviceSummary.tone} />
             <Badge label={vehicle.fuelType.toUpperCase()} tone="neutral" />
             {vehicle.location ? <Badge label={vehicle.location} tone="neutral" /> : null}
+            {isOwner && (sharesQuery.data?.length ?? 0) > 0 ? (
+              <Pressable onPress={() => setShareOpen(true)}>
+                <Badge
+                  label={`Shared (${sharesQuery.data!.length})`}
+                  tone="primary"
+                />
+              </Pressable>
+            ) : null}
           </View>
         </Card>
+
+        {urgentDocs.length > 0 ? (
+          <Pressable
+            disabled={tab === "docs"}
+            onPress={() => setTab("docs")}
+            style={({ pressed }) => [
+              styles.alertCard,
+              {
+                backgroundColor: `${colors.danger}16`,
+                borderColor: `${colors.danger}55`,
+                opacity: pressed && tab !== "docs" ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.alertCardTitle, { color: colors.danger }]}>
+              {urgentDocs.length} document alert{urgentDocs.length === 1 ? "" : "s"} (≤{windowDays}d)
+            </Text>
+            {urgentDocs.map(({ doc, status }) => (
+              <Text key={doc.id} style={[styles.alertCardItem, { color: colors.text }]}>
+                • {doc.type === "puc" ? "PUC" : "Insurance"}
+                {doc.label ? ` (${doc.label})` : ""}: {status.label}
+              </Text>
+            ))}
+          </Pressable>
+        ) : null}
 
         <ScrollView
           horizontal
@@ -216,6 +270,7 @@ export default function VehicleDetailScreen() {
         >
           {tabs.map((t) => {
             const active = tab === t.key;
+            const label = t.alertCount ? `${t.label} (${t.alertCount})` : t.label;
             return (
               <Pressable
                 key={t.key}
@@ -224,17 +279,27 @@ export default function VehicleDetailScreen() {
                   styles.tabButton,
                   {
                     backgroundColor: active ? colors.primary : colors.surface,
-                    borderColor: active ? colors.primary : colors.border,
+                    borderColor: active
+                      ? colors.primary
+                      : t.alertCount
+                        ? `${colors.danger}66`
+                        : colors.border,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.tabLabel,
-                    { color: active ? colors.primaryText : colors.text },
+                    {
+                      color: active
+                        ? colors.primaryText
+                        : t.alertCount
+                          ? colors.danger
+                          : colors.text,
+                    },
                   ]}
                 >
-                  {t.label}
+                  {label}
                 </Text>
               </Pressable>
             );
@@ -277,8 +342,14 @@ export default function VehicleDetailScreen() {
           />
         ) : null}
 
-        {tab === "sharing" && isOwner ? (
-          <SharingTab vehicleId={vehicleId} shares={sharesQuery.data ?? []} />
+        {isOwner ? (
+          <ModalSheet
+            visible={shareOpen}
+            title="Share Vehicle"
+            onClose={() => setShareOpen(false)}
+          >
+            <SharingTab vehicleId={vehicleId} shares={sharesQuery.data ?? []} />
+          </ModalSheet>
         ) : null}
 
         <VehicleFormModal
@@ -302,6 +373,15 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: "800" },
   subtitle: { fontSize: 13 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
+  alertCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 3,
+  },
+  alertCardTitle: { fontSize: 13, fontWeight: "700" },
+  alertCardItem: { fontSize: 12 },
   tabRow: { flexDirection: "row", gap: 8, paddingVertical: 2 },
   tabButton: {
     borderRadius: 999,
