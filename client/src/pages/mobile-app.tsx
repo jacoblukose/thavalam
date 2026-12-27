@@ -29,7 +29,7 @@ import { UserMenu } from "@/components/user-menu";
 import { fetchCurrentUser, fetchVehicles } from "@/lib/api";
 
 type PhoneScreen = "garage" | "vehicle" | "scan" | "alerts" | "profile";
-type PhoneThemeMode = "sync" | "light" | "dark";
+type PhoneThemeMode = "light" | "dark";
 type VehicleMiniTab = "service" | "fuel" | "docs";
 
 interface PreviewVehicle {
@@ -125,28 +125,15 @@ const UX_FLOW_STEPS: Array<{
   },
 ];
 
-const MOBILE_SWATCHES = {
-  light: [
-    { name: "Pit Wall Chalk", hex: "#F5F7FA" },
-    { name: "Guards Red", hex: "#DF1627" },
-    { name: "Steel Blue", hex: "#286AB8" },
-    { name: "Carbon Ink", hex: "#14181F" },
-  ],
-  dark: [
-    { name: "Carbon Asphalt", hex: "#0F1115" },
-    { name: "Redline Red", hex: "#E6192A" },
-    { name: "Ice Blue", hex: "#559BF2" },
-    { name: "Platinum Ink", hex: "#EFF2F6" },
-  ],
-};
-
 function km(n: number) {
   return `${n.toLocaleString("en-IN")} km`;
 }
 
 export default function MobileAppPage() {
   const { resolvedTheme } = useTheme();
-  const [phoneThemeMode, setPhoneThemeMode] = useState<PhoneThemeMode>("sync");
+  const [phoneThemeMode, setPhoneThemeMode] = useState<PhoneThemeMode>(() =>
+    resolvedTheme === "dark" ? "dark" : "light",
+  );
   const [screen, setScreen] = useState<PhoneScreen>("garage");
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [miniTab, setMiniTab] = useState<VehicleMiniTab>("service");
@@ -155,8 +142,7 @@ export default function MobileAppPage() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [expiryWindow, setExpiryWindow] = useState<number>(30);
 
-  const phoneDark =
-    phoneThemeMode === "sync" ? resolvedTheme === "dark" : phoneThemeMode === "dark";
+  const phoneDark = phoneThemeMode === "dark";
 
   const { data: user } = useQuery({
     queryKey: ["currentUser"],
@@ -242,8 +228,6 @@ export default function MobileAppPage() {
     setScanState("idle");
   }
 
-  const swatches = phoneDark ? MOBILE_SWATCHES.dark : MOBILE_SWATCHES.light;
-
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       {/* Top Bar — 3-zone contract */}
@@ -316,7 +300,6 @@ export default function MobileAppPage() {
               <div className="inline-flex rounded-full border border-border bg-card p-1">
                 {(
                   [
-                    { value: "sync", label: "Match site" },
                     { value: "light", label: "Light" },
                     { value: "dark", label: "Dark" },
                   ] as const
@@ -382,32 +365,6 @@ export default function MobileAppPage() {
                   </button>
                 );
               })}
-            </div>
-
-            {/* Synced mobile palette swatches */}
-            <div className="mt-8">
-              <div className="text-xs font-medium text-muted-foreground">
-                Synced mobile palette ({phoneDark ? "Carbon Asphalt" : "Pit Wall Chalk"})
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {swatches.map((s) => (
-                  <div
-                    key={s.name}
-                    className="flex items-center gap-2.5 rounded-2xl border border-border bg-card p-2.5"
-                  >
-                    <span
-                      className="size-7 shrink-0 rounded-lg border border-black/10 dark:border-white/10"
-                      style={{ backgroundColor: s.hex }}
-                    />
-                    <div className="min-w-0">
-                      <div className="truncate text-[11px] font-semibold text-foreground">
-                        {s.name}
-                      </div>
-                      <div className="pg-num text-[10px] text-muted-foreground">{s.hex}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
 
