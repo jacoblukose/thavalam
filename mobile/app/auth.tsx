@@ -7,13 +7,28 @@ import { useNativeSignIn } from "@/auth/useNativeSignIn";
 import { Icon } from "@/components/Icon";
 import { LogoMark } from "@/components/LogoMark";
 import { Button, ErrorBanner } from "@/components/ui";
-import { fonts, tabularNums } from "@/theme/fonts";
+import { fonts } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 
-const PREVIEW_ROWS = [
-  { icon: "bike" as const, title: "Continental GT 650", meta: "14,280 / 15,000 km", status: "720 km", pct: 95, tone: "honey" as const },
-  { icon: "scooter" as const, title: "River Indie EV", meta: "₹0.42 / km avg", status: "Healthy", pct: 57, tone: "sage" as const },
-  { icon: "car" as const, title: "VW Polo GT TSI", meta: "PUC expires in 9d", status: "Due", pct: 96, tone: "apricot" as const },
+const CAPABILITIES = [
+  {
+    icon: "bike" as const,
+    title: "Service history & intervals",
+    desc: "Log workshop visits, parts, and km until next service.",
+    tone: "honey" as const,
+  },
+  {
+    icon: "scooter" as const,
+    title: "Fuel & EV efficiency",
+    desc: "Track fill-ups, charges, and real cost trends over time.",
+    tone: "sage" as const,
+  },
+  {
+    icon: "car" as const,
+    title: "Paperwork & renewal alerts",
+    desc: "Keep insurance and PUC copies handy with 7d–90d reminders.",
+    tone: "apricot" as const,
+  },
 ];
 
 export default function AuthScreen() {
@@ -32,7 +47,7 @@ export default function AuthScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.headerBg }]}>
       {/* Full-bleed Sage Hero Band */}
-      <View style={[styles.hero, { paddingTop: insets.top + 34 }]}>
+      <View style={[styles.hero, { paddingTop: insets.top + 38 }]}>
         <View style={styles.archDecor} pointerEvents="none" />
         <View style={[styles.logoTile, { backgroundColor: colors.primary }]}>
           <LogoMark size={26} color={colors.primaryText} />
@@ -51,46 +66,33 @@ export default function AuthScreen() {
         ]}
       >
         <View>
-          <Text style={[styles.eyebrow, { color: colors.sageText }]}>YOUR GARAGE, ORGANISED</Text>
+          <Text style={[styles.eyebrow, { color: colors.sageText }]}>EVERYTHING IN ONE PLACE</Text>
           <View style={[styles.hairline, { backgroundColor: colors.border }]} />
-          {PREVIEW_ROWS.map((row) => {
+          {CAPABILITIES.map((row) => {
             const tileBg =
               row.tone === "honey"
                 ? colors.primary
                 : row.tone === "apricot"
                   ? colors.apricot
                   : colors.sageSoft;
-            const barColor =
-              row.tone === "honey"
-                ? colors.primary
-                : row.tone === "apricot"
-                  ? colors.apricot
-                  : colors.sage;
             const iconColor = row.tone === "sage" ? colors.sageText : colors.primaryText;
-            const statusColor = row.tone === "sage" ? colors.sageText : colors.danger;
             return (
-              <View key={row.title} style={[styles.previewRow, { borderBottomColor: colors.border }]}>
-                <View style={styles.previewTop}>
-                  <View
-                    style={[
-                      styles.iconTile,
-                      {
-                        backgroundColor: tileBg,
-                        borderColor: row.tone === "sage" ? colors.sageSoftBorder : "transparent",
-                        borderWidth: row.tone === "sage" ? StyleSheet.hairlineWidth : 0,
-                      },
-                    ]}
-                  >
-                    <Icon name={row.icon} size={18} color={iconColor} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>{row.title}</Text>
-                    <Text style={[styles.rowMeta, { color: colors.textMuted }]}>{row.meta}</Text>
-                  </View>
-                  <Text style={[styles.rowStatus, { color: statusColor }]}>{row.status}</Text>
+              <View key={row.title} style={[styles.capRow, { borderBottomColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.iconTile,
+                    {
+                      backgroundColor: tileBg,
+                      borderColor: row.tone === "sage" ? colors.sageSoftBorder : "transparent",
+                      borderWidth: row.tone === "sage" ? StyleSheet.hairlineWidth : 0,
+                    },
+                  ]}
+                >
+                  <Icon name={row.icon} size={18} color={iconColor} />
                 </View>
-                <View style={[styles.track, { backgroundColor: colors.surfaceElevated }]}>
-                  <View style={[styles.fill, { width: `${row.pct}%`, backgroundColor: barColor }]} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.rowTitle, { color: colors.text }]}>{row.title}</Text>
+                  <Text style={[styles.rowMeta, { color: colors.textMuted }]}>{row.desc}</Text>
                 </View>
               </View>
             );
@@ -152,7 +154,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   hero: {
     paddingHorizontal: 26,
-    paddingBottom: 42,
+    paddingBottom: 46,
     gap: 10,
     overflow: "hidden",
   },
@@ -191,7 +193,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 26,
     marginTop: -22,
     paddingHorizontal: 26,
-    paddingTop: 28,
+    paddingTop: 30,
     justifyContent: "space-between",
   },
   eyebrow: {
@@ -203,44 +205,28 @@ const styles = StyleSheet.create({
   hairline: {
     height: StyleSheet.hairlineWidth,
   },
-  previewRow: {
-    paddingVertical: 15,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 12,
-  },
-  previewTop: {
+  capRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    paddingVertical: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 13,
   },
   iconTile: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
+    width: 36,
+    height: 36,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
   },
   rowTitle: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontFamily: fonts.sansMedium,
   },
   rowMeta: {
-    fontSize: 10.5,
-    fontFamily: fonts.mono,
-    ...tabularNums,
-  },
-  rowStatus: {
-    fontSize: 11.5,
-    fontFamily: fonts.sansMedium,
-  },
-  track: {
-    height: 2.5,
-    borderRadius: 1.25,
-    overflow: "hidden",
-  },
-  fill: {
-    height: "100%",
-    borderRadius: 1.25,
+    fontSize: 12.5,
+    fontFamily: fonts.sans,
+    lineHeight: 18,
   },
   actions: {
     gap: 11,
