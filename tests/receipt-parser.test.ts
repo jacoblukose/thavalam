@@ -276,6 +276,9 @@ describe("receipt-parser", () => {
     process.env.VISION_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
     expect(getReceiptParserProvider().name).toBe("gemini");
 
+    process.env.VISION_API_BASE_URL = "https://thavalam-openai.openai.azure.com/openai/v1";
+    expect(getReceiptParserProvider().name).toBe("azure-openai");
+
     process.env.VISION_PROVIDER_NAME = "custom-vllm";
     expect(getReceiptParserProvider().name).toBe("custom-vllm");
 
@@ -305,5 +308,61 @@ describe("receipt-parser", () => {
       parse: async () => customResult as any,
     });
     expect(await parseReceiptEntry({ buffer: Buffer.from("a"), mimeType: "image/png" }, "service")).toEqual(customResult);
+  });
+
+  it("sends PDFs using native file content part for Azure OpenAI and sanitizes filenames", async () => {
+    const capturedBodies: any[] = [];
+    const provider = new OpenAiCompatibleReceiptProvider({
+      baseUrl: "https://thavalam-openai.openai.azure.com/openai/v1",
+      apiKey: "azure-test-key",
+      model: "gpt-4.1-mini",
+      providerName: "azure-openai",
+      pdfContentMode: "file",
+      onLog: () => {},
+      fetchImpl: async (_url, init) => {
+        capturedBodies.push(JSON.parse(String(init?.body)));
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    label: "HDFC #123",
+                    expiryDate: "2027-12-25",
+                    notes: null,
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const result = await provider.parse(
+      { buffer: Buffer.from("%PDF-1.4"), mimeType: "application/pdf", fileName: "../my policy (1)" },
+      "insurance",
+    );
+    expect(result.fields.expiryDate).toBe("2027-12-25");
+    expect(capturedBodies[0].messages[0].content[1]).toMatchObject({
+      type: "file",
+      file: {
+        filename: ".._my_policy__1_.pdf",
+        file_data: expect.stringContaining("data:application/pdf;base64,"),
+      },
+    });
+
+    await provider.parse(
+      { buffer: Buffer.from("%PDF-1.4"), mimeType: "application/pdf" },
+      "insurance",
+    );
+    expect(capturedBodies[1].messages[0].content[1].file.filename).toBe("document.pdf");
+
+    await provider.parse(
+      { buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]), mimeType: "image/png" },
+      "insurance",
+    );
+    expect(capturedBodies[2].messages[0].content[1].type).toBe("image_url");
   });
 });
