@@ -176,6 +176,18 @@ export function fetchDocumentSignedUrl(vehicleId: string, docId: string): Promis
   return apiJson<SignedDocumentUrl>(`/vehicles/${vehicleId}/documents/${docId}/url`);
 }
 
+export async function fetchDocumentFileBytes(
+  vehicleId: string,
+  docId: string,
+): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  const res = await apiRequest(`/vehicles/${vehicleId}/documents/${docId}/file`);
+  if (!res.ok) throw new Error(`Failed to load document (${res.status})`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const mimeType =
+    res.headers.get("content-type")?.split(";")[0]?.trim() || "application/octet-stream";
+  return { bytes, mimeType };
+}
+
 export function createDocument(
   vehicleId: string,
   data: {

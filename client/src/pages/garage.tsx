@@ -63,7 +63,7 @@ import {
   fetchServiceRecords,
   fetchBuildNotes,
   fetchDocuments,
-  fetchDocumentSignedUrl,
+  getDocumentFileUrl,
   fetchShares,
   fetchFuelLogs,
   fetchCurrentUser,
@@ -1144,13 +1144,8 @@ function DocumentRow({
           <button
             type="button"
             className="text-primary hover:underline"
-            onClick={async () => {
-              try {
-                const { url } = await fetchDocumentSignedUrl(vehicleId, doc.id);
-                window.open(url, "_blank", "noopener,noreferrer");
-              } catch {
-                alert("Could not open document.");
-              }
+            onClick={() => {
+              window.open(getDocumentFileUrl(vehicleId, doc.id), "_blank", "noopener,noreferrer");
             }}
           >
             {doc.fileName || "View"}
