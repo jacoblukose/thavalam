@@ -237,19 +237,9 @@ export default function VehicleDetailScreen() {
               },
             ]}
           >
-            <View style={styles.alertCardHeader}>
-              <Text style={[styles.alertCardTitle, { color: colors.danger }]}>
-                {urgentDocs.length} document alert{urgentDocs.length === 1 ? "" : "s"} (≤{windowDays}d)
-              </Text>
-              <Text
-                style={[
-                  styles.alertCardCta,
-                  { color: colors.danger, opacity: tab !== "docs" ? 1 : 0 },
-                ]}
-              >
-                View ›
-              </Text>
-            </View>
+            <Text style={[styles.alertCardTitle, { color: colors.danger }]}>
+              {urgentDocs.length} document alert{urgentDocs.length === 1 ? "" : "s"} (≤{windowDays}d)
+            </Text>
             {urgentDocs.map(({ doc, status }) => (
               <Text key={doc.id} style={[styles.alertCardItem, { color: colors.text }]}>
                 • {doc.type === "puc" ? "PUC" : "Insurance"}
@@ -370,15 +360,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 3,
   },
-  alertCardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  alertCardTitle: { fontSize: 13, fontWeight: "700", flex: 1 },
+  alertCardTitle: { fontSize: 13, fontWeight: "700" },
   alertCardItem: { fontSize: 12 },
-  alertCardCta: { fontSize: 13, fontWeight: "700" },
   tabRow: { flexDirection: "row", gap: 8, paddingVertical: 2 },
   tabButton: {
     borderRadius: 999,
