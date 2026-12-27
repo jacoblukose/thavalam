@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { APP_CONFIG } from "@/config";
 import { useNativeSignIn } from "@/auth/useNativeSignIn";
+import { LogoMark } from "@/components/LogoMark";
 import { ThemedIllustration } from "@/components/ThemedIllustration";
 import { Button, Card, ErrorBanner } from "@/components/ui";
 import { fonts } from "@/theme/fonts";
@@ -25,7 +26,17 @@ export default function AuthScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={styles.container}>
         <View style={styles.hero}>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>Pocket Garage</Text>
+          <View style={styles.brandRow}>
+            <View
+              style={[
+                styles.brandBadge,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <LogoMark size={22} color={colors.primary} />
+            </View>
+            <Text style={[styles.eyebrow, { color: colors.text }]}>Pocket Garage</Text>
+          </View>
           <Text style={[styles.title, { color: colors.text }]}>
             Every ride, cared for gracefully.
           </Text>
@@ -109,10 +120,24 @@ const styles = StyleSheet.create({
   hero: {
     gap: 10,
   },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 4,
+  },
+  brandBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   eyebrow: {
-    fontSize: 13,
-    fontFamily: fonts.sansSemiBold,
-    letterSpacing: 0.4,
+    fontSize: 18,
+    fontFamily: fonts.displaySemiBold,
+    letterSpacing: -0.2,
   },
   title: {
     fontSize: 34,

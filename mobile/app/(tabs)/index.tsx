@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createVehicle, fetchAllDocuments, fetchVehicles } from "@/api";
 import type { InsertVehicleInput } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { LogoMark } from "@/components/LogoMark";
 import { ThemedIllustration } from "@/components/ThemedIllustration";
 import { EmptyState, ErrorBanner, triggerLightHaptic, triggerSuccessHaptic } from "@/components/ui";
 import { VehicleCard } from "@/features/garage/VehicleCard";
@@ -73,11 +74,21 @@ export default function GarageScreen() {
       }
     >
       <View style={styles.topRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.pitEyebrow, { color: colors.textMuted }]}>Pit lane</Text>
-          <Text style={[styles.greeting, { color: colors.text }]} numberOfLines={1}>
-            {user?.alias || user?.name || "Your garage"}
-          </Text>
+        <View style={styles.brandHeader}>
+          <View
+            style={[
+              styles.logoCircle,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <LogoMark size={19} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.pitEyebrow, { color: colors.textMuted }]}>Pit lane</Text>
+            <Text style={[styles.greeting, { color: colors.text }]} numberOfLines={1}>
+              {user?.alias || user?.name || "Your garage"}
+            </Text>
+          </View>
         </View>
         <View style={styles.topActions}>
           <Pressable
@@ -239,6 +250,20 @@ const styles = StyleSheet.create({
   pitEyebrow: {
     fontSize: 11,
     fontFamily: fonts.sansMedium,
+  },
+  brandHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  logoCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   topActions: {
     flexDirection: "row",

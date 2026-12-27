@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
+import { LogoMark } from "@/components/LogoMark";
 
 export function TabIcon({
   name,
@@ -15,20 +16,7 @@ export function TabIcon({
   if (name === "garage") {
     return (
       <View style={styles.box}>
-        <View
-          style={[
-            styles.garageRoof,
-            {
-              borderColor: color,
-              borderTopWidth: stroke,
-              borderLeftWidth: stroke,
-              borderRightWidth: stroke,
-              backgroundColor: focused ? `${color}26` : "transparent",
-            },
-          ]}
-        >
-          <View style={[styles.garageDoor, { borderColor: color, borderWidth: 1.4 }]} />
-        </View>
+        <LogoMark size={focused ? 23 : 21} color={color} />
       </View>
     );
   }
@@ -86,23 +74,6 @@ const styles = StyleSheet.create({
     height: 24,
     alignItems: "center",
     justifyContent: "center",
-  },
-  garageRoof: {
-    width: 20,
-    height: 16,
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    paddingBottom: 1,
-  },
-  garageDoor: {
-    width: 10,
-    height: 7,
-    borderTopLeftRadius: 2,
-    borderTopRightRadius: 2,
   },
   bellBody: {
     width: 14,
