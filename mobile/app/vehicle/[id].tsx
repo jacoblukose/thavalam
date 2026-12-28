@@ -135,7 +135,7 @@ export default function VehicleDetailScreen() {
 
   const tabs = useMemo<Array<{ key: TabKey; label: string; alertCount?: number }>>(() => {
     return [
-      { key: "services", label: "Services" },
+      { key: "services", label: "Logs" },
       { key: "schedule", label: "Schedule" },
       { key: "fuel", label: vehicle?.fuelType === "electric" ? "Charge" : "Fuel" },
       { key: "notes", label: "Build" },

@@ -599,7 +599,7 @@ export default function Garage() {
                       value="history"
                       className="rounded-none border-b-2 border-transparent px-0 pb-3 pt-1 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Service history
+                      Service logs
                     </TabsTrigger>
                     <TabsTrigger
                       value="schedule"
