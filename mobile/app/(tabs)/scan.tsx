@@ -175,6 +175,7 @@ export default function ScanScreen() {
           workshop: f.workshop || "",
           items: f.items || [],
           resetsInterval: serviceKind === "periodic",
+          file: pickedFile || undefined,
         });
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["services", activeVehicle.id] }),

@@ -126,7 +126,39 @@ export function fetchServiceRecords(vehicleId: string): Promise<ServiceRecord[]>
   return apiJson<ServiceRecord[]>(`/vehicles/${vehicleId}/services`);
 }
 
+function buildServiceFormData(record: Partial<InsertServiceRecordInput>): FormData {
+  const formData = new FormData();
+  if (record.title !== undefined) formData.append("title", record.title);
+  if (record.date !== undefined) formData.append("date", record.date);
+  if (record.odometerKm !== undefined) formData.append("odometerKm", String(record.odometerKm));
+  if (record.amount !== undefined) formData.append("amount", String(record.amount));
+  if (record.workshop !== undefined) formData.append("workshop", record.workshop);
+  if (record.items !== undefined) formData.append("items", JSON.stringify(record.items));
+  if (record.resetsInterval !== undefined) formData.append("resetsInterval", String(record.resetsInterval));
+  if (record.removeFile) formData.append("removeFile", "true");
+  if (record.file) formData.append("file", toFormDataFile(record.file));
+  return formData;
+}
+
+export async function fetchServiceRecordFileBytes(
+  vehicleId: string,
+  serviceId: string,
+): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  const res = await apiRequest(`/vehicles/${vehicleId}/services/${serviceId}/file`);
+  if (!res.ok) throw new Error(`Failed to load service bill (${res.status})`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const mimeType =
+    res.headers.get("content-type")?.split(";")[0]?.trim() || "application/octet-stream";
+  return { bytes, mimeType };
+}
+
 export function createServiceRecord(vehicleId: string, record: InsertServiceRecordInput): Promise<ServiceRecord> {
+  if (record.file) {
+    return apiJson<ServiceRecord>(`/vehicles/${vehicleId}/services`, {
+      method: "POST",
+      body: buildServiceFormData(record),
+    });
+  }
   return apiJson<ServiceRecord>(`/vehicles/${vehicleId}/services`, {
     method: "POST",
     headers: JSON_HEADERS,
@@ -139,6 +171,12 @@ export function updateServiceRecord(
   serviceId: string,
   updates: Partial<InsertServiceRecordInput>,
 ): Promise<ServiceRecord> {
+  if (updates.file || updates.removeFile) {
+    return apiJson<ServiceRecord>(`/vehicles/${vehicleId}/services/${serviceId}`, {
+      method: "PATCH",
+      body: buildServiceFormData(updates),
+    });
+  }
   return apiJson<ServiceRecord>(`/vehicles/${vehicleId}/services/${serviceId}`, {
     method: "PATCH",
     headers: JSON_HEADERS,

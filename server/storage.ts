@@ -26,6 +26,7 @@ import {
 import { db } from "./db";
 import { eq, and, or, desc, inArray, gt } from "drizzle-orm";
 import { generateAlias, generateAvatarColor } from "./alias";
+import { sortServiceRecordsDesc } from "@shared/service-schedule";
 
 export interface IStorage {
   // Vehicles
@@ -160,11 +161,12 @@ export class DbStorage implements IStorage {
   }
 
   async getServiceRecords(vehicleId: string): Promise<ServiceRecord[]> {
-    return await db
+    const rows = await db
       .select()
       .from(serviceRecords)
       .where(eq(serviceRecords.vehicleId, vehicleId))
       .orderBy(desc(serviceRecords.createdAt));
+    return sortServiceRecordsDesc(rows);
   }
 
   async createServiceRecord(record: InsertServiceRecord): Promise<ServiceRecord> {
@@ -579,8 +581,12 @@ export class DbStorage implements IStorage {
       .select({ fileUrl: vehicleDocuments.fileUrl })
       .from(vehicleDocuments)
       .where(inArray(vehicleDocuments.vehicleId, vehicleIds));
+    const bills = await db
+      .select({ fileUrl: serviceRecords.fileUrl })
+      .from(serviceRecords)
+      .where(inArray(serviceRecords.vehicleId, vehicleIds));
 
-    return docs
+    return [...docs, ...bills]
       .map((d) => d.fileUrl)
       .filter((u): u is string => typeof u === "string" && u.length > 0);
   }

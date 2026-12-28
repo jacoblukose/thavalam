@@ -45,6 +45,7 @@ import {
   createVehicle,
   fetchShares,
   getDocumentFileUrl,
+  getServiceRecordFileUrl,
   parseReceiptEntry,
   shareVehicle,
   unshareVehicle,
@@ -645,6 +646,7 @@ export function AddMaintenanceDialog({
 }) {
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [billFile, setBillFile] = useState<File | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
@@ -674,6 +676,7 @@ export function AddMaintenanceDialog({
     try {
       const prepared = await prepareReceiptFile(rawFile);
       const result = await parseReceiptEntry("service", prepared);
+      setBillFile(prepared);
       const f = result.fields;
       const nextTitle = f.title ?? form.title;
       const nextItems =
@@ -714,6 +717,7 @@ export function AddMaintenanceDialog({
       setForm({ title: "", odometerKm: "", amount: "", workshop: "", items: "" });
       setResetsInterval(true);
       setResetsIntervalTouched(false);
+      setBillFile(null);
       setSelectedDate(new Date());
       setAutoFillInfo(null);
       setScanError(null);
@@ -734,6 +738,7 @@ export function AddMaintenanceDialog({
         .map((t) => t.trim())
         .filter(Boolean),
       resetsInterval,
+      file: billFile || undefined,
     });
   };
 
@@ -893,6 +898,33 @@ export function AddMaintenanceDialog({
               </span>
             </span>
           </label>
+          <div className="grid gap-1.5">
+            <Label>Bill attachment (PDF or image, optional)</Label>
+            <div className="flex gap-2">
+              <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/40 px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary">
+                <Upload className="size-4" strokeWidth={1.75} />
+                <span className="truncate">{billFile ? billFile.name : "Choose PDF or image"}</span>
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  className="hidden"
+                  onChange={(e) => setBillFile(e.target.files?.[0] || null)}
+                />
+              </label>
+              {billFile && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Remove attached bill"
+                  className="size-10 shrink-0 rounded-xl text-muted-foreground hover:text-destructive cursor-pointer"
+                  onClick={() => setBillFile(null)}
+                >
+                  <X className="size-4" />
+                </Button>
+              )}
+            </div>
+          </div>
           <Button
             type="submit"
             className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground cursor-pointer"
@@ -934,6 +966,8 @@ export function EditMaintenanceDialog({
     items: record.items.join(", "),
   });
   const [resetsInterval, setResetsInterval] = useState(record.resetsInterval !== false);
+  const [billFile, setBillFile] = useState<File | null>(null);
+  const [removeExistingBill, setRemoveExistingBill] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -945,6 +979,8 @@ export function EditMaintenanceDialog({
         items: record.items.join(", "),
       });
       setResetsInterval(record.resetsInterval !== false);
+      setBillFile(null);
+      setRemoveExistingBill(false);
       setSelectedDate(record.date ? new Date(record.date) : undefined);
     }
   }, [open, record]);
@@ -973,6 +1009,8 @@ export function EditMaintenanceDialog({
         .map((t) => t.trim())
         .filter(Boolean),
       resetsInterval,
+      file: billFile || undefined,
+      removeFile: removeExistingBill && !billFile,
     });
   };
 
@@ -1083,6 +1121,31 @@ export function EditMaintenanceDialog({
               </span>
             </span>
           </label>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`edit-svc-file-${record.id}`}>Bill PDF / image (optional)</Label>
+            <Input
+              id={`edit-svc-file-${record.id}`}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp"
+              className="rounded-xl"
+              onChange={(e) => {
+                setBillFile(e.target.files?.[0] ?? null);
+                setRemoveExistingBill(false);
+              }}
+            />
+            {record.fileUrl && !billFile && !removeExistingBill && (
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span className="truncate">Current: {record.fileName || "Attached bill"}</span>
+                <button
+                  type="button"
+                  className="text-destructive hover:underline cursor-pointer shrink-0 ml-2"
+                  onClick={() => setRemoveExistingBill(true)}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
           <Button
             type="submit"
             className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground cursor-pointer"
@@ -1535,6 +1598,58 @@ export function DocumentPreviewDialog({
             <img
               src={fileUrl}
               alt={doc.fileName || "Document preview"}
+              referrerPolicy="no-referrer"
+              className="max-h-[60vh] w-full object-contain"
+            />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ServiceFilePreviewDialog({
+  open,
+  onOpenChange,
+  vehicleId,
+  record,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  vehicleId: string;
+  record: ServiceRecord | null;
+}) {
+  if (!record || !record.fileUrl) return null;
+  const fileUrl = getServiceRecordFileUrl(vehicleId, record.id);
+  const isPdf = (record.fileName || "").toLowerCase().endsWith(".pdf");
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-2xl sm:p-6">
+        <DialogHeader className="flex flex-row items-center justify-between gap-4 pr-6">
+          <DialogTitle className="rg-title truncate text-lg font-semibold">
+            {record.fileName || record.title}
+          </DialogTitle>
+          <a
+            href={fileUrl}
+            download={record.fileName || "service-bill"}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-foreground hover:bg-secondary whitespace-nowrap shrink-0"
+          >
+            <Download className="size-3.5" strokeWidth={1.75} />
+            Download
+          </a>
+        </DialogHeader>
+        <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-secondary/40">
+          {isPdf ? (
+            <iframe
+              src={fileUrl}
+              title={record.fileName || "Service bill preview"}
+              className="h-[60vh] w-full bg-white"
+            />
+          ) : (
+            <img
+              src={fileUrl}
+              alt={record.fileName || "Service bill preview"}
               referrerPolicy="no-referrer"
               className="max-h-[60vh] w-full object-contain"
             />

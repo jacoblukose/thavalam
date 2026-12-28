@@ -660,3 +660,22 @@ export function computeSyncedVehicleFields(
       : schedule.summary.targetKm,
   };
 }
+
+/**
+ * Sorts service records newest-first by service date (ISO or human format),
+ * breaking ties by higher odometer reading, then newer createdAt timestamp.
+ */
+export function sortServiceRecordsDesc<
+  T extends { date: string; odometerKm: number; createdAt?: string | Date | null },
+>(records: T[]): T[] {
+  return [...records].sort((a, b) => {
+    const da = parseToIsoDate(a.date) ?? "";
+    const db = parseToIsoDate(b.date) ?? "";
+    if (da !== db) return db.localeCompare(da);
+    const odoDiff = (b.odometerKm || 0) - (a.odometerKm || 0);
+    if (odoDiff !== 0) return odoDiff;
+    const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return tb - ta;
+  });
+}

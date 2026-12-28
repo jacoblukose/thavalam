@@ -10,6 +10,7 @@ import {
   resolveOwnershipAnchor,
   serializeScheduleOverrides,
   shouldAdvanceOdometer,
+  sortServiceRecordsDesc,
 } from "../shared/service-schedule";
 
 describe("shared/service-schedule", () => {
@@ -412,5 +413,22 @@ describe("shared/service-schedule", () => {
     expect(slot1?.isCustom).toBe(true);
     expect(res.nextService?.id).toBe("slot-2");
     expect(res.nextService?.status).toBe("due_soon");
+  });
+
+  it("sorts service records newest-first by date, then odometer, then createdAt", () => {
+    const sorted = sortServiceRecordsDesc([
+      { id: "old", date: "12 Jan 2024", odometerKm: 15000, createdAt: "2026-12-28T10:00:00Z" },
+      { id: "same-low", date: "2026-03-09", odometerKm: 60000, createdAt: "2026-12-20T10:00:00Z" },
+      { id: "same-high-old", date: "09 Mar 2026", odometerKm: 62286, createdAt: "2026-12-01T10:00:00Z" },
+      { id: "same-high-new", date: "2026-03-09", odometerKm: 62286, createdAt: "2026-12-25T10:00:00Z" },
+      { id: "newest", date: "2026-11-10", odometerKm: 68000, createdAt: "2026-11-10T10:00:00Z" },
+    ]);
+    expect(sorted.map((r) => r.id)).toEqual([
+      "newest",
+      "same-high-new",
+      "same-high-old",
+      "same-low",
+      "old",
+    ]);
   });
 });

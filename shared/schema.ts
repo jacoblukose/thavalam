@@ -70,6 +70,8 @@ export const serviceRecords = pgTable("service_records", {
   workshop: text("workshop").notNull(),
   items: text("items").array().notNull().default(sql`ARRAY[]::text[]`),
   resetsInterval: boolean("resets_interval").notNull().default(true),
+  fileUrl: text("file_url"),
+  fileName: text("file_name"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -78,6 +80,8 @@ export const insertServiceRecordSchema = createInsertSchema(serviceRecords, {
   workshop: z.string().max(200),
   date: z.string().max(20),
   resetsInterval: z.boolean().optional(),
+  fileName: z.string().max(500).nullable().optional(),
+  fileUrl: z.string().max(2000).nullable().optional(),
 }).omit({
   id: true,
   createdAt: true,

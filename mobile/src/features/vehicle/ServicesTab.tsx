@@ -1,8 +1,16 @@
-import React, { useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createServiceRecord, deleteServiceRecord, parseReceiptEntry, updateServiceRecord } from "@/api";
-import type { ServiceRecord } from "@/api/types";
+import {
+  createServiceRecord,
+  deleteServiceRecord,
+  fetchServiceRecordFileBytes,
+  parseReceiptEntry,
+  updateServiceRecord,
+} from "@/api";
+import type { ServiceRecord, UploadFileAsset } from "@/api/types";
 import { DateField } from "@/components/DateField";
 import { ReceiptAutoFillBanner, type AutoFillSummary } from "@/components/ReceiptAutoFillBanner";
 import {
@@ -16,7 +24,8 @@ import {
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
-import { isPeriodicServiceTitle } from "@shared/service-schedule";
+import { previewFileAsync } from "../../../modules/quick-look";
+import { isPeriodicServiceTitle, sortServiceRecordsDesc } from "@shared/service-schedule";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, formatMajorMoney, todayIsoDate } from "@/utils/format";
@@ -56,9 +65,14 @@ export function ServicesTab({
   const [items, setItems] = useState("");
   const [serviceKind, setServiceKind] = useState<ServiceKind>("periodic");
   const [kindTouched, setKindTouched] = useState(false);
+  const [billFile, setBillFile] = useState<UploadFileAsset | null>(null);
+  const [removeExistingBill, setRemoveExistingBill] = useState(false);
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
+
+  const sortedRecords = useMemo(() => sortServiceRecordsDesc(records), [records]);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["services", vehicleId] });
@@ -79,6 +93,8 @@ export function ServicesTab({
           .map((i) => i.trim())
           .filter(Boolean),
         resetsInterval: serviceKind === "periodic",
+        file: billFile || undefined,
+        ...(editing && removeExistingBill && !billFile ? { removeFile: true } : {}),
       };
       if (editing) {
         return updateServiceRecord(vehicleId, editing.id, payload);
@@ -110,6 +126,8 @@ export function ServicesTab({
     setItems("");
     setServiceKind("periodic");
     setKindTouched(false);
+    setBillFile(null);
+    setRemoveExistingBill(false);
     setError(null);
     setAutoFillInfo(null);
     setModalOpen(true);
@@ -125,9 +143,60 @@ export function ServicesTab({
     setItems(record.items.join(", "));
     setServiceKind(record.resetsInterval === false ? "misc" : "periodic");
     setKindTouched(true);
+    setBillFile(null);
+    setRemoveExistingBill(false);
     setError(null);
     setAutoFillInfo(null);
     setModalOpen(true);
+  };
+
+  const handleAttachBill = async (source: ReceiptSource) => {
+    try {
+      const asset = await pickReceiptFromSource(source);
+      if (!asset) return;
+      setBillFile(asset);
+      setRemoveExistingBill(false);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not attach file.");
+    }
+  };
+
+  const handleOpenBill = async (record: ServiceRecord) => {
+    setOpeningId(record.id);
+    let tempFile: File | null = null;
+    try {
+      const { bytes, mimeType } = await fetchServiceRecordFileBytes(vehicleId, record.id);
+      const safeName = (record.fileName || `bill-${record.id}.pdf`)
+        .replace(/[^a-zA-Z0-9._-]/g, "_")
+        .slice(0, 100);
+      tempFile = new File(Paths.cache, `preview-${Date.now()}-${safeName}`);
+      await tempFile.write(bytes);
+
+      const titleText = record.fileName || record.title;
+      const previewed = await previewFileAsync(tempFile.uri, titleText, mimeType);
+      if (!previewed) {
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(tempFile.uri, {
+            mimeType,
+            dialogTitle: titleText,
+          });
+        } else {
+          Alert.alert("Preview unavailable", "Document preview is not available on this device.");
+        }
+      }
+    } catch (err) {
+      Alert.alert("Could not open bill", err instanceof Error ? err.message : "Try again.");
+    } finally {
+      if (tempFile && Platform.OS !== "android") {
+        try {
+          if (tempFile.exists) tempFile.delete();
+        } catch {
+          // ignore cache cleanup errors
+        }
+      }
+      setOpeningId(null);
+    }
   };
 
   const handleScanBill = async (source: ReceiptSource) => {
@@ -136,6 +205,8 @@ export function ServicesTab({
     try {
       const asset = await pickReceiptFromSource(source);
       if (!asset) return;
+      setBillFile(asset);
+      setRemoveExistingBill(false);
 
       if (!modalOpen) {
         setEditing(null);
@@ -245,7 +316,7 @@ export function ServicesTab({
         </View>
       ) : null}
 
-      {records.length === 0 ? (
+      {sortedRecords.length === 0 ? (
         <EmptyState
           illustration="service"
           title="No service records yet"
@@ -254,7 +325,7 @@ export function ServicesTab({
           onAction={isOwner ? openAdd : undefined}
         />
       ) : (
-        records.map((r) => (
+        sortedRecords.map((r) => (
           <Card key={r.id}>
             <View style={styles.row}>
               <View style={styles.titleWrap}>
@@ -272,6 +343,7 @@ export function ServicesTab({
                 <MoreMenuButton
                   title={r.title}
                   options={[
+                    ...(r.fileUrl ? [{ label: "View Bill", onPress: () => void handleOpenBill(r) }] : []),
                     { label: "Edit Service", onPress: () => openEdit(r) },
                     { label: "Delete", destructive: true, onPress: () => confirmDelete(r) },
                   ]}
@@ -283,6 +355,24 @@ export function ServicesTab({
             </Text>
             {r.items.length > 0 ? (
               <Text style={[styles.items, { color: colors.text }]}>{r.items.join(", ")}</Text>
+            ) : null}
+            {r.fileUrl ? (
+              <Pressable
+                onPress={() => void handleOpenBill(r)}
+                disabled={openingId === r.id}
+                style={({ pressed }) => [
+                  styles.billLink,
+                  {
+                    borderColor: colors.sageSoftBorder,
+                    backgroundColor: colors.sageSoft,
+                    opacity: pressed || openingId === r.id ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.billLinkText, { color: colors.sageText }]} numberOfLines={1}>
+                  {openingId === r.id ? "Opening bill..." : `Bill: ${r.fileName || "View attachment"}`}
+                </Text>
+              </Pressable>
             ) : null}
           </Card>
         ))
@@ -354,9 +444,36 @@ export function ServicesTab({
         />
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           {serviceKind === "periodic"
-            ? "Resets your next service schedule."
-            : "Logs spend & updates odometer without resetting periodic service."}
+            ? "Links to your periodic service schedule."
+            : "Logs spend & updates odometer without linking to a schedule slot."}
         </Text>
+        <View style={styles.attachBlock}>
+          <Button
+            label={
+              billFile
+                ? `Attached: ${billFile.name}`
+                : editing?.fileUrl && !removeExistingBill
+                  ? `Replace Bill (${editing.fileName || "current"})`
+                  : "Attach Bill PDF / Photo (optional)"
+            }
+            variant="secondary"
+            onPress={() =>
+              promptReceiptSource(
+                (src) => void handleAttachBill(src),
+                "Attach Service Bill (PDF / image)",
+              )
+            }
+          />
+          {billFile ? (
+            <Pressable onPress={() => setBillFile(null)} style={styles.removeBillBtn}>
+              <Text style={[styles.removeBillText, { color: colors.danger }]}>Remove selected file</Text>
+            </Pressable>
+          ) : editing?.fileUrl && !removeExistingBill ? (
+            <Pressable onPress={() => setRemoveExistingBill(true)} style={styles.removeBillBtn}>
+              <Text style={[styles.removeBillText, { color: colors.danger }]}>Remove current bill</Text>
+            </Pressable>
+          ) : null}
+        </View>
         <Button label={editing ? "Save Changes" : "Add Service"} onPress={() => void handleSave()} loading={saveMut.isPending} />
       </ModalSheet>
     </View>
@@ -375,4 +492,17 @@ const styles = StyleSheet.create({
   amount: { fontSize: 14, fontFamily: fonts.monoMedium, ...tabularNums },
   meta: { fontSize: 12, fontFamily: fonts.mono, ...tabularNums },
   items: { fontSize: 13, fontFamily: fonts.sans, lineHeight: 18 },
+  billLink: {
+    alignSelf: "flex-start",
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 2,
+    maxWidth: "100%",
+  },
+  billLinkText: { fontSize: 12, fontFamily: fonts.sansMedium },
+  attachBlock: { gap: 4 },
+  removeBillBtn: { alignSelf: "flex-start", paddingVertical: 2 },
+  removeBillText: { fontSize: 12, fontFamily: fonts.sansMedium },
 });

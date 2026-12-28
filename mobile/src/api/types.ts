@@ -68,6 +68,8 @@ export interface InsertServiceRecordInput {
   workshop: string;
   items?: string[];
   resetsInterval?: boolean;
+  file?: UploadFileAsset;
+  removeFile?: boolean;
 }
 
 export interface BuildNoteInput {

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { z } from "zod";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema, type ServiceRecord } from "@shared/schema";
 import {
   computeSyncedVehicleFields,
   parseScheduleOverrides,
@@ -339,15 +339,64 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/vehicles/:vehicleId/services", async (req, res) => {
+  function parseServiceItemsInput(rawItems: unknown): string[] {
+    if (Array.isArray(rawItems)) return rawItems;
+    if (typeof rawItems === "string" && rawItems.trim()) {
+      const trimmed = rawItems.trim();
+      return trimmed.startsWith("[")
+        ? JSON.parse(trimmed)
+        : trimmed.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+    return [];
+  }
+
+  function coerceServiceNumber(val: unknown): unknown {
+    return typeof val === "string" ? parseInt(val, 10) || 0 : val;
+  }
+
+  async function uploadServiceBill(
+    file: any,
+    userId: string,
+    vehicleId: string,
+  ): Promise<{ fileUrl: string; fileName: string } | { error: string }> {
+    if (!validateMagicBytes(file.buffer, file.mimetype)) {
+      return { error: "File content does not match declared type" };
+    }
+    const fileName: string = file.originalname;
+    const fileUrl = await uploadToSupabase(
+      file.buffer,
+      `${userId}/${vehicleId}/services/${Date.now()}-${sanitizeFilename(fileName)}`,
+      file.mimetype,
+    );
+    return { fileUrl, fileName };
+  }
+
+  app.post("/api/vehicles/:vehicleId/services", upload.single("file") as any, async (req: any, res) => {
     try {
       if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
         return res.status(403).json({ error: "Only the owner can add service records" });
       }
-      const result = insertServiceRecordSchema.safeParse({
-        ...req.body,
+      const raw = req.body ?? {};
+      let fileFields: { fileUrl: string; fileName: string } | Record<string, never> = {};
+      if (req.file) {
+        const uploaded = await uploadServiceBill(req.file, req.user!.id, req.params.vehicleId);
+        if ("error" in uploaded) return res.status(400).json(uploaded);
+        fileFields = uploaded;
+      }
+
+      const payload: Record<string, unknown> = {
+        ...raw,
         vehicleId: req.params.vehicleId,
-      });
+        odometerKm: coerceServiceNumber(raw.odometerKm),
+        amount: raw.amount !== undefined && raw.amount !== "" ? coerceServiceNumber(raw.amount) : 0,
+        items: parseServiceItemsInput(raw.items),
+        ...(raw.resetsInterval !== undefined
+          ? { resetsInterval: raw.resetsInterval === true || raw.resetsInterval === "true" }
+          : {}),
+        ...fileFields,
+      };
+
+      const result = insertServiceRecordSchema.safeParse(payload);
       if (!result.success) {
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
@@ -360,18 +409,107 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/vehicles/:vehicleId/services/:serviceId", async (req, res) => {
+  app.get("/api/vehicles/:vehicleId/services/:serviceId/file", async (req, res) => {
+    try {
+      const vehicle = await storage.getVehicle(req.params.vehicleId, req.user!.id);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+      const records = await storage.getServiceRecords(req.params.vehicleId);
+      const record = records.find((r) => r.id === req.params.serviceId);
+      if (!record || !record.fileUrl) {
+        return res.status(404).json({ error: "Service bill file not found" });
+      }
+      const { buffer, contentType } = await downloadFromSupabase(record.fileUrl);
+      const safeContentType = ALLOWED_MIME_TYPES.includes(contentType)
+        ? contentType
+        : "application/octet-stream";
+      const safeFileName = sanitizeDownloadFilename(record.fileName);
+
+      res.setHeader("Content-Type", safeContentType);
+      res.setHeader("Content-Length", String(buffer.length));
+      res.setHeader("Content-Disposition", `inline; filename="${safeFileName}"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error proxying service bill file:", error instanceof Error ? error.message : "unknown error");
+      res.status(500).json({ error: "Failed to load service bill file" });
+    }
+  });
+
+  app.get("/api/vehicles/:vehicleId/services/:serviceId/url", async (req, res) => {
+    try {
+      const vehicle = await storage.getVehicle(req.params.vehicleId, req.user!.id);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+      const records = await storage.getServiceRecords(req.params.vehicleId);
+      const record = records.find((r) => r.id === req.params.serviceId);
+      if (!record || !record.fileUrl) {
+        return res.status(404).json({ error: "Service bill file not found" });
+      }
+      const expiresIn = 300;
+      const url = await createSignedUrl(record.fileUrl, expiresIn);
+      res.json({ url, expiresIn, fileName: record.fileName });
+    } catch (error) {
+      console.error("Error generating signed service bill URL:", error);
+      res.status(500).json({ error: "Failed to generate service bill URL" });
+    }
+  });
+
+  app.patch("/api/vehicles/:vehicleId/services/:serviceId", upload.single("file") as any, async (req: any, res) => {
     try {
       if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
         return res.status(403).json({ error: "Only the owner can update service records" });
       }
-      const result = insertServiceRecordSchema.partial().safeParse(req.body);
+      const raw = req.body ?? {};
+      const touchesFile = Boolean(req.file || raw.removeFile === "true" || raw.removeFile === true);
+      let existing: ServiceRecord | undefined;
+      if (touchesFile) {
+        const existingList = (await storage.getServiceRecords(req.params.vehicleId)) ?? [];
+        existing = existingList.find((r) => r.id === req.params.serviceId);
+        if (!existing) {
+          return res.status(404).json({ error: "Service record not found" });
+        }
+      }
+      const updates: Record<string, unknown> = {};
+      if (raw.title !== undefined) updates.title = raw.title;
+      if (raw.date !== undefined) updates.date = raw.date;
+      if (raw.workshop !== undefined) updates.workshop = raw.workshop;
+      if (raw.odometerKm !== undefined) updates.odometerKm = coerceServiceNumber(raw.odometerKm);
+      if (raw.amount !== undefined && raw.amount !== "") updates.amount = coerceServiceNumber(raw.amount);
+      if (raw.items !== undefined) updates.items = parseServiceItemsInput(raw.items);
+      if (raw.resetsInterval !== undefined) {
+        updates.resetsInterval = raw.resetsInterval === true || raw.resetsInterval === "true";
+      }
+
+      let oldFileToDelete: string | null = null;
+      if (req.file) {
+        const uploaded = await uploadServiceBill(req.file, req.user!.id, req.params.vehicleId);
+        if ("error" in uploaded) return res.status(400).json(uploaded);
+        updates.fileUrl = uploaded.fileUrl;
+        updates.fileName = uploaded.fileName;
+        if (existing?.fileUrl) oldFileToDelete = existing.fileUrl;
+      } else if (touchesFile) {
+        updates.fileUrl = null;
+        updates.fileName = null;
+        if (existing?.fileUrl) oldFileToDelete = existing.fileUrl;
+      }
+
+      const result = insertServiceRecordSchema.partial().safeParse(updates);
       if (!result.success) {
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
       const record = await storage.updateServiceRecord(req.params.serviceId, req.params.vehicleId, result.data);
       if (!record) {
         return res.status(404).json({ error: "Service record not found" });
+      }
+      if (oldFileToDelete) {
+        deleteFromSupabase(oldFileToDelete).catch((err) =>
+          console.error("Failed to delete old service bill file:", err),
+        );
       }
       await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
       res.json(record);
@@ -386,9 +524,16 @@ export async function registerRoutes(
       if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
         return res.status(403).json({ error: "Only the owner can delete service records" });
       }
+      const existingList = (await storage.getServiceRecords(req.params.vehicleId)) ?? [];
+      const existing = existingList.find((r) => r.id === req.params.serviceId);
       const deleted = await storage.deleteServiceRecord(req.params.serviceId, req.params.vehicleId);
       if (!deleted) {
         return res.status(404).json({ error: "Service record not found" });
+      }
+      if (existing?.fileUrl) {
+        deleteFromSupabase(existing.fileUrl).catch((err) =>
+          console.error("Failed to delete service bill file:", err),
+        );
       }
       await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
       res.status(204).send();
