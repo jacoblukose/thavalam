@@ -109,7 +109,7 @@ const FLOW_STEPS: Array<{
     num: "01",
     screen: "garage",
     title: "Your garage",
-    desc: "Deep sage header band with live totals, rising linen sheet, thin 2.5px service progress bars, and quick-log actions.",
+    desc: "Odometer readings, upcoming service progress, and quick-log actions designed for effortless one-handed checks.",
   },
   {
     num: "02",
@@ -127,7 +127,7 @@ const FLOW_STEPS: Array<{
     num: "04",
     screen: "alerts",
     title: "Renewal alerts",
-    desc: "Prioritized reminders in warm apricot cues with a custom 7d–90d window configured in Profile.",
+    desc: "Clear reminders before insurance, PUC, or scheduled service comes due — with a custom 7d–90d window in Profile.",
   },
 ];
 
@@ -141,8 +141,10 @@ const P = {
   tint: "#F1ECE2",
   sageSoft: "#EDF1E1",
   sageSoftBorder: "#CFD9B5",
-  alertBg: "#FAECE0",
-  alertBorder: "#EFCBA9",
+  alertBg: "rgba(196, 69, 54, 0.08)",
+  alertBorder: "rgba(196, 69, 54, 0.28)",
+  expiryText: "#B43B2C",
+  barNeutral: "#8E8373",
   line: "#E4DDD0",
   lineStrong: "#D2C9B8",
   ink: "#473C33",
@@ -278,11 +280,7 @@ export default function MobileAppPage() {
             </nav>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              {user && (
-                <div className="text-white [&_button]:text-white [&_button:hover]:bg-white/15">
-                  <NotificationBell />
-                </div>
-              )}
+              {user && <NotificationBell />}
               {user ? (
                 <div className="text-white [&_button]:text-white">
                   <UserMenu />
@@ -309,8 +307,8 @@ export default function MobileAppPage() {
             Your garage, tuned for one thumb.
           </h1>
           <p className="mt-3 max-w-xl text-[14.5px] leading-relaxed text-[#E9EEDB]">
-            Click through the interactive Sage &amp; Honey mobile experience below—synced live
-            with your account, vehicles, documents, and reminder preferences.
+            Explore the mobile experience below—synced automatically with your account, vehicles,
+            documents, and reminder preferences.
           </p>
         </section>
       </div>
@@ -325,7 +323,7 @@ export default function MobileAppPage() {
                 Interactive Walkthrough
               </p>
               <span className="rounded border border-[#CFD9B5] bg-[#EDF1E1] px-2 py-0.5 font-mono text-[10px] text-[#55692A]">
-                {liveVehicles.length > 0 ? "Live garage synced" : "Light-only Sage & Honey"}
+                {liveVehicles.length > 0 ? "Live garage synced" : "iOS & Android"}
               </span>
             </div>
 
@@ -482,7 +480,7 @@ export default function MobileAppPage() {
                             </div>
                             <div
                               className="pg-num text-[17px] font-medium"
-                              style={{ color: urgentDocCount > 0 ? P.apricot : P.headerInk }}
+                              style={{ color: urgentDocCount > 0 ? "#F8B3A9" : P.headerInk }}
                             >
                               {urgentDocCount}
                             </div>
@@ -504,20 +502,16 @@ export default function MobileAppPage() {
                           <button
                             type="button"
                             onClick={() => setScreen("alerts")}
-                            className="mb-4 flex w-full items-center gap-2.5 rounded-md border py-2.5 pr-3 text-left cursor-pointer"
+                            className="mb-4 flex w-full items-center gap-2.5 rounded-md border px-3 py-2.5 text-left cursor-pointer"
                             style={{ backgroundColor: P.alertBg, borderColor: P.alertBorder }}
                           >
                             <span
-                              className="h-5 w-[3px] shrink-0 rounded-r"
-                              style={{ backgroundColor: P.apricot }}
-                            />
-                            <span
                               className="flex-1 text-[11.5px] font-medium"
-                              style={{ color: P.apricotText }}
+                              style={{ color: P.expiryText }}
                             >
                               {urgentDocCount} renewal {urgentDocCount === 1 ? "alert" : "alerts"} in next {expiryWindow}d
                             </span>
-                            <ChevronRight className="size-3.5" style={{ color: P.apricotText }} strokeWidth={1.4} />
+                            <ChevronRight className="size-3.5" style={{ color: P.expiryText }} strokeWidth={1.4} />
                           </button>
                         )}
 
@@ -530,18 +524,12 @@ export default function MobileAppPage() {
                           </span>
                         </div>
 
-                        <div className="divide-y border-t" style={{ borderColor: P.line }}>
+                        <div className="space-y-1.5 border-t pt-2" style={{ borderColor: P.line }}>
                           {vehicles.map((v) => {
                             const span = Math.max(1, v.nextServiceKm - v.lastServiceKm);
                             const pct = Math.min(100, Math.max(4, Math.round(((v.odoKm - v.lastServiceKm) / span) * 100)));
                             const remaining = Math.max(0, v.nextServiceKm - v.odoKm);
-                            const isDue = remaining <= 800;
-                            const tone = isDue ? "honey" : v.fuelType === "Electric" ? "sage" : "apricot";
-                            const tileBg =
-                              tone === "honey" ? P.honey : tone === "apricot" ? P.apricot : P.sageSoft;
-                            const barCol =
-                              tone === "honey" ? P.honey : tone === "apricot" ? P.apricot : P.sage;
-                            const statusCol = tone === "sage" ? P.sageText : P.apricotText;
+                            const isExpiring = remaining <= 800;
                             return (
                               <button
                                 key={v.id}
@@ -551,16 +539,22 @@ export default function MobileAppPage() {
                                   setMiniTab("service");
                                   setScreen("vehicle");
                                 }}
-                                className="flex w-full flex-col gap-2 py-3.5 text-left transition-opacity hover:opacity-80 cursor-pointer"
-                                style={{ borderColor: P.line }}
+                                className={`flex w-full flex-col gap-2 py-3 text-left transition-opacity hover:opacity-80 cursor-pointer ${
+                                  isExpiring ? "rounded-lg border px-2.5" : "border-b"
+                                }`}
+                                style={
+                                  isExpiring
+                                    ? { backgroundColor: P.alertBg, borderColor: P.alertBorder }
+                                    : { borderColor: P.line }
+                                }
                               >
                                 <div className="flex items-center gap-2.5">
                                   <div
                                     className="grid size-8.5 shrink-0 place-items-center rounded-md"
                                     style={{
-                                      backgroundColor: tileBg,
-                                      border: tone === "sage" ? `1px solid ${P.sageSoftBorder}` : "none",
-                                      color: tone === "sage" ? P.sageText : P.ink,
+                                      backgroundColor: P.tint,
+                                      border: `1px solid ${P.line}`,
+                                      color: P.ink,
                                     }}
                                   >
                                     {v.isBike ? (
@@ -578,8 +572,15 @@ export default function MobileAppPage() {
                                     </div>
                                   </div>
                                   <div className="text-right">
-                                    <div className="pg-num text-[10px]" style={{ color: statusCol }}>
-                                      {remaining === 0 ? "Overdue" : `${remaining.toLocaleString("en-IN")} km`}
+                                    <div
+                                      className="pg-num text-[10px]"
+                                      style={{ color: isExpiring ? P.expiryText : P.inkMute }}
+                                    >
+                                      {remaining === 0
+                                        ? "Overdue"
+                                        : isExpiring
+                                          ? `${remaining.toLocaleString("en-IN")} km left`
+                                          : `${remaining.toLocaleString("en-IN")} km`}
                                     </div>
                                   </div>
                                   <ChevronRight className="size-3.5 shrink-0" style={{ color: P.inkMute }} strokeWidth={1.35} />
@@ -590,7 +591,7 @@ export default function MobileAppPage() {
                                 >
                                   <div
                                     className="h-full rounded-full"
-                                    style={{ width: `${pct}%`, backgroundColor: barCol }}
+                                    style={{ width: `${pct}%`, backgroundColor: P.barNeutral }}
                                   />
                                 </div>
                                 <div className="pg-num text-[9.2px]" style={{ color: P.inkMute }}>
@@ -792,24 +793,34 @@ export default function MobileAppPage() {
                           )}
 
                           {miniTab === "docs" && (
-                            <div className="divide-y" style={{ borderColor: P.line }}>
+                            <div className="space-y-1.5">
                               {[
                                 { title: "Comprehensive Insurance", exp: "Nov 18, 2027", ok: true },
                                 { title: "PUC Emission Cert", exp: "9 days left", ok: false },
                                 { title: "Registration (RC)", exp: "Verified", ok: true },
                               ].map((d) => (
-                                <div key={d.title} className="flex items-center justify-between py-3">
+                                <div
+                                  key={d.title}
+                                  className={`flex items-center justify-between py-2.5 ${
+                                    d.ok ? "border-b" : "rounded-lg border px-2.5"
+                                  }`}
+                                  style={
+                                    d.ok
+                                      ? { borderColor: P.line }
+                                      : { backgroundColor: P.alertBg, borderColor: P.alertBorder }
+                                  }
+                                >
                                   <div className="flex items-center gap-2.5">
                                     <ShieldCheck
                                       className="size-4"
                                       strokeWidth={1.4}
-                                      style={{ color: d.ok ? P.sageText : P.apricotText }}
+                                      style={{ color: d.ok ? P.inkMute : P.expiryText }}
                                     />
                                     <div>
                                       <div className="text-[12.5px] font-medium">{d.title}</div>
                                       <div
                                         className="pg-num text-[9.5px]"
-                                        style={{ color: d.ok ? P.inkMute : P.apricotText }}
+                                        style={{ color: d.ok ? P.inkMute : P.expiryText }}
                                       >
                                         {d.exp}
                                       </div>

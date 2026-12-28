@@ -127,7 +127,7 @@ export default function GarageScreen() {
               <Text
                 style={[
                   styles.kpiValue,
-                  { color: totalUrgentDocs > 0 ? colors.apricot : colors.headerInk },
+                  { color: totalUrgentDocs > 0 ? "#F8B3A9" : colors.headerInk },
                 ]}
               >
                 {totalUrgentDocs}
@@ -145,14 +145,13 @@ export default function GarageScreen() {
               onPress={() => router.push("/(tabs)/notifications")}
               style={[
                 styles.alertStrip,
-                { backgroundColor: colors.alertBg, borderColor: colors.alertBorder },
+                { backgroundColor: colors.expiryOverlayBg, borderColor: colors.expiryOverlayBorder },
               ]}
             >
-              <View style={[styles.alertBar, { backgroundColor: colors.apricot }]} />
-              <Text style={[styles.alertStripText, { color: colors.danger }]}>
+              <Text style={[styles.alertStripText, { color: colors.expiryText, paddingLeft: 12 }]}>
                 {totalUrgentDocs} renewal {totalUrgentDocs === 1 ? "alert" : "alerts"} in next {windowDays} days
               </Text>
-              <Icon name="chevronRight" size={14} color={colors.danger} />
+              <Icon name="chevronRight" size={14} color={colors.expiryText} />
             </Pressable>
           ) : null}
 

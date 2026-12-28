@@ -20,6 +20,10 @@ export interface ThemeColors {
   apricot: string;
   alertBg: string;
   alertBorder: string;
+  expiryOverlayBg: string;
+  expiryOverlayBorder: string;
+  expiryText: string;
+  barNeutral: string;
   blue: string;
   success: string;
   warning: string;
@@ -55,12 +59,16 @@ export const lightColors: ThemeColors = {
   sageSoft: "#EDF1E1",
   sageSoftBorder: "#CFD9B5",
   apricot: "#FDA769",
-  alertBg: "#FAECE0",
-  alertBorder: "#EFCBA9",
+  alertBg: "rgba(196, 69, 54, 0.08)",
+  alertBorder: "rgba(196, 69, 54, 0.28)",
+  expiryOverlayBg: "rgba(196, 69, 54, 0.08)",
+  expiryOverlayBorder: "rgba(196, 69, 54, 0.28)",
+  expiryText: "#B43B2C",
+  barNeutral: "#8E8373",
   blue: "#55692A",
   success: "#55692A",
-  warning: "#9B4E19",
-  danger: "#9B4E19",
+  warning: "#B43B2C",
+  danger: "#B43B2C",
 };
 
 // Retained as alias so any legacy reference resolves safely to Sage & Honey light-only.
