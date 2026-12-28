@@ -1306,13 +1306,15 @@ describe("Signed document URL and push token routes", () => {
       serviceScheduleOverrides: JSON.stringify([{ id: "slot-2", targetKm: 22000 }]),
     });
     mockStorage.getServiceRecords.mockResolvedValueOnce([]);
-    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", nextServiceKm: 22000 });
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", nextServiceKm: 20000 });
     expect((await request(app, "PATCH", "/api/vehicles/v1", {
       purchaseDate: "2024-06-01",
       serviceScheduleOverrides: JSON.stringify([{ id: "slot-2", targetKm: 22000 }]),
     })).status).toBe(200);
+    // Reminder nextServiceKm tracks actual last periodic service (10,000 + 10,000)
+    // while the Schedule tab booklet keeps the custom slot-2 target of 22,000.
     expect(mockStorage.updateVehicle).toHaveBeenLastCalledWith("v1", "user-1", {
-      nextServiceKm: 22000,
+      nextServiceKm: 20000,
       lastServiceKm: 10000,
       lastServiceDate: "2025-06-01",
     });

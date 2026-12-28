@@ -11,6 +11,7 @@ import {
   resolveOwnershipAnchor,
   serializeScheduleOverrides,
   shouldAdvanceOdometer,
+  sortServiceRecords,
   sortServiceRecordsDesc,
 } from "../shared/service-schedule";
 
@@ -122,7 +123,7 @@ describe("shared/service-schedule", () => {
     expect(bothOverdue.summary.shortLabel).toContain("Overdue");
   });
 
-  it("keeps fixed schedule milestones anchored to purchaseDate even when a bill is logged at a different km/date", () => {
+  it("keeps fixed schedule milestones anchored to purchaseDate while computing Next Service reminder from last periodic service", () => {
     const now = new Date("2026-12-28T10:00:00Z");
     const result = buildServiceSchedule(
       {
@@ -147,11 +148,118 @@ describe("shared/service-schedule", () => {
     expect(slot4?.matchedRecordKm).toBe(62286);
     expect(slot4?.matchedRecordDate).toBe("09 Mar 2026");
 
+    // Schedule tab booklet stays fixed at 75k / 2027-03-15
     expect(result.nextService?.id).toBe("slot-5");
-    expect(result.nextService?.targetKm).toBe(75000); // clean fixed target, NOT 77,286
-    expect(result.nextService?.dueDate).toBe("2027-03-15"); // clean anniversary
+    expect(result.nextService?.targetKm).toBe(75000);
+    expect(result.nextService?.dueDate).toBe("2027-03-15");
     expect(result.nextService?.status).toBe("upcoming");
-    expect(result.progressPct).toBe(53); // (68k - 60k) / (75k - 60k)
+
+    // Reminder summary & progress track from actual last periodic service (62,286 km on 9 Mar 2026)
+    expect(result.summary.targetKm).toBe(77286);
+    expect(result.summary.dueDate).toBe("2027-03-09");
+    expect(result.summary.label).toBe("77,286 km or 9 Mar 2027");
+    expect(result.summary.tone).toBe("success");
+    expect(result.progressPct).toBe(38); // (68k - 62,286) / 15,000
+  });
+
+  it("computes Next Service reminder from last service even when extra services push booklet slots years ahead (Taigun case)", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const result = buildServiceSchedule(
+      {
+        year: "2022",
+        purchaseDate: "2022-02-28",
+        odoKm: 68000,
+        lastServiceKm: 62286,
+        lastServiceDate: "2026-03-10",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+        serviceScheduleOverrides: [
+          { id: "slot-5", completed: true },
+          { id: "slot-6", linkedRecordId: "r6" },
+        ],
+      },
+      [
+        { id: "r1", title: "15k Service", date: "2022-07-10", odometerKm: 15018, resetsInterval: true },
+        { id: "r2", title: "30k Service", date: "2022-12-15", odometerKm: 30933, resetsInterval: true },
+        { id: "r3", title: "45k Service", date: "2023-08-20", odometerKm: 38421, resetsInterval: true },
+        { id: "r4", title: "60k Service", date: "2024-04-12", odometerKm: 48603, resetsInterval: true },
+        { id: "r6", title: "90k Service", date: "09 Mar 2026", odometerKm: 62286, resetsInterval: true },
+        { id: "r-align", title: "Wheel Alignment", date: "09 Mar 2026", odometerKm: 62286, resetsInterval: false },
+      ],
+      now,
+    );
+
+    // Fixed booklet still shows slot-7 at 105,000 km / 2029-02-28
+    expect(result.nextService?.id).toBe("slot-7");
+    expect(result.nextService?.targetKm).toBe(105000);
+    expect(result.nextService?.dueDate).toBe("2029-02-28");
+
+    // Reminder sticker points to 1 year / 15,000 km after the actual March 2026 service
+    expect(result.summary.targetKm).toBe(77286);
+    expect(result.summary.dueDate).toBe("2027-03-10");
+    expect(result.summary.label).toBe("77,286 km or 10 Mar 2027");
+    expect(result.summary.remainingKm).toBe(9286);
+    expect(result.summary.isOverdue).toBe(false);
+    expect(result.progressPct).toBe(38);
+  });
+
+  it("handles reminder overdue and due_soon states from last periodic service, and date-only lastService", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+
+    const overdueBoth = buildServiceSchedule(
+      {
+        year: "2024",
+        purchaseDate: "2024-01-01",
+        odoKm: 31000,
+        lastServiceKm: 15000,
+        lastServiceDate: "2025-11-01",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(overdueBoth.summary.targetKm).toBe(30000);
+    expect(overdueBoth.summary.dueDate).toBe("2026-11-01");
+    expect(overdueBoth.summary.isOverdue).toBe(true);
+    expect(overdueBoth.summary.overdueReason).toBe("both");
+    expect(overdueBoth.summary.tone).toBe("danger");
+
+    const dueSoonByKm = buildServiceSchedule(
+      {
+        year: "2024",
+        purchaseDate: "2024-01-01",
+        odoKm: 29500,
+        lastServiceKm: 15000,
+        lastServiceDate: "2026-06-01",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(dueSoonByKm.summary.targetKm).toBe(30000);
+    expect(dueSoonByKm.summary.tone).toBe("warning");
+    expect(dueSoonByKm.summary.label).toBe("Due in 500 km or 1 Jun 2027");
+
+    // Date-only lastService (no km recorded) falls back to nextService targetKm & bucket progress
+    const dateOnly = buildServiceSchedule(
+      {
+        year: "2024",
+        purchaseDate: "2024-01-01",
+        odoKm: 22000,
+        lastServiceKm: 0,
+        lastServiceDate: "2026-06-01",
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(dateOnly.summary.targetKm).toBe(30000);
+    expect(dateOnly.summary.dueDate).toBe("2027-06-01");
+    expect(dateOnly.summary.tone).toBe("success");
+    expect(dateOnly.progressPct).toBe(20);
   });
 
   it("applies custom schedule overrides, skips slots, and supports extra milestones", () => {
@@ -243,7 +351,7 @@ describe("shared/service-schedule", () => {
     expect(synced.odoKm).toBe(10200);
     expect(synced.lastServiceKm).toBe(10200);
     expect(synced.lastServiceDate).toBe("2026-01-10");
-    expect(synced.nextServiceKm).toBe(20000); // stays on fixed 20,000 km milestone, NOT 20,200
+    expect(synced.nextServiceKm).toBe(20200); // reminder tracks from actual last service (10,200 + 10,000)
   });
 
   it("sorts multiple service records chronologically and respects explicit override matching", () => {
@@ -380,11 +488,17 @@ describe("shared/service-schedule", () => {
     expect(res.slots.find((s) => s.matchedRecordId === "y1")?.status).toBe("completed");
     expect(res.slots.find((s) => s.matchedRecordId === "y2")?.status).toBe("completed");
     expect(res.slots.find((s) => s.matchedRecordId === "y3")?.status).toBe("completed");
+    // Fixed booklet stays on slot-4 (60,000 km / 2026-07-01)
     expect(res.nextService?.id).toBe("slot-4");
     expect(res.nextService?.targetKm).toBe(60000);
     expect(res.nextService?.dueDate).toBe("2026-07-01");
     expect(res.nextService?.status).toBe("overdue");
     expect(res.nextService?.overdueReason).toBe("date");
+    // Reminder sticker tracks from last actual service (9,000 km on 2025-07-04)
+    expect(res.summary.targetKm).toBe(24000);
+    expect(res.summary.dueDate).toBe("2026-07-04");
+    expect(res.summary.isOverdue).toBe(true);
+    expect(res.summary.overdueReason).toBe("date");
   });
 
   it("supports manually marking a schedule slot completed without a bill", () => {
@@ -432,6 +546,45 @@ describe("shared/service-schedule", () => {
       "same-high-old",
       "same-low",
       "old",
+    ]);
+  });
+
+  it("supports alternate sort modes: added_desc, odo_desc, and cost_desc", () => {
+    const sample = [
+      { id: "old-added-last", date: "2022-07-21", odometerKm: 15018, amount: 4000, createdAt: "2026-12-28T10:45:00Z" },
+      { id: "recent-added-first", date: "2026-03-09", odometerKm: 62286, amount: 12000, createdAt: "2026-03-22T11:51:00Z" },
+      { id: "mid-big-bill", date: "2024-04-22", odometerKm: 48603, amount: 25000, createdAt: "2026-12-28T10:30:00Z" },
+      { id: "mid-tie-odo", date: "2026-03-09", odometerKm: 62286, amount: 12000, createdAt: "2026-03-22T11:52:00Z" },
+      { id: "no-ts", date: "2023-08-17", odometerKm: 38421, amount: null, createdAt: null },
+    ];
+
+    expect(sortServiceRecords(sample).map((r) => r.id)).toEqual([
+      "mid-tie-odo",
+      "recent-added-first",
+      "mid-big-bill",
+      "no-ts",
+      "old-added-last",
+    ]);
+    expect(sortServiceRecords(sample, "added_desc").map((r) => r.id)).toEqual([
+      "old-added-last",
+      "mid-big-bill",
+      "mid-tie-odo",
+      "recent-added-first",
+      "no-ts",
+    ]);
+    expect(sortServiceRecords(sample, "odo_desc").map((r) => r.id)).toEqual([
+      "mid-tie-odo",
+      "recent-added-first",
+      "mid-big-bill",
+      "no-ts",
+      "old-added-last",
+    ]);
+    expect(sortServiceRecords(sample, "cost_desc").map((r) => r.id)).toEqual([
+      "mid-big-bill",
+      "mid-tie-odo",
+      "recent-added-first",
+      "old-added-last",
+      "no-ts",
     ]);
   });
 });

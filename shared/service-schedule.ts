@@ -579,9 +579,64 @@ export function buildServiceSchedule(
 
   const overdueCount = slots.filter((s) => s.status === "overdue").length;
 
-  // Progress across the fixed bucket leading to nextService.targetKm
+  // Compute reminder ("Next Service" summary & progress) as a 2nd layer:
+  // - Schedule tab (`slots`) stays fixed at 1x, 2x, 3x... anchored to purchaseDate.
+  // - Reminder (`summary`, `progressPct`, persisted `vehicles.next_service_km`)
+  //   runs from the actual last periodic service (like a workshop windshield sticker)
+  //   when one is known, and falls back to `nextService` before the first service.
+  let reminder: {
+    status: "overdue" | "due_soon" | "upcoming";
+    overdueReason: ServiceOverdueReason;
+    targetKm: number;
+    dueDate: string;
+    remainingKm: number;
+    daysUntilDue: number;
+  } | null = null;
+
+  if (hasKnownLastService) {
+    const targetKm =
+      effectiveLastServiceKm > 0
+        ? effectiveLastServiceKm + intervalKm
+        : (nextService?.targetKm ?? intervalKm);
+    const dueDate =
+      effectiveLastServiceDate !== null
+        ? addMonthsClamped(effectiveLastServiceDate, intervalMonths)
+        : (nextService?.dueDate ?? addMonthsClamped(anchorDate, intervalMonths));
+    const remainingKm = targetKm - odoKm;
+    const daysUntilDue = diffDaysIso(todayIso, dueDate);
+    const kmOverdue = odoKm >= targetKm;
+    const dateOverdue = daysUntilDue < 0;
+    const status =
+      kmOverdue || dateOverdue
+        ? "overdue"
+        : remainingKm <= dueSoonKmThreshold || daysUntilDue <= DUE_SOON_DAYS
+          ? "due_soon"
+          : "upcoming";
+    const overdueReason: ServiceOverdueReason =
+      kmOverdue && dateOverdue ? "both" : kmOverdue ? "km" : dateOverdue ? "date" : null;
+    reminder = { status, overdueReason, targetKm, dueDate, remainingKm, daysUntilDue };
+  } else if (nextService) {
+    reminder = {
+      status:
+        nextService.status === "overdue" || nextService.status === "due_soon"
+          ? nextService.status
+          : "upcoming",
+      overdueReason: nextService.overdueReason,
+      targetKm: nextService.targetKm,
+      dueDate: nextService.dueDate,
+      remainingKm: nextService.remainingKm,
+      daysUntilDue: nextService.daysUntilDue,
+    };
+  }
+
   let progressPct = 100;
-  if (nextService) {
+  if (hasKnownLastService && effectiveLastServiceKm > 0 && reminder) {
+    const spanKm = Math.max(1, reminder.targetKm - effectiveLastServiceKm);
+    progressPct = Math.min(
+      100,
+      Math.max(4, Math.round(((odoKm - effectiveLastServiceKm) / spanKm) * 100)),
+    );
+  } else if (nextService) {
     const nextIdx = slots.findIndex((s) => s.id === nextService.id);
     const prevSlot = nextIdx > 0 ? slots[nextIdx - 1] : null;
     const startKm = prevSlot && prevSlot.targetKm < nextService.targetKm
@@ -595,32 +650,32 @@ export function buildServiceSchedule(
   let shortLabel = "Up to date";
   let tone: "danger" | "warning" | "success" = "success";
 
-  if (nextService) {
-    if (nextService.status === "overdue") {
+  if (reminder) {
+    if (reminder.status === "overdue") {
       tone = "danger";
-      if (nextService.overdueReason === "both") {
-        label = `Overdue by ${fmtKm(Math.abs(nextService.remainingKm))} & ${Math.abs(nextService.daysUntilDue)}d`;
-        shortLabel = `Overdue (${Math.abs(nextService.daysUntilDue)}d)`;
-      } else if (nextService.overdueReason === "date") {
-        label = `Overdue by ${Math.abs(nextService.daysUntilDue)}d (due ${nextService.dueDate})`;
-        shortLabel = `Overdue ${Math.abs(nextService.daysUntilDue)}d`;
+      if (reminder.overdueReason === "both") {
+        label = `Overdue by ${fmtKm(Math.abs(reminder.remainingKm))} & ${Math.abs(reminder.daysUntilDue)}d`;
+        shortLabel = `Overdue (${Math.abs(reminder.daysUntilDue)}d)`;
+      } else if (reminder.overdueReason === "date") {
+        label = `Overdue by ${Math.abs(reminder.daysUntilDue)}d (due ${reminder.dueDate})`;
+        shortLabel = `Overdue ${Math.abs(reminder.daysUntilDue)}d`;
       } else {
-        label = `Overdue by ${fmtKm(Math.abs(nextService.remainingKm))}`;
-        shortLabel = `Overdue ${fmtKm(Math.abs(nextService.remainingKm))}`;
+        label = `Overdue by ${fmtKm(Math.abs(reminder.remainingKm))}`;
+        shortLabel = `Overdue ${fmtKm(Math.abs(reminder.remainingKm))}`;
       }
-    } else if (nextService.status === "due_soon") {
+    } else if (reminder.status === "due_soon") {
       tone = "warning";
-      if (nextService.daysUntilDue <= DUE_SOON_DAYS && nextService.remainingKm > dueSoonKmThreshold) {
-        label = `Due in ${nextService.daysUntilDue}d (${nextService.dueDate})`;
-        shortLabel = `Due in ${nextService.daysUntilDue}d (${formatShortDateLabel(nextService.dueDate)})`;
+      if (reminder.daysUntilDue <= DUE_SOON_DAYS && reminder.remainingKm > dueSoonKmThreshold) {
+        label = `Due in ${reminder.daysUntilDue}d (${reminder.dueDate})`;
+        shortLabel = `Due in ${reminder.daysUntilDue}d (${formatShortDateLabel(reminder.dueDate)})`;
       } else {
-        label = `Due in ${fmtKm(nextService.remainingKm)} or ${formatShortDateLabel(nextService.dueDate)}`;
-        shortLabel = `Due in ${fmtKm(nextService.remainingKm)} or ${formatShortDateLabel(nextService.dueDate)}`;
+        label = `Due in ${fmtKm(reminder.remainingKm)} or ${formatShortDateLabel(reminder.dueDate)}`;
+        shortLabel = `Due in ${fmtKm(reminder.remainingKm)} or ${formatShortDateLabel(reminder.dueDate)}`;
       }
     } else {
       tone = "success";
-      label = `${fmtKm(nextService.targetKm)} or ${formatShortDateLabel(nextService.dueDate)}`;
-      shortLabel = `${fmtKm(nextService.targetKm)} or ${formatShortDateLabel(nextService.dueDate)}`;
+      label = `${fmtKm(reminder.targetKm)} or ${formatShortDateLabel(reminder.dueDate)}`;
+      shortLabel = `${fmtKm(reminder.targetKm)} or ${formatShortDateLabel(reminder.dueDate)}`;
     }
   }
 
@@ -640,12 +695,12 @@ export function buildServiceSchedule(
       label,
       shortLabel,
       tone,
-      isOverdue: nextService?.status === "overdue",
-      overdueReason: nextService?.overdueReason ?? null,
-      targetKm: nextService?.targetKm ?? (vehicle.nextServiceKm || effectiveLastServiceKm + intervalKm),
-      dueDate: nextService?.dueDate ?? null,
-      remainingKm: nextService?.remainingKm ?? 0,
-      daysUntilDue: nextService?.daysUntilDue ?? null,
+      isOverdue: reminder?.status === "overdue",
+      overdueReason: reminder?.overdueReason ?? null,
+      targetKm: reminder?.targetKm ?? (vehicle.nextServiceKm || effectiveLastServiceKm + intervalKm),
+      dueDate: reminder?.dueDate ?? null,
+      remainingKm: reminder?.remainingKm ?? 0,
+      daysUntilDue: reminder?.daysUntilDue ?? null,
     },
   };
 }
@@ -677,21 +732,72 @@ export function computeSyncedVehicleFields(
   };
 }
 
+export type ServiceLogSortMode =
+  | "date_desc"
+  | "added_desc"
+  | "odo_desc"
+  | "cost_desc";
+
+export const SERVICE_LOG_SORT_OPTIONS: ReadonlyArray<{
+  value: ServiceLogSortMode;
+  label: string;
+}> = [
+  { value: "date_desc", label: "Invoice date" },
+  { value: "added_desc", label: "Date added" },
+  { value: "odo_desc", label: "Odometer" },
+  { value: "cost_desc", label: "Cost" },
+];
+
+type SortableServiceRecord = {
+  date: string;
+  odometerKm: number;
+  amount?: number | null;
+  createdAt?: string | Date | null;
+};
+
+function compareByInvoiceDateDesc(a: SortableServiceRecord, b: SortableServiceRecord): number {
+  const da = parseToIsoDate(a.date) ?? "";
+  const db = parseToIsoDate(b.date) ?? "";
+  if (da !== db) return db.localeCompare(da);
+  const odoDiff = (b.odometerKm || 0) - (a.odometerKm || 0);
+  if (odoDiff !== 0) return odoDiff;
+  const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+  const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+  return tb - ta;
+}
+
 /**
- * Sorts service records newest-first by service date (ISO or human format),
+ * Sorts service records using the chosen mode (defaulting to newest invoice date first).
+ */
+export function sortServiceRecords<T extends SortableServiceRecord>(
+  records: T[],
+  mode: ServiceLogSortMode = "date_desc",
+): T[] {
+  return [...records].sort((a, b) => {
+    if (mode === "added_desc") {
+      const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (ta !== tb) return tb - ta;
+      return compareByInvoiceDateDesc(a, b);
+    }
+    if (mode === "odo_desc") {
+      const odoDiff = (b.odometerKm || 0) - (a.odometerKm || 0);
+      if (odoDiff !== 0) return odoDiff;
+      return compareByInvoiceDateDesc(a, b);
+    }
+    if (mode === "cost_desc") {
+      const costDiff = (b.amount || 0) - (a.amount || 0);
+      if (costDiff !== 0) return costDiff;
+      return compareByInvoiceDateDesc(a, b);
+    }
+    return compareByInvoiceDateDesc(a, b);
+  });
+}
+
+/**
+ * Sorts service records newest-first by service/invoice date (ISO or human format),
  * breaking ties by higher odometer reading, then newer createdAt timestamp.
  */
-export function sortServiceRecordsDesc<
-  T extends { date: string; odometerKm: number; createdAt?: string | Date | null },
->(records: T[]): T[] {
-  return [...records].sort((a, b) => {
-    const da = parseToIsoDate(a.date) ?? "";
-    const db = parseToIsoDate(b.date) ?? "";
-    if (da !== db) return db.localeCompare(da);
-    const odoDiff = (b.odometerKm || 0) - (a.odometerKm || 0);
-    if (odoDiff !== 0) return odoDiff;
-    const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    return tb - ta;
-  });
+export function sortServiceRecordsDesc<T extends SortableServiceRecord>(records: T[]): T[] {
+  return sortServiceRecords(records, "date_desc");
 }
