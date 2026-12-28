@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  ActionSheetIOS,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,

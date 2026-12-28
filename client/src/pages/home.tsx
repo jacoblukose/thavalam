@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -38,6 +38,40 @@ export default function Home() {
     open: false,
     mode: "signin",
   });
+  const [activeSection, setActiveSection] = useState<"home" | "features" | "how-it-works">("home");
+
+  useEffect(() => {
+    const updateActiveSection = () => {
+      const scrollY = window.scrollY;
+      const howEl = document.getElementById("how-it-works");
+      const featuresEl = document.getElementById("features");
+      const offset = 140;
+
+      if (howEl && scrollY + offset >= howEl.offsetTop) {
+        setActiveSection("how-it-works");
+      } else if (featuresEl && scrollY + offset >= featuresEl.offsetTop) {
+        setActiveSection("features");
+      } else {
+        setActiveSection("home");
+      }
+    };
+
+    updateActiveSection();
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    return () => window.removeEventListener("scroll", updateActiveSection);
+  }, []);
+
+  function scrollToSection(section: "home" | "features" | "how-it-works") {
+    setActiveSection(section);
+    if (section === "home") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const el = document.getElementById(section);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   const { data: user } = useQuery({
     queryKey: ["currentUser"],
@@ -95,6 +129,7 @@ export default function Home() {
           <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
             <Link
               href="/"
+              onClick={() => scrollToSection("home")}
               className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Logo className="size-5 text-white" />
@@ -104,25 +139,42 @@ export default function Home() {
             </Link>
 
             <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
-              <Link
-                href="/"
-                className="relative py-4 text-white font-medium whitespace-nowrap shrink-0"
+              <button
+                type="button"
+                onClick={() => scrollToSection("home")}
+                className={`relative py-4 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  activeSection === "home" ? "text-white font-medium" : "hover:text-white"
+                }`}
               >
                 Home
-                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
-              </Link>
-              <a
-                href="#features"
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
+                {activeSection === "home" && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("features")}
+                className={`relative py-4 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  activeSection === "features" ? "text-white font-medium" : "hover:text-white"
+                }`}
               >
                 Features
-              </a>
-              <a
-                href="#how-it-works"
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
+                {activeSection === "features" && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("how-it-works")}
+                className={`relative py-4 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  activeSection === "how-it-works" ? "text-white font-medium" : "hover:text-white"
+                }`}
               >
                 How it works
-              </a>
+                {activeSection === "how-it-works" && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+                )}
+              </button>
               <Link
                 href="/garage"
                 className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
