@@ -137,6 +137,7 @@ export function BuildNotesTab({
 
       {notes.length === 0 ? (
         <EmptyState
+          illustration="build"
           title="No build notes yet"
           message={isOwner ? "Track specs, upgrades, tire sizes, torque values, or mods." : "No build notes shared yet."}
           actionLabel={isOwner ? "Add first note" : undefined}

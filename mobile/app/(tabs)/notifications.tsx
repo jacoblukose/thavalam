@@ -102,6 +102,7 @@ export default function NotificationsScreen() {
 
           {!notifQuery.isLoading && items.length === 0 ? (
             <EmptyState
+              illustration="alerts"
               title="All clear"
               message="Every service interval, renewal alert, and sharing invite is up to date."
             />

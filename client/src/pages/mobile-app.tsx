@@ -926,14 +926,19 @@ export default function MobileAppPage() {
                           </div>
                         ) : (
                           <div className="text-center">
-                            <p className="mx-auto max-w-[240px] text-[12.5px] leading-relaxed" style={{ color: P.inkSec }}>
+                            <img
+                              src="/illustrations/mobile-receipt.jpg"
+                              alt=""
+                              className="mx-auto mb-2 h-28 w-28 object-contain"
+                            />
+                            <p className="mx-auto max-w-[240px] text-[12px] leading-relaxed" style={{ color: P.inkSec }}>
                               Auto-extract station, litres, odometer, and total from any fuel slip or invoice.
                             </p>
                             <button
                               type="button"
                               onClick={handleRunScan}
                               disabled={scanState === "scanning"}
-                              className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md px-6 text-[12.5px] font-medium cursor-pointer disabled:opacity-70"
+                              className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-md px-6 text-[12.5px] font-medium cursor-pointer disabled:opacity-70"
                               style={{ backgroundColor: P.honey, color: P.ink }}
                             >
                               <ScanLine className="size-3.5" strokeWidth={1.5} />
@@ -977,14 +982,13 @@ export default function MobileAppPage() {
 
                       <div className="-mt-5 rounded-t-[22px] px-4 pt-5 pb-6" style={{ backgroundColor: P.bg }}>
                         {alerts.length === 0 ? (
-                          <div className="py-10 text-center">
-                            <div
-                              className="mx-auto grid size-12 place-items-center rounded-xl border"
-                              style={{ backgroundColor: P.sageSoft, borderColor: P.sageSoftBorder, color: P.sageText }}
-                            >
-                              <Check className="size-5" strokeWidth={1.5} />
-                            </div>
-                            <div className="mt-3 text-[15px] font-medium">All clear</div>
+                          <div className="py-6 text-center">
+                            <img
+                              src="/illustrations/mobile-alerts.jpg"
+                              alt=""
+                              className="mx-auto h-32 w-32 object-contain"
+                            />
+                            <div className="mt-2 text-[15px] font-medium">All clear</div>
                             <p className="mt-1 text-[12px]" style={{ color: P.inkSec }}>
                               Every service interval and document is up to date.
                             </p>

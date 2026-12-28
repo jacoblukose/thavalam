@@ -331,11 +331,13 @@ export default function Garage() {
             Could not load vehicles. Please refresh the page.
           </div>
         ) : allVehicles.length === 0 ? (
-          <div className="mx-auto mt-14 flex max-w-md flex-col items-center text-center">
-            <div className="grid size-16 place-items-center rounded-2xl border border-[#CFD9B5] bg-[#EDF1E1] text-[#55692A]">
-              <Logo className="size-8" />
-            </div>
-            <h2 className="rg-title mt-6 text-2xl font-medium">This bay is waiting</h2>
+          <div className="mx-auto mt-10 flex max-w-md flex-col items-center text-center">
+            <img
+              src="/illustrations/empty-garage.jpg"
+              alt=""
+              className="h-44 w-44 object-contain"
+            />
+            <h2 className="rg-title mt-4 text-2xl font-medium">This bay is waiting</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Add your first motorcycle or car to start tracking services, fuel stops, and renewals.
             </p>
