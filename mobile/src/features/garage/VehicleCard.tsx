@@ -39,6 +39,7 @@ export function VehicleCard({
               borderColor: colors.expiryOverlayBorder,
               borderWidth: StyleSheet.hairlineWidth * 1.4,
               borderRadius: 10,
+              marginHorizontal: -12,
               paddingHorizontal: 12,
               marginVertical: 5,
             }

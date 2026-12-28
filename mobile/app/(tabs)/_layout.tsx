@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Tabs } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchNotifications } from "@/api";
@@ -16,8 +16,7 @@ type TabBarProps = Parameters<
 const BAR_BG = "#FCFBF8";
 const INACTIVE_INK = "#8B7E6F";
 const BAR_CONTENT_HEIGHT = 60;
-const DOME_SIZE = 112;
-const DOME_TOP = -8;
+const BUMP_SOURCE = require("../../assets/tab-bump.png");
 
 const TAB_META: Record<
   string,
@@ -46,11 +45,16 @@ function BottomTabBar({
         styles.bar,
         {
           backgroundColor: BAR_BG,
-          borderTopColor: colors.border,
           paddingBottom: safeBottom,
         },
       ]}
     >
+      {/* Continuous top hairline (gracefully replaced over Scan by the smooth wave bump) */}
+      <View
+        pointerEvents="none"
+        style={[styles.topHairline, { backgroundColor: colors.border }]}
+      />
+
       <View style={styles.row}>
         {state.routes.map((route, index) => {
           const meta = TAB_META[route.name];
@@ -97,24 +101,12 @@ function BottomTabBar({
               ]}
             >
               {isScan ? (
-                <>
-                  {/* Gentle shallow curved bump above Scan */}
-                  <View
-                    pointerEvents="none"
-                    style={[
-                      styles.domeArc,
-                      {
-                        backgroundColor: BAR_BG,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  />
-                  {/* Covers the straight top hairline seamlessly inside the arch */}
-                  <View
-                    pointerEvents="none"
-                    style={[styles.domeMask, { backgroundColor: BAR_BG }]}
-                  />
-                </>
+                <Image
+                  source={BUMP_SOURCE}
+                  pointerEvents="none"
+                  resizeMode="stretch"
+                  style={styles.bumpWave}
+                />
               ) : null}
 
               <View
@@ -178,13 +170,20 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopWidth: StyleSheet.hairlineWidth * 1.5,
     overflow: "visible",
     shadowColor: "#2B2219",
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 6,
+  },
+  topHairline: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth * 2,
+    zIndex: 0,
   },
   row: {
     flexDirection: "row",
@@ -199,20 +198,11 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
     overflow: "visible",
   },
-  domeArc: {
+  bumpWave: {
     position: "absolute",
-    top: DOME_TOP,
-    width: DOME_SIZE,
-    height: DOME_SIZE,
-    borderRadius: DOME_SIZE / 2,
-    borderWidth: StyleSheet.hairlineWidth * 1.5,
-    zIndex: 0,
-  },
-  domeMask: {
-    position: "absolute",
-    top: -1,
-    width: 54,
-    height: 24,
+    top: -10.5,
+    width: 120,
+    height: 12,
     zIndex: 1,
   },
   iconWrap: {
@@ -223,7 +213,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   scanIconLift: {
-    marginBottom: 5,
+    marginBottom: 4,
   },
   label: {
     fontSize: 10.5,

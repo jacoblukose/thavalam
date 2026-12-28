@@ -540,8 +540,8 @@ export default function MobileAppPage() {
                                   setMiniTab("service");
                                   setScreen("vehicle");
                                 }}
-                                className={`flex w-full flex-col gap-2 py-3 text-left transition-opacity hover:opacity-80 cursor-pointer ${
-                                  isExpiring ? "rounded-lg border px-2.5" : "border-b"
+                                className={`flex flex-col gap-2 py-3 text-left transition-opacity hover:opacity-80 cursor-pointer ${
+                                  isExpiring ? "-mx-2.5 w-[calc(100%+20px)] rounded-lg border px-2.5" : "w-full border-b"
                                 }`}
                                 style={
                                   isExpiring
@@ -778,7 +778,7 @@ export default function MobileAppPage() {
                                 <div
                                   key={d.title}
                                   className={`flex items-center justify-between py-2.5 ${
-                                    d.ok ? "border-b" : "rounded-lg border px-2.5"
+                                    d.ok ? "border-b" : "-mx-2.5 rounded-lg border px-2.5"
                                   }`}
                                   style={
                                     d.ok
@@ -1128,18 +1128,25 @@ export default function MobileAppPage() {
                       fontWeight: screen === "scan" ? 600 : 500,
                     }}
                   >
-                    {/* Gentle shallow curved bump above Scan */}
-                    <span
+                    {/* Smooth tangent-continuous cosine bump merging into top hairline */}
+                    <svg
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-[9px] left-1/2 size-[112px] -translate-x-1/2 rounded-full border"
-                      style={{ backgroundColor: "#FCFBF8", borderColor: P.line }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-[2px] left-1/2 h-6 w-[54px] -translate-x-1/2"
-                      style={{ backgroundColor: "#FCFBF8" }}
-                    />
-                    <span className="relative z-10 mb-[3px] grid h-6 place-items-center">
+                      viewBox="0 0 120 12"
+                      className="pointer-events-none absolute -top-[11px] left-1/2 h-[12px] w-[120px] -translate-x-1/2"
+                      preserveAspectRatio="none"
+                    >
+                      <path
+                        d="M0 10.67 C24 10.67 36 2.67 60 2.67 C84 2.67 96 10.67 120 10.67 L120 12 L0 12 Z"
+                        fill="#FCFBF8"
+                      />
+                      <path
+                        d="M0 10.67 C24 10.67 36 2.67 60 2.67 C84 2.67 96 10.67 120 10.67"
+                        fill="none"
+                        stroke={P.line}
+                        strokeWidth="1"
+                      />
+                    </svg>
+                    <span className="relative z-10 mb-[2px] grid h-6 place-items-center">
                       <ScanLine className="size-[19px]" strokeWidth={1.5} />
                     </span>
                     <span className="relative z-10 leading-[13px]">Scan</span>
