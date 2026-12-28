@@ -4,30 +4,20 @@ import type { Vehicle } from "@/api/types";
 import { Icon, type IconName } from "@/components/Icon";
 import { useTheme } from "@/theme/ThemeProvider";
 
-const SCOOTER_PATTERN =
-  /\b(scooter|moped|activa|access|jupiter|vespa|aprilia\s*sr|ntorq|dio|burgman|fascino|rayzr|ray-zr|ather|ola|chetak|iqube|vida|aerox|destini|pleasure|pep\+|maestro|river|indie)\b/i;
+const TWO_WHEELER_PATTERN =
+  /\b(scooter|moped|activa|access|jupiter|vespa|aprilia\s*sr|ntorq|dio|burgman|fascino|rayzr|ray-zr|ather|ola|chetak|iqube|vida|aerox|destini|pleasure|pep\+|maestro|river|indie|bike|motorcycle|motorbike|cb\d|cbr|ktm|duke|rc\d|enfield|classic|bullet|himalayan|hunter|meteor|interceptor|continental|gt\s*650|yamaha|mt-|r15|fz|pulsar|apache|dominar|gixxer|harley|triumph|ducati|kawasaki|ninja|versys|v-?strom|xpulse|splendor|hornet|scrambler|bobber|speed\s*400|guerrilla|bmw\s*g\s*310|r1250|rr310)\b/i;
 
-const BIKE_PATTERN =
-  /\b(bike|motorcycle|motorbike|cb\d|cbr|ktm|duke|rc\d|enfield|classic|bullet|himalayan|hunter|meteor|interceptor|continental|gt\s*650|yamaha|mt-|r15|fz|pulsar|apache|dominar|gixxer|harley|triumph|ducati|kawasaki|ninja|versys|v-?strom|xpulse|splendor|hornet|scrambler|bobber|speed\s*400|guerrilla|bmw\s*g\s*310|r1250|rr310)\b/i;
-
-const SUV_PATTERN =
-  /\b(suv|creta|seltos|fortuner|xuv|scorpio|harrier|safari|nexon|brezza|sonet|venue|defender|wrangler|compass|meridian|thar|jimny|tucson|tiguan|kodiaq|kushaq|taigun|hyryder|grand\s*vitara|elevate|alcazar|hector|endeavour|everest|pajero|land\s*cruiser|prado|g-?class|xc\d0|x[1357]|q[3578]|gl[ce]|cayenne|macan|urus|ev6|ioniq\s*5|curvv|fronx|bolero|gurkha)\b/i;
-
-export type VehicleArchetype = "scooter" | "bike" | "suv" | "car";
+export type VehicleArchetype = "bike" | "car";
 
 export function getVehicleArchetype(
   vehicle: Pick<Vehicle, "model" | "tags" | "nickname">,
 ): VehicleArchetype {
   const haystack = `${vehicle.model} ${vehicle.nickname} ${(vehicle.tags || []).join(" ")}`;
-  if (SCOOTER_PATTERN.test(haystack)) return "scooter";
-  if (BIKE_PATTERN.test(haystack)) return "bike";
-  if (SUV_PATTERN.test(haystack)) return "suv";
-  return "car";
+  return TWO_WHEELER_PATTERN.test(haystack) ? "bike" : "car";
 }
 
 export function isTwoWheeler(vehicle: Pick<Vehicle, "model" | "tags" | "nickname">): boolean {
-  const archetype = getVehicleArchetype(vehicle);
-  return archetype === "bike" || archetype === "scooter";
+  return getVehicleArchetype(vehicle) === "bike";
 }
 
 export function VehicleIcon({
@@ -42,8 +32,7 @@ export function VehicleIcon({
   bare?: boolean;
 }) {
   const { colors } = useTheme();
-  const archetype = getVehicleArchetype(vehicle);
-  const iconName: IconName = archetype;
+  const iconName: IconName = getVehicleArchetype(vehicle);
   const isElectric = vehicle.fuelType === "electric";
 
   if (bare) {
@@ -86,12 +75,12 @@ export function VehicleIcon({
           style={[
             styles.evBadge,
             {
-              backgroundColor: colors.blue,
-              borderColor: colors.surface,
+              backgroundColor: colors.sage,
+              borderColor: colors.background,
             },
           ]}
         >
-          <Icon name="zap" size={9} color="#FFFFFF" />
+          <Icon name="zap" size={9} color={colors.text} />
         </View>
       ) : null}
     </View>

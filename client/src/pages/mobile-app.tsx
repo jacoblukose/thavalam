@@ -17,6 +17,7 @@ import {
   User,
   Warehouse,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
@@ -444,9 +445,9 @@ export default function MobileAppPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div>
-                            <div className="flex items-center gap-2">
-                              <Logo className="size-5.5 text-white" />
-                              <div className="text-[16px] font-medium leading-tight tracking-tight">
+                            <div className="flex items-center gap-1.5">
+                              <Logo className="size-6 text-white" />
+                              <div className="text-[16.5px] font-medium leading-tight tracking-tight">
                                 Pocket Garage
                               </div>
                             </div>
@@ -552,7 +553,7 @@ export default function MobileAppPage() {
                               >
                                 <div className="flex items-center gap-2.5">
                                   <div
-                                    className="grid size-8.5 shrink-0 place-items-center rounded-md"
+                                    className="relative grid size-8.5 shrink-0 place-items-center rounded-md"
                                     style={{
                                       backgroundColor: P.tint,
                                       border: `1px solid ${P.line}`,
@@ -563,6 +564,19 @@ export default function MobileAppPage() {
                                       <Bike className="size-4" strokeWidth={1.35} />
                                     ) : (
                                       <Car className="size-4" strokeWidth={1.35} />
+                                    )}
+                                    {v.fuelType.toLowerCase() === "electric" && (
+                                      <span
+                                        aria-label="Electric vehicle"
+                                        className="absolute -bottom-1 -right-1 grid size-3.5 place-items-center rounded-full border"
+                                        style={{
+                                          backgroundColor: P.sage,
+                                          borderColor: P.bg,
+                                          color: P.ink,
+                                        }}
+                                      >
+                                        <Zap className="size-2 fill-current" strokeWidth={1.5} />
+                                      </span>
                                     )}
                                   </div>
                                   <div className="min-w-0 flex-1">

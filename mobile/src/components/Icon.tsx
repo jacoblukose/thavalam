@@ -9,11 +9,8 @@ export type IconName =
   | "chevronRight"
   | "moreHorizontal"
   | "check"
-  | "alertCircle"
   | "car"
-  | "suv"
   | "bike"
-  | "scooter"
   | "zap";
 
 const ICONS: Record<IconName, number> = {
@@ -24,11 +21,8 @@ const ICONS: Record<IconName, number> = {
   chevronRight: require("../../assets/icons/chevron-right.png"),
   moreHorizontal: require("../../assets/icons/more-horizontal.png"),
   check: require("../../assets/icons/check.png"),
-  alertCircle: require("../../assets/icons/alert-circle.png"),
   car: require("../../assets/icons/car.png"),
-  suv: require("../../assets/icons/suv.png"),
   bike: require("../../assets/icons/bike.png"),
-  scooter: require("../../assets/icons/scooter.png"),
   zap: require("../../assets/icons/zap.png"),
 };
 

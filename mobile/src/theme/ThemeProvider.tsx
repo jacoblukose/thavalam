@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo } from "react";
 import { Appearance } from "react-native";
-import { darkColors, lightColors, type ThemeColors } from "./colors";
+import { lightColors, type ThemeColors } from "./colors";
 
 export type ThemeMode = "dark" | "light" | "system";
 
@@ -53,4 +53,4 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-export { darkColors, lightColors, type ThemeColors };
+export { lightColors, type ThemeColors };

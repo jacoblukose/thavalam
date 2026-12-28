@@ -71,9 +71,6 @@ export const lightColors: ThemeColors = {
   danger: "#A9261E",
 };
 
-// Retained as alias so any legacy reference resolves safely to Sage & Honey light-only.
-export const darkColors: ThemeColors = lightColors;
-
-export function getThemeColors(_scheme: "light" | "dark" | null | undefined): ThemeColors {
+export function getThemeColors(_scheme?: "light" | "dark" | null | undefined): ThemeColors {
   return lightColors;
 }

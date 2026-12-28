@@ -234,10 +234,11 @@ const styles = StyleSheet.create({
   brandTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
   brandName: {
-    fontSize: 19,
+    fontSize: 20,
+    lineHeight: 24,
     fontFamily: fonts.displayBold,
     letterSpacing: -0.3,
   },
