@@ -210,9 +210,8 @@ export default function Garage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Full-bleed Sage Header Band */}
-      <div className="pg-sage-band pb-10">
-        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
+      {/* Pinned Top Bar (outside pg-sage-band so it stays visible while scrolling) */}
+      <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
           <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
             <Link href="/" className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer">
               <Logo className="size-5 text-white" />
@@ -252,6 +251,8 @@ export default function Garage() {
           </div>
         </header>
 
+      {/* Full-bleed Sage Header Band */}
+      <div className="pg-sage-band pb-10">
         {/* Garage summary header on the sage band */}
         <div className="mx-auto w-full max-w-6xl px-5 pt-7 pb-4 sm:px-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

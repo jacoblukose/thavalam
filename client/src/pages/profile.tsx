@@ -96,8 +96,8 @@ export default function Profile() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <div className="pg-sage-band pb-10">
-        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
+      {/* Pinned Top Bar (outside pg-sage-band so it stays visible while scrolling) */}
+      <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
           <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
             <Link href="/" className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer">
               <Logo className="size-5 text-white" />
@@ -129,6 +129,7 @@ export default function Profile() {
           </div>
         </header>
 
+      <div className="pg-sage-band pb-10">
         <div className="mx-auto w-full max-w-2xl px-5 pt-7 pb-3 sm:px-8">
           <h1 className="rg-title text-3xl font-medium tracking-tight text-white">
             Profile &amp; settings

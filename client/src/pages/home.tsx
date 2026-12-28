@@ -90,9 +90,8 @@ export default function Home() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Full-bleed Sage Top Band + Navigation */}
-      <div className="pg-sage-band pb-14">
-        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
+      {/* Pinned Top Bar (outside pg-sage-band so it stays visible while scrolling) */}
+      <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
           <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
             <Link
               href="/"
@@ -163,6 +162,8 @@ export default function Home() {
           </div>
         </header>
 
+      {/* Full-bleed Sage Hero Band */}
+      <div className="pg-sage-band pb-14">
         {/* Hero Band Content */}
         <section className="mx-auto max-w-6xl px-5 pt-12 pb-6 sm:px-8 sm:pt-16">
           <div className={`grid items-start gap-10 ${user && vehicles.length > 0 ? "lg:grid-cols-12" : ""}`}>
@@ -356,7 +357,7 @@ export default function Home() {
         )}
 
         {/* Features — quiet hairline directory */}
-        <section id="features" className="mx-auto max-w-6xl px-5 pt-12 pb-10 sm:px-8 sm:pt-14">
+        <section id="features" className="scroll-mt-20 mx-auto max-w-6xl px-5 pt-12 pb-10 sm:px-8 sm:pt-14">
           <div className="max-w-xl">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#55692A]">
               Designed for everyday clarity
@@ -432,7 +433,7 @@ export default function Home() {
         </section>
 
         {/* How it works — 3 quiet steps */}
-        <section id="how-it-works" className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+        <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-10 sm:px-8">
           <div className="grid gap-8 border-b border-border pb-12 sm:grid-cols-3">
             {[
               {

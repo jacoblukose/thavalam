@@ -246,9 +246,8 @@ export default function MobileAppPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Full-bleed Sage Top Bar */}
-      <div className="pg-sage-band pb-10">
-        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
+      {/* Pinned Top Bar (outside pg-sage-band so it stays visible while scrolling) */}
+      <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
           <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
             <Link
               href="/"
@@ -296,6 +295,8 @@ export default function MobileAppPage() {
           </div>
         </header>
 
+      {/* Full-bleed Sage Top Bar */}
+      <div className="pg-sage-band pb-10">
         <section className="mx-auto max-w-6xl px-5 pt-9 pb-2 sm:px-8">
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FEC868]">
             Companion iOS &amp; Android App
