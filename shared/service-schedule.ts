@@ -392,8 +392,14 @@ export function buildServiceSchedule(
     ? (effectiveLastServiceDate ?? anchorDate)
     : anchorDate;
 
-  const priorCount = hasKnownLastService && effectiveLastServiceKm > 0
-    ? Math.max(1, Math.floor(effectiveLastServiceKm / intervalKm))
+  const kmPriorCount = effectiveLastServiceKm > 0
+    ? Math.floor(effectiveLastServiceKm / intervalKm)
+    : 0;
+  const timePriorCount = effectiveLastServiceDate
+    ? Math.floor((Math.max(0, Math.round(diffDaysIso(anchorDate, effectiveLastServiceDate) / 30.4375)) + 1) / intervalMonths)
+    : 0;
+  const priorCount = hasKnownLastService
+    ? Math.max(1, kmPriorCount, timePriorCount)
     : 0;
 
   const rawSlots: RawSlot[] = [];
@@ -496,18 +502,21 @@ export function buildServiceSchedule(
     });
   }
 
-  rawSlots.sort((a, b) => a.targetKm - b.targetKm || a.dueDate.localeCompare(b.dueDate));
+  rawSlots.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.targetKm - b.targetKm);
 
   // Match logged service records:
   // 1) Apply explicit user links first (linkedRecordId string).
-  // 2) Greedily auto-match remaining periodic records to closest unmatched,
-  //    non-skipped slot without linkedRecordId === null, within ±0.6 * intervalKm.
+  // 2) Greedily auto-match remaining periodic records to the best eligible slot
+  //    when EITHER odometer km is within ±60% of intervalKm (min 500 km)
+  //    OR service date is within ±40% of intervalMonths (min 45 days) —
+  //    so low-mileage vehicles serviced on time still match their annual/periodic slots.
   const matchedBySlotId = new Map<string, ServiceScheduleRecordInput>();
   const usedSlotIds = new Set<string>();
   const usedRecordIds = new Set<string>();
   const allRecordsById = new Map<string, ServiceScheduleRecordInput>();
   for (const r of records) allRecordsById.set(r.id, r);
   const maxMatchDistance = Math.max(500, Math.round(intervalKm * 0.6));
+  const maxMatchDays = Math.max(45, Math.round(intervalMonths * 30.4375 * 0.4));
 
   for (const slot of rawSlots) {
     if (slot.skipped) continue;
@@ -523,14 +532,23 @@ export function buildServiceSchedule(
 
   for (const rec of sortedRecords) {
     if (usedRecordIds.has(rec.id)) continue;
+    const recDateIso = parseToIsoDate(rec.date);
     let bestId: string | null = null;
-    let bestDist = Infinity;
+    let bestScore = Infinity;
     for (const slot of rawSlots) {
       if (slot.skipped || usedSlotIds.has(slot.id)) continue;
       if (slot.linkedRecordOverride === null) continue;
-      const dist = Math.abs((rec.odometerKm || 0) - slot.targetKm);
-      if (dist <= maxMatchDistance && dist < bestDist) {
-        bestDist = dist;
+      const kmDist = Math.abs((rec.odometerKm || 0) - slot.targetKm);
+      const dayDist = recDateIso ? Math.abs(diffDaysIso(recDateIso, slot.dueDate)) : Infinity;
+      const kmOk = kmDist <= maxMatchDistance;
+      const dateOk = dayDist <= maxMatchDays;
+      if (!kmOk && !dateOk) continue;
+      const score = Math.min(
+        kmOk ? kmDist / maxMatchDistance : Infinity,
+        dateOk ? dayDist / maxMatchDays : Infinity,
+      );
+      if (score < bestScore) {
+        bestScore = score;
         bestId = slot.id;
       }
     }
@@ -557,8 +575,8 @@ export function buildServiceSchedule(
       status = "skipped";
     } else if (
       hasKnownLastService &&
-      effectiveLastServiceKm > 0 &&
-      slot.targetKm <= effectiveLastServiceKm
+      ((effectiveLastServiceKm > 0 && slot.targetKm <= effectiveLastServiceKm) ||
+        (effectiveLastServiceDate !== null && slot.dueDate <= effectiveLastServiceDate))
     ) {
       status = "prior";
     } else {

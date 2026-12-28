@@ -345,4 +345,33 @@ describe("shared/service-schedule", () => {
     expect(res.slots.find((s) => s.id === "slot-6")?.matchedRecordId).toBe("rec-90k");
     expect(res.slots.find((s) => s.id === "slot-6")?.isCustom).toBe(true);
   });
+
+  it("auto-matches low-mileage vehicles serviced on time by date window", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const res = buildServiceSchedule(
+      {
+        year: "2022",
+        purchaseDate: "2022-07-01",
+        odoKm: 12000,
+        lastServiceKm: 9000,
+        lastServiceDate: "2025-07-04",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+      },
+      [
+        { id: "y1", title: "Year 1 Annual Service", date: "2023-07-05", odometerKm: 3000, resetsInterval: true },
+        { id: "y2", title: "Year 2 Annual Service", date: "2024-07-02", odometerKm: 6000, resetsInterval: true },
+        { id: "y3", title: "Year 3 Annual Service", date: "2025-07-04", odometerKm: 9000, resetsInterval: true },
+      ],
+      now,
+    );
+
+    expect(res.slots.find((s) => s.matchedRecordId === "y1")?.status).toBe("completed");
+    expect(res.slots.find((s) => s.matchedRecordId === "y2")?.status).toBe("completed");
+    expect(res.slots.find((s) => s.matchedRecordId === "y3")?.status).toBe("completed");
+    expect(res.nextService?.targetKm).toBe(24000);
+    expect(res.nextService?.dueDate).toBe("2026-07-04");
+    expect(res.nextService?.status).toBe("overdue");
+    expect(res.nextService?.overdueReason).toBe("date");
+  });
 });
