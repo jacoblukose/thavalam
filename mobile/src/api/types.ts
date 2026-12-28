@@ -67,6 +67,7 @@ export interface InsertServiceRecordInput {
   amount?: number;
   workshop: string;
   items?: string[];
+  resetsInterval?: boolean;
 }
 
 export interface BuildNoteInput {
@@ -130,6 +131,7 @@ export interface ParsedServiceFields {
   amount: number | null; // whole major currency units (matches serviceRecords.amount)
   workshop: string | null;
   items: string[];
+  isPeriodicService?: boolean | null;
 }
 
 export interface ParsedDocumentFields {

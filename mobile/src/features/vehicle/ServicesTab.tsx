@@ -8,6 +8,7 @@ import { ReceiptAutoFillBanner, type AutoFillSummary } from "@/components/Receip
 import {
   Button,
   Card,
+  ChipSelector,
   EmptyState,
   ErrorBanner,
   ModalSheet,
@@ -15,6 +16,7 @@ import {
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
+import { isPeriodicServiceTitle } from "@shared/service-schedule";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, formatMajorMoney, todayIsoDate } from "@/utils/format";
@@ -23,6 +25,13 @@ import {
   promptReceiptSource,
   type ReceiptSource,
 } from "@/utils/receiptPicker";
+
+type ServiceKind = "periodic" | "misc";
+
+const SERVICE_KIND_OPTIONS: Array<{ value: ServiceKind; label: string }> = [
+  { value: "periodic", label: "Periodic" },
+  { value: "misc", label: "Misc / top-up" },
+];
 
 export function ServicesTab({
   vehicleId,
@@ -45,6 +54,8 @@ export function ServicesTab({
   const [amount, setAmount] = useState("");
   const [workshop, setWorkshop] = useState("");
   const [items, setItems] = useState("");
+  const [serviceKind, setServiceKind] = useState<ServiceKind>("periodic");
+  const [kindTouched, setKindTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
@@ -67,6 +78,7 @@ export function ServicesTab({
           .split(",")
           .map((i) => i.trim())
           .filter(Boolean),
+        resetsInterval: serviceKind === "periodic",
       };
       if (editing) {
         return updateServiceRecord(vehicleId, editing.id, payload);
@@ -96,6 +108,8 @@ export function ServicesTab({
     setAmount("");
     setWorkshop("");
     setItems("");
+    setServiceKind("periodic");
+    setKindTouched(false);
     setError(null);
     setAutoFillInfo(null);
     setModalOpen(true);
@@ -109,6 +123,8 @@ export function ServicesTab({
     setAmount(String(record.amount));
     setWorkshop(record.workshop);
     setItems(record.items.join(", "));
+    setServiceKind(record.resetsInterval === false ? "misc" : "periodic");
+    setKindTouched(true);
     setError(null);
     setAutoFillInfo(null);
     setModalOpen(true);
@@ -129,6 +145,8 @@ export function ServicesTab({
         setAmount("");
         setWorkshop("");
         setItems("");
+        setServiceKind("periodic");
+        setKindTouched(false);
         setModalOpen(true);
       }
 
@@ -159,6 +177,21 @@ export function ServicesTab({
       if (parsed.fields.items.length > 0) {
         setItems(parsed.fields.items.join(", "));
         filled.push("items");
+      }
+      const nextTitle = parsed.fields.title ?? title;
+      const nextItems =
+        parsed.fields.items.length > 0
+          ? parsed.fields.items
+          : items
+              .split(",")
+              .map((i) => i.trim())
+              .filter(Boolean);
+      const periodic =
+        parsed.fields.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems);
+      setServiceKind(periodic ? "periodic" : "misc");
+      setKindTouched(true);
+      if (parsed.fields.isPeriodicService != null) {
+        filled.push(parsed.fields.isPeriodicService ? "periodic service" : "misc work");
       }
 
       triggerSuccessHaptic();
@@ -224,7 +257,14 @@ export function ServicesTab({
         records.map((r) => (
           <Card key={r.id}>
             <View style={styles.row}>
-              <Text style={[styles.title, { color: colors.text }]}>{r.title}</Text>
+              <View style={styles.titleWrap}>
+                <Text style={[styles.title, { color: colors.text }]}>{r.title}</Text>
+                {r.resetsInterval === false ? (
+                  <View style={[styles.miscBadge, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+                    <Text style={[styles.miscBadgeText, { color: colors.textMuted }]}>Misc</Text>
+                  </View>
+                ) : null}
+              </View>
               <Text style={[styles.amount, { color: colors.text }]}>
                 {r.amount === 0 ? "Free" : formatMajorMoney(r.amount, currency)}
               </Text>
@@ -269,12 +309,54 @@ export function ServicesTab({
           />
         ) : null}
         <ReceiptAutoFillBanner info={autoFillInfo} />
-        <TextField label="Title *" value={title} onChangeText={setTitle} placeholder="e.g. 10,000 km Service" />
+        <TextField
+          label="Title *"
+          value={title}
+          onChangeText={(next) => {
+            setTitle(next);
+            if (!kindTouched) {
+              const parsedItems = items
+                .split(",")
+                .map((i) => i.trim())
+                .filter(Boolean);
+              setServiceKind(isPeriodicServiceTitle(next, parsedItems) ? "periodic" : "misc");
+            }
+          }}
+          placeholder="e.g. 10,000 km Service"
+        />
         <DateField label="Date" value={date} onChangeText={setDate} />
         <TextField label="Odometer (km)" value={odometerKm} onChangeText={setOdometerKm} keyboardType="number-pad" />
         <TextField label={`Amount (${currency})`} value={amount} onChangeText={setAmount} keyboardType="number-pad" />
         <TextField label="Workshop" value={workshop} onChangeText={setWorkshop} placeholder="Service center name" />
-        <TextField label="Items (comma-separated)" value={items} onChangeText={setItems} placeholder="Engine oil, Filter" />
+        <TextField
+          label="Items (comma-separated)"
+          value={items}
+          onChangeText={(next) => {
+            setItems(next);
+            if (!kindTouched) {
+              const parsedItems = next
+                .split(",")
+                .map((i) => i.trim())
+                .filter(Boolean);
+              setServiceKind(isPeriodicServiceTitle(title, parsedItems) ? "periodic" : "misc");
+            }
+          }}
+          placeholder="Engine oil, Filter"
+        />
+        <ChipSelector<ServiceKind>
+          label="Service type"
+          options={SERVICE_KIND_OPTIONS}
+          value={serviceKind}
+          onChange={(next) => {
+            setServiceKind(next);
+            setKindTouched(true);
+          }}
+        />
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
+          {serviceKind === "periodic"
+            ? "Resets your next service schedule."
+            : "Logs spend & updates odometer without resetting periodic service."}
+        </Text>
         <Button label={editing ? "Save Changes" : "Add Service"} onPress={() => void handleSave()} loading={saveMut.isPending} />
       </ModalSheet>
     </View>
@@ -285,7 +367,11 @@ const styles = StyleSheet.create({
   container: { gap: 12 },
   topActions: { flexDirection: "row", gap: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  title: { fontSize: 16, fontFamily: fonts.sansSemiBold, flex: 1 },
+  titleWrap: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  title: { fontSize: 16, fontFamily: fonts.sansSemiBold, flexShrink: 1 },
+  miscBadge: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 1 },
+  miscBadgeText: { fontSize: 10, fontFamily: fonts.sansMedium },
+  hint: { fontSize: 12, fontFamily: fonts.sans, marginTop: -4 },
   amount: { fontSize: 14, fontFamily: fonts.monoMedium, ...tabularNums },
   meta: { fontSize: 12, fontFamily: fonts.mono, ...tabularNums },
   items: { fontSize: 13, fontFamily: fonts.sans, lineHeight: 18 },

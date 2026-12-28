@@ -79,6 +79,7 @@ describe("receipt-parser", () => {
       totalAmount: "4,599.60",
       workshop: "Authorized Moto Care",
       items: ["Engine oil", "   ", "Oil filter", "Chain lube"],
+      isPeriodicService: true,
       warnings: [],
     });
     expect(res.fields).toEqual({
@@ -88,8 +89,18 @@ describe("receipt-parser", () => {
       amount: 4600, // whole major units (matches serviceRecords.amount)
       workshop: "Authorized Moto Care",
       items: ["Engine oil", "Oil filter", "Chain lube"],
+      isPeriodicService: true,
     });
     expect(res.warnings).toEqual([]);
+
+    const misc = serviceParserSpec.normalize({
+      title: "Coolant top-up",
+      date: "2026-12-21",
+      totalAmount: 450,
+      items: ["Coolant 500ml"],
+      isPeriodicService: false,
+    });
+    expect(misc.fields.isPeriodicService).toBe(false);
 
     const emptyItems = serviceParserSpec.normalize({
       title: "Inspection",
@@ -100,6 +111,7 @@ describe("receipt-parser", () => {
     expect(emptyItems.fields.date).toBeNull();
     expect(emptyItems.fields.amount).toBe(0);
     expect(emptyItems.fields.items).toEqual([]);
+    expect(emptyItems.fields.isPeriodicService).toBeNull();
     expect(emptyItems.warnings).toContain("Could not verify service date format.");
 
     expect(() => serviceParserSpec.normalize({ items: "not-an-array" })).toThrow(ReceiptParseError);

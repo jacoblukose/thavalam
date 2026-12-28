@@ -46,6 +46,7 @@ import {
   type ParsedServiceFields,
 } from "@/lib/receipt-scan";
 import type { Vehicle } from "@shared/schema";
+import { isPeriodicServiceTitle } from "@shared/service-schedule";
 
 const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
   { value: "service", label: "Service" },
@@ -86,6 +87,7 @@ type ServiceDraft = {
   amount: string;
   workshop: string;
   items: string;
+  resetsInterval: boolean;
 };
 
 type FuelDraft = {
@@ -144,6 +146,7 @@ export function ScanReceiptDialog({
     amount: "",
     workshop: "",
     items: "",
+    resetsInterval: true,
   });
   const [fuelDraft, setFuelDraft] = useState<FuelDraft>({
     date: todayIsoDate(),
@@ -206,6 +209,7 @@ export function ScanReceiptDialog({
           amount: f.amount != null ? String(f.amount) : "",
           workshop: f.workshop ?? "",
           items: f.items.join(", "),
+          resetsInterval: f.isPeriodicService ?? isPeriodicServiceTitle(f.title, f.items),
         });
       } else if (category === "fuel") {
         const f = result.fields as ParsedFuelFields;
@@ -269,6 +273,7 @@ export function ScanReceiptDialog({
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean),
+          resetsInterval: serviceDraft.resetsInterval,
         });
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["serviceRecords", activeVehicle.id] }),
@@ -563,6 +568,24 @@ export function ScanReceiptDialog({
                       className="rounded-xl"
                     />
                   </div>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 px-3.5 py-2.5 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={serviceDraft.resetsInterval}
+                      onChange={(e) =>
+                        setServiceDraft((p) => ({ ...p, resetsInterval: e.target.checked }))
+                      }
+                      className="mt-0.5 size-4 rounded border-border accent-[#55692A]"
+                    />
+                    <span>
+                      <span className="block font-medium text-foreground">
+                        Counts as periodic service
+                      </span>
+                      <span className="block text-muted-foreground">
+                        Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+                      </span>
+                    </span>
+                  </label>
                 </>
               )}
 

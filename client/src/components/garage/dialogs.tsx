@@ -59,7 +59,7 @@ import {
 } from "@/lib/receipt-scan";
 import { ReceiptAutoFillBanner } from "./scan-dialog";
 import type { ServiceRecord, Vehicle, VehicleDocument } from "@shared/schema";
-import { computeSyncedVehicleFields } from "@shared/service-schedule";
+import { computeSyncedVehicleFields, isPeriodicServiceTitle } from "@shared/service-schedule";
 
 export const DOC_TYPES = [
   { value: "insurance", label: "Insurance" },
@@ -654,6 +654,8 @@ export function AddMaintenanceDialog({
     workshop: "",
     items: "",
   });
+  const [resetsInterval, setResetsInterval] = useState(true);
+  const [resetsIntervalTouched, setResetsIntervalTouched] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -672,6 +674,14 @@ export function AddMaintenanceDialog({
       const prepared = await prepareReceiptFile(rawFile);
       const result = await parseReceiptEntry("service", prepared);
       const f = result.fields;
+      const nextTitle = f.title ?? form.title;
+      const nextItems =
+        f.items.length > 0
+          ? f.items
+          : form.items
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean);
       setForm((prev) => ({
         title: f.title ?? prev.title,
         odometerKm: f.odometerKm != null ? String(f.odometerKm) : prev.odometerKm,
@@ -679,6 +689,10 @@ export function AddMaintenanceDialog({
         workshop: f.workshop ?? prev.workshop,
         items: f.items.length > 0 ? f.items.join(", ") : prev.items,
       }));
+      setResetsInterval(
+        f.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems),
+      );
+      setResetsIntervalTouched(true);
       const parsedDate = parseIsoDateToLocalDate(f.date);
       if (parsedDate) setSelectedDate(parsedDate);
       setAutoFillInfo(buildAutoFillSummary(result));
@@ -697,6 +711,8 @@ export function AddMaintenanceDialog({
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       onOpenChange(false);
       setForm({ title: "", odometerKm: "", amount: "", workshop: "", items: "" });
+      setResetsInterval(true);
+      setResetsIntervalTouched(false);
       setSelectedDate(new Date());
       setAutoFillInfo(null);
       setScanError(null);
@@ -716,11 +732,22 @@ export function AddMaintenanceDialog({
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean),
+      resetsInterval,
     });
   };
 
   const update = (key: string, value: string) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (!resetsIntervalTouched && (key === "title" || key === "items")) {
+        const parsedItems = next.items
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean);
+        setResetsInterval(isPeriodicServiceTitle(next.title, parsedItems));
+      }
+      return next;
+    });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -837,6 +864,25 @@ export function AddMaintenanceDialog({
               className="rounded-xl"
             />
           </div>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 px-3.5 py-2.5 text-xs">
+            <input
+              type="checkbox"
+              checked={resetsInterval}
+              onChange={(e) => {
+                setResetsInterval(e.target.checked);
+                setResetsIntervalTouched(true);
+              }}
+              className="mt-0.5 size-4 rounded border-border accent-[#55692A]"
+            />
+            <span>
+              <span className="block font-medium text-foreground">
+                Counts as periodic service
+              </span>
+              <span className="block text-muted-foreground">
+                Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+              </span>
+            </span>
+          </label>
           <Button
             type="submit"
             className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground cursor-pointer"
@@ -877,6 +923,7 @@ export function EditMaintenanceDialog({
     workshop: record.workshop,
     items: record.items.join(", "),
   });
+  const [resetsInterval, setResetsInterval] = useState(record.resetsInterval !== false);
 
   useEffect(() => {
     if (open) {
@@ -887,6 +934,7 @@ export function EditMaintenanceDialog({
         workshop: record.workshop,
         items: record.items.join(", "),
       });
+      setResetsInterval(record.resetsInterval !== false);
       setSelectedDate(record.date ? new Date(record.date) : undefined);
     }
   }, [open, record]);
@@ -914,6 +962,7 @@ export function EditMaintenanceDialog({
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean),
+      resetsInterval,
     });
   };
 
@@ -999,6 +1048,22 @@ export function EditMaintenanceDialog({
               className="rounded-xl"
             />
           </div>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 px-3.5 py-2.5 text-xs">
+            <input
+              type="checkbox"
+              checked={resetsInterval}
+              onChange={(e) => setResetsInterval(e.target.checked)}
+              className="mt-0.5 size-4 rounded border-border accent-[#55692A]"
+            />
+            <span>
+              <span className="block font-medium text-foreground">
+                Counts as periodic service
+              </span>
+              <span className="block text-muted-foreground">
+                Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+              </span>
+            </span>
+          </label>
           <Button
             type="submit"
             className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground cursor-pointer"

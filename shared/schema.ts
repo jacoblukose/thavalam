@@ -69,6 +69,7 @@ export const serviceRecords = pgTable("service_records", {
   amount: integer("amount").notNull().default(0),
   workshop: text("workshop").notNull(),
   items: text("items").array().notNull().default(sql`ARRAY[]::text[]`),
+  resetsInterval: boolean("resets_interval").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -76,6 +77,7 @@ export const insertServiceRecordSchema = createInsertSchema(serviceRecords, {
   title: z.string().min(1).max(200),
   workshop: z.string().max(200),
   date: z.string().max(20),
+  resetsInterval: z.boolean().optional(),
 }).omit({
   id: true,
   createdAt: true,

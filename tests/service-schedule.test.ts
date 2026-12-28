@@ -4,6 +4,7 @@ import {
   buildServiceSchedule,
   computeSyncedVehicleFields,
   diffDaysIso,
+  isPeriodicServiceTitle,
   parseScheduleOverrides,
   parseToIsoDate,
   resolveOwnershipAnchor,
@@ -237,5 +238,49 @@ describe("shared/service-schedule", () => {
     expect(res.slots.find((s) => s.id === "slot-2")?.status).toBe("completed");
     expect(res.slots.find((s) => s.id === "slot-4")?.notes).toBe("Valves");
     expect(res.nextService?.targetKm).toBe(30000);
+  });
+
+  it("classifies periodic vs misc service titles accurately", () => {
+    expect(isPeriodicServiceTitle("10,000 km Periodic Service")).toBe(true);
+    expect(isPeriodicServiceTitle("Annual Service", ["Coolant top-up", "Brake pads"])).toBe(true);
+    expect(isPeriodicServiceTitle("Coolant top-up")).toBe(false);
+    expect(isPeriodicServiceTitle("Puncture repair")).toBe(false);
+    expect(isPeriodicServiceTitle("Front wiper blade replacement")).toBe(false);
+    expect(isPeriodicServiceTitle("Brake pad change")).toBe(false);
+    expect(isPeriodicServiceTitle("Chain lube & wash")).toBe(false);
+    expect(isPeriodicServiceTitle("Workshop visit", ["Headlight bulb"])).toBe(false);
+    expect(isPeriodicServiceTitle("Workshop visit", ["Periodic check-up"])).toBe(true);
+    expect(isPeriodicServiceTitle("General workshop bill")).toBe(true);
+    expect(isPeriodicServiceTitle("")).toBe(true);
+  });
+
+  it("advances odoKm for misc records (resetsInterval: false) without resetting periodic schedule", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const vehicle = {
+      year: "2024",
+      purchaseDate: "2024-01-15",
+      odoKm: 12000,
+      lastServiceKm: 10000,
+      lastServiceDate: "2026-01-15",
+      serviceIntervalKm: 10000,
+      serviceIntervalMonths: 12,
+    };
+    const records = [
+      { id: "s1", title: "10,000 km Service", date: "2026-01-15", odometerKm: 10000, resetsInterval: true },
+      { id: "m1", title: "Coolant top-up", date: "2026-09-20", odometerKm: 16500, resetsInterval: false },
+    ];
+
+    const schedule = buildServiceSchedule(vehicle, records, now);
+    expect(schedule.effectiveLastServiceKm).toBe(10000);
+    expect(schedule.effectiveLastServiceDate).toBe("2026-01-15");
+    expect(schedule.nextService?.targetKm).toBe(20000);
+    expect(schedule.nextService?.dueDate).toBe("2027-01-15");
+    expect(schedule.slots.find((s) => s.matchedRecordId === "m1")).toBeUndefined();
+
+    const synced = computeSyncedVehicleFields(vehicle, records, now);
+    expect(synced.odoKm).toBe(16500);
+    expect(synced.lastServiceKm).toBe(10000);
+    expect(synced.lastServiceDate).toBe("2026-01-15");
+    expect(synced.nextServiceKm).toBe(20000);
   });
 });

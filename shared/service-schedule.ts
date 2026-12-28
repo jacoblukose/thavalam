@@ -44,6 +44,33 @@ export interface ServiceScheduleRecordInput {
   title: string;
   date: string;
   odometerKm: number;
+  /** When false (e.g. coolant top-up, puncture, wiper), updates odoKm only and does NOT reset periodic service. */
+  resetsInterval?: boolean | null;
+}
+
+const MISC_SERVICE_RE =
+  /\b(coolant|top[\s-]?up|topup|puncture|flat\s*tyre|tyre|tire|wheel\s*align|alignment|balancing|wiper|bulb|headlight|tail\s*light|indicator|mirror|horn|wash|detailing|polish|ceramic|chain\s*lube|lube|lubricat|battery|brake\s*pad|shoe|clutch|cable|spark\s*plug|fuse|ac\s*gas|refrigerant|dent|paint|scratch|bumper|glass|windshield|accessor|misc|repair|leak|noise)\b/i;
+
+const PERIODIC_SERVICE_RE =
+  /\b(periodic|annual|yearly|general\s*service|major\s*service|minor\s*service|full\s*service|scheduled|paid\s*service|free\s*service|routine|check[\s-]?up|pms|\d[\d,]*\s*k?m?\s*service|service\s*#?\d)\b/i;
+
+/**
+ * Heuristic default for whether a service bill resets the periodic schedule.
+ * Explicit periodic/annual/scheduled keywords return true; minor repairs,
+ * top-ups, tyres, bulbs, washes, and wear items return false.
+ */
+export function isPeriodicServiceTitle(
+  title: string | null | undefined,
+  items: string[] = [],
+): boolean {
+  const titleText = (title || "").trim();
+  const fullText = `${titleText} ${items.join(" ")}`.trim();
+  if (!fullText) return true;
+  if (PERIODIC_SERVICE_RE.test(titleText)) return true;
+  if (MISC_SERVICE_RE.test(titleText)) return false;
+  if (PERIODIC_SERVICE_RE.test(fullText)) return true;
+  if (MISC_SERVICE_RE.test(fullText)) return false;
+  return true;
 }
 
 export interface ServiceScheduleSlot {
@@ -274,8 +301,11 @@ export function buildServiceSchedule(
     else overrideMap.set(ov.id, ov);
   }
 
-  // Sort completed records oldest -> newest
-  const sortedRecords = [...records].sort((a, b) => {
+  // Sort completed records oldest -> newest.
+  // Only records with resetsInterval !== false count toward the periodic service schedule.
+  // Misc records (coolant top-up, puncture, etc.) still advance vehicle odoKm in computeSyncedVehicleFields.
+  const periodicRecords = records.filter((r) => r.resetsInterval !== false);
+  const sortedRecords = [...periodicRecords].sort((a, b) => {
     const da = parseToIsoDate(a.date) ?? "";
     const db = parseToIsoDate(b.date) ?? "";
     if (da && db && da !== db) return da.localeCompare(db);

@@ -200,7 +200,16 @@ export function ServiceHistoryTab({
                 <td className="pg-num whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                   {r.date}
                 </td>
-                <td className="px-4 py-3 font-medium text-foreground">{r.title}</td>
+                <td className="px-4 py-3 font-medium text-foreground">
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span>{r.title}</span>
+                    {r.resetsInterval === false && (
+                      <span className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        Misc
+                      </span>
+                    )}
+                  </span>
+                </td>
                 <td className="pg-num whitespace-nowrap px-4 py-3 text-right text-xs text-muted-foreground">
                   {km(r.odometerKm)}
                 </td>
