@@ -108,15 +108,21 @@ export default function GarageScreen() {
             </View>
             <View style={[styles.kpiSep, { backgroundColor: colors.headerLine }]} />
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Change renewal alert window, currently ${windowDays} days`}
               onPress={() => {
                 triggerLightHaptic();
                 promptWindowPicker();
               }}
-              style={styles.kpiItem}
+              hitSlop={6}
+              style={({ pressed }) => [styles.kpiItem, { opacity: pressed ? 0.72 : 1 }]}
             >
-              <Text style={[styles.kpiLabel, { color: colors.headerSub }]}>
-                DUE ≤{windowDays}D
-              </Text>
+              <View style={styles.kpiFilterPill}>
+                <Text style={[styles.kpiLabel, { color: colors.headerInk }]} numberOfLines={1}>
+                  DUE ≤{windowDays}D
+                </Text>
+                <Text style={[styles.kpiFilterChevron, { color: colors.primary }]}>▾</Text>
+              </View>
               <Text
                 style={[
                   styles.kpiValue,
@@ -263,6 +269,23 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: fonts.mono,
     letterSpacing: 0.6,
+  },
+  kpiFilterPill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    marginLeft: -6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+  },
+  kpiFilterChevron: {
+    fontSize: 9,
+    lineHeight: 11,
   },
   kpiValue: {
     fontSize: 20,
