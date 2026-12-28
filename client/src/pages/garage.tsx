@@ -184,10 +184,14 @@ export default function Garage() {
   });
 
   const totalDistance = allVehicles.reduce((sum, v) => sum + v.odoKm, 0);
+  const scheduledVehicles = allVehicles
+    .map((v) => buildServiceSchedule(v))
+    .filter((s) => !s.needsPurchaseDate && s.nextService);
+  const anyServiceOverdue = scheduledVehicles.some((s) => s.summary.isOverdue);
   const nearestInterval =
-    allVehicles.length > 0
-      ? Math.min(...allVehicles.map((v) => Math.max(0, v.nextServiceKm - v.odoKm)))
-      : 0;
+    scheduledVehicles.length > 0
+      ? Math.min(...scheduledVehicles.map((s) => Math.max(0, s.summary.remainingKm)))
+      : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -209,8 +213,17 @@ export default function Garage() {
                   </span>
                   <span aria-hidden="true" className="opacity-50">·</span>
                   <span className="pg-num">{km(totalDistance)} logged</span>
-                  <span aria-hidden="true" className="opacity-50">·</span>
-                  <span className="pg-num text-[#FDA769]">Next service in {km(nearestInterval)}</span>
+                  {anyServiceOverdue ? (
+                    <>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span className="pg-num text-[#FDA769]">Service overdue</span>
+                    </>
+                  ) : nearestInterval !== null ? (
+                    <>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span className="pg-num text-[#FDA769]">Next service in {km(nearestInterval)}</span>
+                    </>
+                  ) : null}
                 </p>
               ) : (
                 <p className="mt-1.5 text-[13px] text-[#E9EEDB]">
@@ -491,20 +504,37 @@ export default function Garage() {
                           <div className="text-xs font-medium text-muted-foreground">
                             Next service
                           </div>
-                          <div
-                            className={`pg-num mt-1.5 text-xl font-semibold ${
-                              overdue ? "text-destructive" : "text-foreground"
-                            }`}
-                          >
-                            {overdue ? "Overdue" : km(Math.max(0, sp.remainingKm))}
-                          </div>
-                          <div className="pg-num mt-1 text-xs text-muted-foreground">
-                            Due at {km(sp.targetKm)}
-                            {sp.dueDate ? ` · ${sp.dueDate}` : ""}
-                            {sp.daysUntilDue !== null
-                              ? ` (${sp.daysUntilDue > 0 ? `${sp.daysUntilDue}d left` : sp.daysUntilDue === 0 ? "today" : `${Math.abs(sp.daysUntilDue)}d overdue`})`
-                              : ""}
-                          </div>
+                          {schedule.needsPurchaseDate ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("schedule")}
+                                className="mt-1.5 text-left text-base font-semibold text-[#55692A] underline-offset-4 hover:underline cursor-pointer"
+                              >
+                                Set reg. date
+                              </button>
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                Add purchase date to unlock schedule
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div
+                                className={`pg-num mt-1.5 text-xl font-semibold ${
+                                  overdue ? "text-destructive" : "text-foreground"
+                                }`}
+                              >
+                                {overdue ? "Overdue" : km(Math.max(0, sp.remainingKm))}
+                              </div>
+                              <div className="pg-num mt-1 text-xs text-muted-foreground">
+                                Due at {km(sp.targetKm)}
+                                {sp.dueDate ? ` · ${sp.dueDate}` : ""}
+                                {sp.daysUntilDue !== null
+                                  ? ` (${sp.daysUntilDue > 0 ? `${sp.daysUntilDue}d left` : sp.daysUntilDue === 0 ? "today" : `${Math.abs(sp.daysUntilDue)}d overdue`})`
+                                  : ""}
+                              </div>
+                            </>
+                          )}
                         </div>
 
                         <div className="sm:px-5">
@@ -546,16 +576,18 @@ export default function Garage() {
                       </div>
 
                       {/* Service interval progress bar */}
-                      <div className="mt-5">
-                        <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                          <span>Service interval progress</span>
-                          <span className="pg-num">{Math.round(schedule.progressPct)}%</span>
+                      {!schedule.needsPurchaseDate && (
+                        <div className="mt-5">
+                          <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+                            <span>Service interval progress</span>
+                            <span className="pg-num">{Math.round(schedule.progressPct)}%</span>
+                          </div>
+                          <Progress
+                            value={schedule.progressPct}
+                            className="h-2 bg-secondary [&>div]:bg-primary"
+                          />
                         </div>
-                        <Progress
-                          value={schedule.progressPct}
-                          className="h-2 bg-secondary [&>div]:bg-primary"
-                        />
-                      </div>
+                      )}
                     </>
                   );
                 })()}

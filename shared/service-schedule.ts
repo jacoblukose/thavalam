@@ -99,8 +99,9 @@ export interface ServiceScheduleSlot {
 }
 
 export interface ServiceScheduleResult {
-  anchorDate: string; // ISO YYYY-MM-DD
-  anchorSource: "purchaseDate" | "year" | "today";
+  needsPurchaseDate: boolean;
+  anchorDate: string | null; // ISO YYYY-MM-DD, null when purchaseDate is missing
+  anchorSource: "purchaseDate" | "missing";
   intervalKm: number;
   intervalMonths: number;
   effectiveLastServiceKm: number;
@@ -112,7 +113,7 @@ export interface ServiceScheduleResult {
   summary: {
     label: string;
     shortLabel: string;
-    tone: "danger" | "warning" | "success";
+    tone: "danger" | "warning" | "success" | "neutral";
     isOverdue: boolean;
     overdueReason: ServiceOverdueReason;
     targetKm: number;
@@ -123,7 +124,6 @@ export interface ServiceScheduleResult {
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const YEAR_RE = /\b(19\d{2}|20\d{2})\b/;
 const MAX_GENERATED_SLOTS = 40;
 const DEFAULT_INTERVAL_KM = 10_000;
 const DEFAULT_INTERVAL_MONTHS = 6;
@@ -193,17 +193,12 @@ export function diffDaysIso(fromIso: string, toIso: string): number {
 
 export function resolveOwnershipAnchor(
   vehicle: Pick<ServiceScheduleVehicleInput, "purchaseDate" | "year">,
-  todayIso: string,
-): { anchorDate: string; anchorSource: "purchaseDate" | "year" | "today" } {
+): { anchorDate: string | null; anchorSource: "purchaseDate" | "missing" } {
   const parsedPurchase = parseToIsoDate(vehicle.purchaseDate);
   if (parsedPurchase) {
     return { anchorDate: parsedPurchase, anchorSource: "purchaseDate" };
   }
-  const yearMatch = (vehicle.year || "").match(YEAR_RE);
-  if (yearMatch) {
-    return { anchorDate: `${yearMatch[1]}-01-01`, anchorSource: "year" };
-  }
-  return { anchorDate: todayIso, anchorSource: "today" };
+  return { anchorDate: null, anchorSource: "missing" };
 }
 
 export function parseScheduleOverrides(
@@ -291,7 +286,7 @@ export function buildServiceSchedule(
   now: Date = new Date(),
 ): ServiceScheduleResult {
   const todayIso = getTodayIso(now);
-  const { anchorDate, anchorSource } = resolveOwnershipAnchor(vehicle, todayIso);
+  const { anchorDate, anchorSource } = resolveOwnershipAnchor(vehicle);
   const intervalKm =
     typeof vehicle.serviceIntervalKm === "number" && vehicle.serviceIntervalKm > 0
       ? Math.round(vehicle.serviceIntervalKm)
@@ -332,6 +327,33 @@ export function buildServiceSchedule(
         ? latestRecordDate
         : storedLastDate
       : latestRecordDate ?? storedLastDate;
+
+  if (!anchorDate) {
+    return {
+      needsPurchaseDate: true,
+      anchorDate: null,
+      anchorSource,
+      intervalKm,
+      intervalMonths,
+      effectiveLastServiceKm,
+      effectiveLastServiceDate,
+      slots: [],
+      nextService: null,
+      overdueCount: 0,
+      progressPct: 0,
+      summary: {
+        label: "Set registration / purchase date",
+        shortLabel: "Set reg. date",
+        tone: "neutral",
+        isOverdue: false,
+        overdueReason: null,
+        targetKm: 0,
+        dueDate: null,
+        remainingKm: 0,
+        daysUntilDue: null,
+      },
+    };
+  }
 
   const odoKm = Math.max(0, vehicle.odoKm ?? 0);
   const hasKnownLastService = effectiveLastServiceKm > 0 || effectiveLastServiceDate !== null;
@@ -617,6 +639,7 @@ export function buildServiceSchedule(
   }
 
   return {
+    needsPurchaseDate: false,
     anchorDate,
     anchorSource,
     intervalKm,
@@ -662,6 +685,8 @@ export function computeSyncedVehicleFields(
     odoKm,
     lastServiceKm: schedule.effectiveLastServiceKm,
     lastServiceDate: schedule.effectiveLastServiceDate,
-    nextServiceKm: schedule.summary.targetKm,
+    nextServiceKm: schedule.needsPurchaseDate
+      ? schedule.effectiveLastServiceKm + schedule.intervalKm
+      : schedule.summary.targetKm,
   };
 }

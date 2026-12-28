@@ -86,6 +86,15 @@ export function ServiceScheduleTab({
   const [skipped, setSkipped] = useState(false);
   // "__auto__" -> undefined (auto-match), "__none__" -> null (unlinked), else record ID
   const [linkedChoice, setLinkedChoice] = useState<string>("__auto__");
+  const [regDateInput, setRegDateInput] = useState(vehicle.purchaseDate ?? "");
+
+  const saveDateMut = useMutation({
+    mutationFn: (dateIso: string) =>
+      updateVehicle(vehicle.id, { purchaseDate: dateIso }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+    },
+  });
 
   const saveMut = useMutation({
     mutationFn: (nextOverrides: ServiceScheduleOverride[]) =>
@@ -176,6 +185,54 @@ export function ServiceScheduleTab({
     saveMut.mutate(current.filter((ov) => ov.id !== slot.id));
   }
 
+  if (schedule.needsPurchaseDate) {
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-background px-6 py-10 text-center">
+        <div className="grid size-12 place-items-center rounded-xl bg-[#EDF1E1] text-[#55692A]">
+          <CalendarClock className="size-5" strokeWidth={1.7} />
+        </div>
+        <div className="max-w-sm">
+          <h3 className="rg-title text-base font-semibold text-foreground">
+            Add registration / purchase date
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            We don&apos;t guess due dates from model year alone. Enter your vehicle&apos;s real registration or purchase date to activate the service schedule.
+          </p>
+        </div>
+        {isOwner ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!regDateInput) return;
+              saveDateMut.mutate(regDateInput);
+            }}
+            className="mt-2 flex flex-wrap items-center justify-center gap-2"
+          >
+            <Input
+              type="date"
+              value={regDateInput}
+              onChange={(e) => setRegDateInput(e.target.value)}
+              className="h-10 w-44 rounded-xl pg-num"
+              required
+            />
+            <Button
+              type="submit"
+              disabled={!regDateInput || saveDateMut.isPending}
+              className="h-10 rounded-md bg-[#FEC868] px-4 text-xs font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] cursor-pointer"
+            >
+              <Check className="mr-1.5 size-3.5" strokeWidth={1.8} />
+              {saveDateMut.isPending ? "Saving..." : "Save date"}
+            </Button>
+          </form>
+        ) : (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Ask the vehicle owner to add the registration date.
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/35 px-4 py-3 text-xs">
@@ -186,7 +243,6 @@ export function ServiceScheduleTab({
             <strong className="font-medium text-foreground pg-num">
               {schedule.anchorDate}
             </strong>
-            {schedule.anchorSource === "year" ? " (year fallback — set exact purchase date in Edit)" : ""}
           </span>
           <span aria-hidden="true">·</span>
           <span>

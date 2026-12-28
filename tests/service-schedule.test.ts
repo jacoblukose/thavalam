@@ -30,19 +30,42 @@ describe("shared/service-schedule", () => {
     expect(diffDaysIso("2026-12-10", "2026-12-01")).toBe(-9);
   });
 
-  it("anchors ownership from purchaseDate, falling back to year-01-01 then today", () => {
-    expect(resolveOwnershipAnchor({ year: "2018", purchaseDate: "2018-06-15" }, "2026-12-28")).toEqual({
+  it("requires purchaseDate for schedule anchor and returns neutral gated state when missing", () => {
+    expect(resolveOwnershipAnchor({ year: "2018", purchaseDate: "2018-06-15" })).toEqual({
       anchorDate: "2018-06-15",
       anchorSource: "purchaseDate",
     });
-    expect(resolveOwnershipAnchor({ year: "2018", purchaseDate: null }, "2026-12-28")).toEqual({
-      anchorDate: "2018-01-01",
-      anchorSource: "year",
+    expect(resolveOwnershipAnchor({ year: "2018", purchaseDate: null })).toEqual({
+      anchorDate: null,
+      anchorSource: "missing",
     });
-    expect(resolveOwnershipAnchor({ year: "N/A", purchaseDate: null }, "2026-12-28")).toEqual({
-      anchorDate: "2026-12-28",
-      anchorSource: "today",
+    expect(resolveOwnershipAnchor({ year: "N/A", purchaseDate: "" })).toEqual({
+      anchorDate: null,
+      anchorSource: "missing",
     });
+
+    const gated = buildServiceSchedule(
+      {
+        year: "2022",
+        purchaseDate: null,
+        odoKm: 68000,
+        lastServiceKm: 62286,
+        lastServiceDate: "2026-03-10",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      new Date("2026-12-28T10:00:00Z"),
+    );
+    expect(gated.needsPurchaseDate).toBe(true);
+    expect(gated.anchorDate).toBeNull();
+    expect(gated.slots).toEqual([]);
+    expect(gated.nextService).toBeNull();
+    expect(gated.progressPct).toBe(0);
+    expect(gated.overdueCount).toBe(0);
+    expect(gated.summary.tone).toBe("neutral");
+    expect(gated.summary.shortLabel).toBe("Set reg. date");
+    expect(gated.summary.isOverdue).toBe(false);
   });
 
   it("detects overdue by date, km, or both from ownership start", () => {

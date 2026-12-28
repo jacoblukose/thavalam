@@ -145,7 +145,7 @@ export function VehicleFormModal({
       <TextField label="Model *" value={model} onChangeText={setModel} placeholder="e.g. Honda CB500X" />
       <TextField label="Year *" value={year} onChangeText={setYear} placeholder="2024" keyboardType="number-pad" />
       <DateField
-        label="Ownership / purchase date (optional)"
+        label="Registration / purchase date (for schedule)"
         value={purchaseDate}
         onChangeText={setPurchaseDate}
         presets="past"

@@ -203,7 +203,7 @@ export function AddVehicleDialog({
             </div>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="purchaseDate">Ownership / purchase date (optional)</Label>
+            <Label htmlFor="purchaseDate">Registration / purchase date (for schedule)</Label>
             <Input
               id="purchaseDate"
               type="date"
@@ -483,7 +483,7 @@ export function EditVehicleDialog({
             </div>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="edit-purchaseDate">Ownership / purchase date (optional)</Label>
+            <Label htmlFor="edit-purchaseDate">Registration / purchase date (for schedule)</Label>
             <Input
               id="edit-purchaseDate"
               type="date"

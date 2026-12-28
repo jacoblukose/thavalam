@@ -57,7 +57,22 @@ export function ScheduleTab({
   const [skipMode, setSkipMode] = useState<"active" | "skipped">("active");
   // "__auto__" -> undefined (auto-match), "__none__" -> null (unlinked), else record ID
   const [linkedChoice, setLinkedChoice] = useState<string>("__auto__");
+  const [regDateInput, setRegDateInput] = useState(vehicle.purchaseDate ?? "");
   const [error, setError] = useState<string | null>(null);
+
+  const saveDateMut = useMutation({
+    mutationFn: (dateIso: string) =>
+      updateVehicle(vehicleId, { purchaseDate: dateIso }),
+    onSuccess: () => {
+      triggerSuccessHaptic();
+      void queryClient.invalidateQueries({ queryKey: ["vehicle", vehicleId] });
+      void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      setError(null);
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : "Could not save registration date.");
+    },
+  });
 
   const saveMut = useMutation({
     mutationFn: (nextOverrides: ServiceScheduleOverride[]) =>
@@ -178,6 +193,50 @@ export function ScheduleTab({
     }
   };
 
+  if (schedule.needsPurchaseDate) {
+    return (
+      <View style={styles.container}>
+        <Card style={styles.gateCard}>
+          <Text style={[styles.gateTitle, { color: colors.text }]}>
+            Add registration / purchase date
+          </Text>
+          <Text style={[styles.gateMeta, { color: colors.textMuted }]}>
+            We don&apos;t guess due dates from model year alone. Enter your vehicle&apos;s real registration or purchase date to activate the service schedule.
+          </Text>
+          <ErrorBanner message={error} />
+          {isOwner ? (
+            <View style={{ gap: 10, marginTop: 4 }}>
+              <DateField
+                label="Registration / purchase date"
+                value={regDateInput}
+                onChangeText={setRegDateInput}
+                presets="past"
+              />
+              <Button
+                label={saveDateMut.isPending ? "Saving..." : "Save date"}
+                loading={saveDateMut.isPending}
+                disabled={!regDateInput.trim()}
+                onPress={() => {
+                  const trimmed = regDateInput.trim();
+                  if (!trimmed) {
+                    setError("Pick a valid registration or purchase date.");
+                    return;
+                  }
+                  setError(null);
+                  saveDateMut.mutate(trimmed);
+                }}
+              />
+            </View>
+          ) : (
+            <Text style={[styles.gateMeta, { color: colors.textMuted, marginTop: 4 }]}>
+              Ask the vehicle owner to add the registration date.
+            </Text>
+          )}
+        </Card>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <Card style={styles.summaryCard}>
@@ -186,7 +245,6 @@ export function ScheduleTab({
         </Text>
         <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>
           Anchored from {schedule.anchorDate}
-          {schedule.anchorSource === "year" ? " (year fallback — set exact date in Edit Vehicle)" : ""}
         </Text>
         {schedule.overdueCount > 0 ? (
           <Text style={[styles.overdueCount, { color: colors.expiryText }]}>
@@ -398,6 +456,9 @@ export function ScheduleTab({
 
 const styles = StyleSheet.create({
   container: { gap: 10 },
+  gateCard: { gap: 8, paddingVertical: 16 },
+  gateTitle: { fontSize: 15, fontFamily: fonts.sansSemiBold },
+  gateMeta: { fontSize: 12.5, fontFamily: fonts.sans, lineHeight: 18 },
   summaryCard: { gap: 4 },
   summaryTitle: { fontSize: 14.5, fontFamily: fonts.sansSemiBold },
   summaryMeta: { fontSize: 11.5, fontFamily: fonts.mono, ...tabularNums },

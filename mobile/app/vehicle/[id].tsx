@@ -285,30 +285,53 @@ export default function VehicleDetailScreen() {
                 {formatKm(vehicle.odoKm)}
               </Text>
             </View>
-            <View style={{ alignItems: "flex-end" }}>
+            <Pressable
+              style={{ alignItems: "flex-end" }}
+              onPress={
+                schedule.needsPurchaseDate
+                  ? () => {
+                      triggerLightHaptic();
+                      setTab("schedule");
+                    }
+                  : undefined
+              }
+            >
               <Text style={[styles.metricLabel, { color: colors.headerSub }]}>NEXT SERVICE</Text>
               <Text
                 style={[
                   styles.metricValue,
-                  { color: serviceSummary.tone === "danger" ? "#F8B3A9" : colors.primary },
+                  {
+                    color: schedule.needsPurchaseDate
+                      ? colors.headerSub
+                      : serviceSummary.tone === "danger"
+                        ? "#F8B3A9"
+                        : colors.primary,
+                    fontSize: schedule.needsPurchaseDate ? 14 : 18,
+                  },
                 ]}
               >
-                {serviceSummary.isOverdue ? serviceSummary.shortLabel : formatKm(serviceSummary.targetKm)}
+                {schedule.needsPurchaseDate
+                  ? serviceSummary.shortLabel
+                  : serviceSummary.isOverdue
+                    ? serviceSummary.shortLabel
+                    : formatKm(serviceSummary.targetKm)}
               </Text>
-            </View>
+            </Pressable>
           </View>
 
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${pct}%`,
-                  backgroundColor: serviceSummary.tone === "danger" ? "#F8B3A9" : colors.primary,
-                },
-              ]}
-            />
-          </View>
+          {!schedule.needsPurchaseDate ? (
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${pct}%`,
+                    backgroundColor: serviceSummary.tone === "danger" ? "#F8B3A9" : colors.primary,
+                  },
+                ]}
+              />
+            </View>
+          ) : null}
 
           {isOwner && (sharesQuery.data?.length ?? 0) > 0 ? (
             <View style={styles.statusMetaRow}>

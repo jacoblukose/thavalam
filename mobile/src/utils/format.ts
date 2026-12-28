@@ -185,7 +185,7 @@ export function getDocExpiryStatus(expiryDate: string, warningDays = 30): Expiry
   return { label: `Valid (${diffDays}d)`, tone: "success", urgent: false, daysLeft: diffDays };
 }
 
-export function getServiceSummary(vehicle: Vehicle): { label: string; tone: ExpiryTone } {
+export function getServiceSummary(vehicle: Vehicle): { label: string; tone: ExpiryTone | "neutral" } {
   const { summary } = buildServiceSchedule(vehicle);
   return { label: summary.label, tone: summary.tone };
 }

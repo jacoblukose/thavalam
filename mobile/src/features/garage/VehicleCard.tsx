@@ -116,15 +116,17 @@ export function VehicleCard({
       </View>
 
       <View style={[styles.progressTrack, { backgroundColor: colors.surfaceElevated }]}>
-        <View
-          style={[
-            styles.progressFill,
-            {
-              width: `${pct}%`,
-              backgroundColor: colors.barNeutral,
-            },
-          ]}
-        />
+        {!schedule.needsPurchaseDate ? (
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${pct}%`,
+                backgroundColor: colors.barNeutral,
+              },
+            ]}
+          />
+        ) : null}
       </View>
 
       <View style={styles.statsRow}>
@@ -134,7 +136,15 @@ export function VehicleCard({
         <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
         <Text style={[styles.statText, { color: colors.textMuted }]} numberOfLines={1}>
           Next svc:{" "}
-          <Text style={{ color: isOverdue ? colors.expiryText : colors.text }}>
+          <Text
+            style={{
+              color: schedule.needsPurchaseDate
+                ? colors.textMuted
+                : isOverdue
+                  ? colors.expiryText
+                  : colors.text,
+            }}
+          >
             {summary.shortLabel}
           </Text>
         </Text>
