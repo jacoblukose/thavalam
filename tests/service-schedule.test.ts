@@ -374,4 +374,35 @@ describe("shared/service-schedule", () => {
     expect(res.nextService?.status).toBe("overdue");
     expect(res.nextService?.overdueReason).toBe("date");
   });
+
+  it("supports manually marking a schedule slot completed without a bill", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const parsed = parseScheduleOverrides([
+      { id: "slot-1", completed: true, notes: "Done before buying app" },
+    ]);
+    expect(parsed).toEqual([
+      { id: "slot-1", completed: true, notes: "Done before buying app" },
+    ]);
+
+    const res = buildServiceSchedule(
+      {
+        year: "2025",
+        purchaseDate: "2025-01-10",
+        odoKm: 12000,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+        serviceScheduleOverrides: parsed,
+      },
+      [],
+      now,
+    );
+
+    const slot1 = res.slots.find((s) => s.id === "slot-1");
+    expect(slot1?.status).toBe("completed");
+    expect(slot1?.manuallyCompleted).toBe(true);
+    expect(slot1?.matchedRecordId).toBeNull();
+    expect(slot1?.isCustom).toBe(true);
+    expect(res.nextService?.id).toBe("slot-2");
+    expect(res.nextService?.status).toBe("due_soon");
+  });
 });

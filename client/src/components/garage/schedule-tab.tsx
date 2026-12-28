@@ -84,7 +84,7 @@ export function ServiceScheduleTab({
   const [targetKm, setTargetKm] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
-  const [skipped, setSkipped] = useState(false);
+  const [slotMode, setSlotMode] = useState<"active" | "completed" | "skipped">("active");
   // "__auto__" -> undefined (auto-match), "__none__" -> null (unlinked), else record ID
   const [linkedChoice, setLinkedChoice] = useState<string>("__auto__");
   const [regDateInput, setRegDateInput] = useState(vehicle.purchaseDate ?? "");
@@ -116,7 +116,7 @@ export function ServiceScheduleTab({
     setTargetKm(String(slot.targetKm));
     setDueDate(slot.dueDate);
     setNotes(slot.notes);
-    setSkipped(slot.skipped);
+    setSlotMode(slot.skipped ? "skipped" : slot.manuallyCompleted ? "completed" : "active");
     setLinkedChoice(
       slot.linkedRecordOverride === null
         ? "__none__"
@@ -133,7 +133,7 @@ export function ServiceScheduleTab({
     setTargetKm(String((schedule.nextService?.targetKm ?? vehicle.odoKm) + schedule.intervalKm));
     setDueDate(schedule.nextService?.dueDate ?? new Date().toISOString().slice(0, 10));
     setNotes("");
-    setSkipped(false);
+    setSlotMode("active");
     setLinkedChoice("__auto__");
   }
 
@@ -158,7 +158,8 @@ export function ServiceScheduleTab({
           targetKm: parsedKm,
           dueDate: dueDate || undefined,
           notes: notes.trim() || undefined,
-          skipped,
+          skipped: slotMode === "skipped",
+          completed: slotMode === "completed",
           isExtra: true,
           ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
         },
@@ -175,7 +176,8 @@ export function ServiceScheduleTab({
       targetKm: parsedKm,
       dueDate: dueDate || undefined,
       notes: notes.trim() || undefined,
-      skipped,
+      skipped: slotMode === "skipped",
+      completed: slotMode === "completed",
       ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
     };
     saveMut.mutate([...filtered, nextEntry]);
@@ -246,8 +248,8 @@ export function ServiceScheduleTab({
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            Default every <strong className="font-medium text-foreground pg-num">{km(schedule.intervalKm)}</strong> /{" "}
-            <strong className="font-medium text-foreground pg-num">{schedule.intervalMonths} mo</strong>
+            Every <strong className="font-medium text-foreground pg-num">{km(schedule.intervalKm)}</strong> or{" "}
+            <strong className="font-medium text-foreground pg-num">{schedule.intervalMonths} mo</strong> (whichever comes first)
           </span>
           {schedule.overdueCount > 0 && (
             <>
@@ -308,6 +310,10 @@ export function ServiceScheduleTab({
                     {slot.matchedRecordTitle ? (
                       <div className="mt-0.5 text-xs text-muted-foreground">
                         Logged: {slot.matchedRecordTitle} ({slot.matchedRecordDate} · {km(slot.matchedRecordKm ?? 0)})
+                      </div>
+                    ) : slot.manuallyCompleted ? (
+                      <div className="mt-0.5 text-xs text-[#55692A]">
+                        Marked completed{slot.notes ? ` · ${slot.notes}` : " (no bill linked)"}
                       </div>
                     ) : slot.notes ? (
                       <div className="mt-0.5 text-xs text-muted-foreground">{slot.notes}</div>
@@ -450,17 +456,39 @@ export function ServiceScheduleTab({
               </div>
             )}
 
-            {!addingExtra && (
-              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={skipped}
-                  onChange={(e) => setSkipped(e.target.checked)}
-                  className="rounded border-border"
-                />
-                Skip this interval
-              </label>
-            )}
+            <div className="grid gap-1.5">
+              <Label>Status</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { value: "active", label: "Active" },
+                    { value: "completed", label: "Completed" },
+                    { value: "skipped", label: "Skipped" },
+                  ] as const
+                ).map((opt) => {
+                  const active = slotMode === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setSlotMode(opt.value)}
+                      className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? "border-[#55692A] bg-[#EDF1E1] text-[#55692A]"
+                          : "border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {slotMode === "completed" && linkedChoice === "__none__" && (
+                <p className="text-[11px] text-muted-foreground">
+                  Marks this service done without needing a bill.
+                </p>
+              )}
+            </div>
 
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
               {editingSlot?.isCustom ? (

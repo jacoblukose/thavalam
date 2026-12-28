@@ -25,9 +25,10 @@ import {
   type ServiceScheduleSlot,
 } from "@shared/service-schedule";
 
-const SKIP_OPTIONS: Array<{ value: "active" | "skipped"; label: string }> = [
+const SLOT_MODE_OPTIONS: Array<{ value: "active" | "completed" | "skipped"; label: string }> = [
   { value: "active", label: "Active" },
-  { value: "skipped", label: "Skip interval" },
+  { value: "completed", label: "Completed" },
+  { value: "skipped", label: "Skipped" },
 ];
 
 export function ScheduleTab({
@@ -54,7 +55,7 @@ export function ScheduleTab({
   const [targetKm, setTargetKm] = useState("");
   const [dueDate, setDueDate] = useState(todayIsoDate());
   const [notes, setNotes] = useState("");
-  const [skipMode, setSkipMode] = useState<"active" | "skipped">("active");
+  const [slotMode, setSlotMode] = useState<"active" | "completed" | "skipped">("active");
   // "__auto__" -> undefined (auto-match), "__none__" -> null (unlinked), else record ID
   const [linkedChoice, setLinkedChoice] = useState<string>("__auto__");
   const [regDateInput, setRegDateInput] = useState(vehicle.purchaseDate ?? "");
@@ -99,7 +100,7 @@ export function ScheduleTab({
     setTargetKm(String(slot.targetKm));
     setDueDate(slot.dueDate);
     setNotes(slot.notes);
-    setSkipMode(slot.skipped ? "skipped" : "active");
+    setSlotMode(slot.skipped ? "skipped" : slot.manuallyCompleted ? "completed" : "active");
     setLinkedChoice(
       slot.linkedRecordOverride === null
         ? "__none__"
@@ -117,7 +118,7 @@ export function ScheduleTab({
     setTargetKm(String((schedule.nextService?.targetKm ?? vehicle.odoKm) + schedule.intervalKm));
     setDueDate(schedule.nextService?.dueDate ?? todayIsoDate());
     setNotes("");
-    setSkipMode("active");
+    setSlotMode("active");
     setLinkedChoice("__auto__");
   };
 
@@ -145,7 +146,8 @@ export function ScheduleTab({
           targetKm: parsedKm,
           dueDate: dueDate || undefined,
           notes: notes.trim() || undefined,
-          skipped: skipMode === "skipped",
+          skipped: slotMode === "skipped",
+          completed: slotMode === "completed",
           isExtra: true,
           ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
         },
@@ -164,7 +166,8 @@ export function ScheduleTab({
         targetKm: parsedKm,
         dueDate: dueDate || undefined,
         notes: notes.trim() || undefined,
-        skipped: skipMode === "skipped",
+        skipped: slotMode === "skipped",
+        completed: slotMode === "completed",
         ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
       },
     ]);
@@ -241,10 +244,10 @@ export function ScheduleTab({
     <View style={styles.container}>
       <Card style={styles.summaryCard}>
         <Text style={[styles.summaryTitle, { color: colors.text }]}>
-          Every {formatKm(schedule.intervalKm)} / {schedule.intervalMonths} months
+          Every {formatKm(schedule.intervalKm)} or {schedule.intervalMonths} months
         </Text>
         <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>
-          Anchored from {schedule.anchorDate}
+          Whichever comes first · Anchored from {schedule.anchorDate}
         </Text>
         {schedule.overdueCount > 0 ? (
           <Text style={[styles.overdueCount, { color: colors.expiryText }]}>
@@ -302,7 +305,7 @@ export function ScheduleTab({
                   ) : null}
                 </View>
                 <Text style={[styles.slotMeta, { color: colors.textMuted }]}>
-                  {formatKm(slot.targetKm)} · {slot.dueDate}
+                  {formatKm(slot.targetKm)} or {slot.dueDate}
                 </Text>
               </View>
 
@@ -335,6 +338,10 @@ export function ScheduleTab({
             {slot.matchedRecordTitle ? (
               <Text style={[styles.noteText, { color: colors.textMuted }]}>
                 Logged: {slot.matchedRecordTitle} ({slot.matchedRecordDate} · {formatKm(slot.matchedRecordKm ?? 0)})
+              </Text>
+            ) : slot.manuallyCompleted ? (
+              <Text style={[styles.noteText, { color: colors.sageText }]}>
+                Marked completed{slot.notes ? ` · ${slot.notes}` : " (no bill linked)"}
               </Text>
             ) : slot.notes ? (
               <Text style={[styles.noteText, { color: colors.textMuted }]}>{slot.notes}</Text>
@@ -432,14 +439,12 @@ export function ScheduleTab({
             </View>
           </View>
         ) : null}
-        {!addingExtra ? (
-          <ChipSelector
-            label="Interval status"
-            options={SKIP_OPTIONS}
-            value={skipMode}
-            onChange={setSkipMode}
-          />
-        ) : null}
+        <ChipSelector
+          label="Status"
+          options={SLOT_MODE_OPTIONS}
+          value={slotMode}
+          onChange={setSlotMode}
+        />
         <Button label="Save" onPress={handleSave} loading={saveMut.isPending} />
         {editingSlot?.isCustom ? (
           <Button
