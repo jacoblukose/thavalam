@@ -165,12 +165,12 @@ export default function Home() {
 
         {/* Hero Band Content */}
         <section className="mx-auto max-w-6xl px-5 pt-12 pb-6 sm:px-8 sm:pt-16">
-          <div className="grid items-start gap-10 lg:grid-cols-12">
+          <div className={`grid items-start gap-10 ${user && vehicles.length > 0 ? "lg:grid-cols-12" : ""}`}>
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease: EASE_OUT }}
-              className="lg:col-span-8"
+              className={user && vehicles.length > 0 ? "lg:col-span-8" : "max-w-2xl"}
             >
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FEC868]">
                 Vehicle Logbook · iOS, Android &amp; Web
@@ -185,8 +185,8 @@ export default function Home() {
                 </span>
               </h1>
               <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[#E9EEDB]">
-                Track service history, fuel efficiency, and renewals across cars, bikes, and EVs —
-                quietly organized in one calm logbook.
+                Track service history, fuel efficiency, and renewals for every vehicle in your
+                garage — quietly organized in one calm logbook.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -215,9 +215,9 @@ export default function Home() {
               </div>
             </motion.div>
 
-            {/* Right metrics on the sage band — live when signed in */}
-            <div className="border-t border-white/20 pt-6 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-2">
-              {user && vehicles.length > 0 ? (
+            {/* Right metrics on the sage band — shown only when signed in with vehicles */}
+            {user && vehicles.length > 0 && (
+              <div className="border-t border-white/20 pt-6 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-2">
                 <div className="space-y-4">
                   <div>
                     <div className="pg-num text-2xl font-medium text-white">
@@ -234,19 +234,8 @@ export default function Home() {
                     </div>
                   </div>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  <div>
-                    <div className="pg-num text-xl font-medium text-white">Cars, bikes &amp; EVs</div>
-                    <div className="text-[12px] text-[#E9EEDB]">side by side in one logbook</div>
-                  </div>
-                  <div className="border-t border-white/20 pt-4">
-                    <div className="pg-num text-xl font-medium text-white">Receipt scanning</div>
-                    <div className="text-[12px] text-[#E9EEDB]">auto-fill fuel slips &amp; invoices</div>
-                  </div>
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {user && urgentDocs.length > 0 && (
@@ -381,63 +370,49 @@ export default function Home() {
             {[
               {
                 icon: Wrench,
-                label: "01. Maintenance",
+                label: "Maintenance",
                 title: "Service history that stays tidy",
                 desc: "Record every workshop visit with parts, odometer reading, and invoice total. See km and days left before the next interval.",
-                tone: "honey",
               },
               {
                 icon: Fuel,
-                label: "02. Fuel & range",
+                label: "Fuel & range",
                 title: "Real efficiency trends",
                 desc: "Log tank fill-ups or EV charges in seconds and track average km/L and cost per kilometer across highway and city runs.",
-                tone: "sage",
               },
               {
                 icon: FileText,
-                label: "03. Paperwork",
+                label: "Paperwork",
                 title: "Insurance & PUC ready anytime",
                 desc: "Keep policy copies, pollution certificates, and renewal deadlines together with calm early reminders before anything lapses.",
-                tone: "apricot",
               },
               {
                 icon: Sparkles,
-                label: "04. Build notes",
+                label: "Build notes",
                 title: "Track every upgrade",
                 desc: "Save tyre specs, exhaust swaps, accessories, dates, and spend so your vehicle's full story lives in one clean table.",
-                tone: "neutral",
               },
               {
                 icon: Share2,
-                label: "05. Family sharing",
+                label: "Family sharing",
                 title: "Shared household access",
-                desc: "Invite someone you trust to check service logs and insurance dates on shared cars or bikes while you keep ownership.",
-                tone: "neutral",
+                desc: "Invite someone you trust to check service logs and insurance dates on shared vehicles while you keep ownership.",
               },
               {
                 icon: Bell,
-                label: "06. Gentle reminders",
+                label: "Gentle reminders",
                 title: "Your alert window, 7d–90d",
                 desc: "Pick how early you want heads-ups so renewals never catch you off guard before a weekend drive.",
-                tone: "neutral",
               },
             ].map((item) => {
               const IconComp = item.icon;
-              const badge =
-                item.tone === "honey"
-                  ? "bg-[#FEC868] text-[#473C33]"
-                  : item.tone === "sage"
-                    ? "bg-[#EDF1E1] border border-[#CFD9B5] text-[#55692A]"
-                    : item.tone === "apricot"
-                      ? "bg-[#FDA769] text-[#473C33]"
-                      : "bg-[#F1ECE2] border border-[#E4DDD0] text-[#473C33]";
               return (
                 <div
                   key={item.label}
                   className="grid gap-3 py-6 sm:grid-cols-12 sm:items-center sm:gap-6"
                 >
                   <div className="flex items-center gap-3.5 sm:col-span-5">
-                    <div className={`grid size-9 shrink-0 place-items-center rounded-md ${badge}`}>
+                    <div className="grid size-9 shrink-0 place-items-center rounded-md border border-[#E4DDD0] bg-[#F1ECE2] text-[#473C33]">
                       <IconComp className="size-4" strokeWidth={1.4} />
                     </div>
                     <div>
@@ -466,8 +441,8 @@ export default function Home() {
                 desc: "Use your Google or Apple account — no extra passwords to remember.",
               },
               {
-                num: "02 / ADD A RIDE",
-                title: "Park cars, bikes & EVs",
+                num: "02 / ADD YOUR VEHICLE",
+                title: "Park your vehicle",
                 desc: "Enter odometer, service interval, and fuel type in under a minute.",
               },
               {

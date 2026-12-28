@@ -68,35 +68,26 @@ export default function AuthScreen() {
         <View>
           <Text style={[styles.eyebrow, { color: colors.sageText }]}>EVERYTHING IN ONE PLACE</Text>
           <View style={[styles.hairline, { backgroundColor: colors.border }]} />
-          {CAPABILITIES.map((row) => {
-            const tileBg =
-              row.tone === "honey"
-                ? colors.primary
-                : row.tone === "apricot"
-                  ? colors.apricot
-                  : colors.sageSoft;
-            const iconColor = row.tone === "sage" ? colors.sageText : colors.primaryText;
-            return (
-              <View key={row.title} style={[styles.capRow, { borderBottomColor: colors.border }]}>
-                <View
-                  style={[
-                    styles.iconTile,
-                    {
-                      backgroundColor: tileBg,
-                      borderColor: row.tone === "sage" ? colors.sageSoftBorder : "transparent",
-                      borderWidth: row.tone === "sage" ? StyleSheet.hairlineWidth : 0,
-                    },
-                  ]}
-                >
-                  <Icon name={row.icon} size={18} color={iconColor} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[styles.rowTitle, { color: colors.text }]}>{row.title}</Text>
-                  <Text style={[styles.rowMeta, { color: colors.textMuted }]}>{row.desc}</Text>
-                </View>
+          {CAPABILITIES.map((row) => (
+            <View key={row.title} style={[styles.capRow, { borderBottomColor: colors.border }]}>
+              <View
+                style={[
+                  styles.iconTile,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.border,
+                    borderWidth: StyleSheet.hairlineWidth,
+                  },
+                ]}
+              >
+                <Icon name={row.icon} size={18} color={colors.text} />
               </View>
-            );
-          })}
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.rowTitle, { color: colors.text }]}>{row.title}</Text>
+                <Text style={[styles.rowMeta, { color: colors.textMuted }]}>{row.desc}</Text>
+              </View>
+            </View>
+          ))}
         </View>
 
         <View style={styles.actions}>

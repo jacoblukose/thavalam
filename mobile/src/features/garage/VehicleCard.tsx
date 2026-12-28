@@ -26,31 +26,27 @@ export function VehicleCard({
   const done = Math.max(0, vehicle.odoKm - vehicle.lastServiceKm);
   const pct = Math.min(100, Math.max(4, Math.round((done / span) * 100)));
 
-  const isDue = urgentDocCount > 0 || service.tone === "danger";
-  const isWarning = !isDue && service.tone === "warning";
-
-  const iconTintBg = isDue
-    ? colors.apricot
-    : isWarning
-      ? colors.primary
-      : colors.sageSoft;
-  const iconColor = isDue || isWarning ? colors.primaryText : colors.sageText;
-  const progressColor = isDue
-    ? colors.apricot
-    : isWarning
-      ? colors.primary
-      : colors.sage;
-  const statusColor = isDue || isWarning ? colors.danger : colors.sageText;
+  const hasExpiry = urgentDocCount > 0 || service.tone === "danger";
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
-        {
-          borderBottomColor: colors.border,
-          opacity: pressed ? 0.72 : 1,
-        },
+        hasExpiry
+          ? {
+              backgroundColor: colors.expiryOverlayBg,
+              borderColor: colors.expiryOverlayBorder,
+              borderWidth: StyleSheet.hairlineWidth * 1.4,
+              borderRadius: 10,
+              paddingHorizontal: 12,
+              marginVertical: 5,
+            }
+          : {
+              borderBottomColor: colors.border,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+            },
+        { opacity: pressed ? 0.72 : 1 },
       ]}
     >
       <View style={styles.topRow}>
@@ -58,13 +54,13 @@ export function VehicleCard({
           style={[
             styles.iconWrap,
             {
-              backgroundColor: iconTintBg,
-              borderColor: !isDue && !isWarning ? colors.sageSoftBorder : "transparent",
-              borderWidth: !isDue && !isWarning ? StyleSheet.hairlineWidth : 0,
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.border,
+              borderWidth: StyleSheet.hairlineWidth,
             },
           ]}
         >
-          <VehicleIcon vehicle={vehicle} color={iconColor} size={36} bare />
+          <VehicleIcon vehicle={vehicle} color={colors.text} size={36} bare />
         </View>
 
         <View style={styles.body}>
@@ -73,7 +69,7 @@ export function VehicleCard({
               {vehicle.nickname}
             </Text>
             {!isOwner ? (
-              <Text style={[styles.tag, { color: colors.sageText, backgroundColor: colors.sageSoft }]}>
+              <Text style={[styles.tag, { color: colors.textMuted, backgroundColor: colors.surfaceElevated }]}>
                 Shared
               </Text>
             ) : null}
@@ -93,12 +89,18 @@ export function VehicleCard({
                 else onPress();
               }}
             >
-              <Text style={[styles.statusText, { color: statusColor }]}>
-                {urgentDocCount} due
+              <Text style={[styles.statusText, { color: colors.expiryText }]}>
+                {urgentDocCount} expiring
               </Text>
             </Pressable>
           ) : (
-            <Text style={[styles.statusText, { color: statusColor }]} numberOfLines={1}>
+            <Text
+              style={[
+                styles.statusText,
+                { color: service.tone === "danger" ? colors.expiryText : colors.textMuted },
+              ]}
+              numberOfLines={1}
+            >
               {service.label
                 .replace("Next service at ", "Svc ")
                 .replace("Service overdue ", "Overdue ")}
@@ -114,7 +116,7 @@ export function VehicleCard({
             styles.progressFill,
             {
               width: `${pct}%`,
-              backgroundColor: progressColor,
+              backgroundColor: colors.barNeutral,
             },
           ]}
         />
@@ -129,8 +131,7 @@ export function VehicleCard({
 
 const styles = StyleSheet.create({
   row: {
-    paddingVertical: 15,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
     gap: 9,
   },
   topRow: {
