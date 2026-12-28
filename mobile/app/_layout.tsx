@@ -94,6 +94,7 @@ function RootNavigator() {
         <Stack.Screen
           name="vehicle/[id]"
           options={{
+            headerShown: false,
             title: "Vehicle",
             headerBackTitle: "Garage",
           }}

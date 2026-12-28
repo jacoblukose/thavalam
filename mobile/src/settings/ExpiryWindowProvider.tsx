@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ActionSheetIOS, Alert, Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { ActionSheetModal } from "@/components/ui";
 
 export const EXPIRY_WINDOW_OPTIONS = [7, 14, 30, 60, 90] as const;
 export type ExpiryWindowDays = (typeof EXPIRY_WINDOW_OPTIONS)[number];
@@ -26,6 +26,7 @@ const ExpiryWindowContext = createContext<ExpiryWindowContextValue | null>(null)
 
 export function ExpiryWindowProvider({ children }: { children: React.ReactNode }) {
   const [windowDays, setWindowDaysState] = useState<ExpiryWindowDays>(DEFAULT_EXPIRY_WINDOW_DAYS);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
     SecureStore.getItemAsync(EXPIRY_WINDOW_KEY)
@@ -42,45 +43,37 @@ export function ExpiryWindowProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const promptWindowPicker = useCallback(() => {
-    const labels = EXPIRY_WINDOW_OPTIONS.map((days) => {
-      const suffix = days === DEFAULT_EXPIRY_WINDOW_DAYS ? " (Default)" : "";
-      const active = days === windowDays ? " ✓" : "";
-      return `${days} days${suffix}${active}`;
-    });
+    setPickerOpen(true);
+  }, []);
 
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          title: "Document Expiry Alert Window",
-          options: [...labels, "Cancel"],
-          cancelButtonIndex: labels.length,
-        },
-        (idx) => {
-          const picked = EXPIRY_WINDOW_OPTIONS[idx];
-          if (picked) setWindowDays(picked);
-        },
-      );
-    } else {
-      Alert.alert(
-        "Document Expiry Alert Window",
-        "Highlight documents expiring within:",
-        [
-          ...EXPIRY_WINDOW_OPTIONS.map((days, i) => ({
-            text: labels[i],
-            onPress: () => setWindowDays(days),
-          })),
-          { text: "Cancel", style: "cancel" },
-        ],
-      );
-    }
-  }, [setWindowDays, windowDays]);
+  const options = useMemo(
+    () =>
+      EXPIRY_WINDOW_OPTIONS.map((days) => ({
+        label: days === DEFAULT_EXPIRY_WINDOW_DAYS ? `${days} days (Default)` : `${days} days`,
+        detail: `Highlight documents expiring within ${days} days`,
+        selected: days === windowDays,
+        onPress: () => setWindowDays(days),
+      })),
+    [windowDays, setWindowDays],
+  );
 
   const value = useMemo<ExpiryWindowContextValue>(
     () => ({ windowDays, setWindowDays, promptWindowPicker }),
     [windowDays, setWindowDays, promptWindowPicker],
   );
 
-  return <ExpiryWindowContext.Provider value={value}>{children}</ExpiryWindowContext.Provider>;
+  return (
+    <ExpiryWindowContext.Provider value={value}>
+      {children}
+      <ActionSheetModal
+        visible={pickerOpen}
+        title="Renewal Alert Window"
+        subtitle="Choose how early upcoming renewals are highlighted."
+        options={options}
+        onClose={() => setPickerOpen(false)}
+      />
+    </ExpiryWindowContext.Provider>
+  );
 }
 
 export function useExpiryWindow(): ExpiryWindowContextValue {
