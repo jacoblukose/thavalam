@@ -1,6 +1,12 @@
 import { format } from "date-fns";
 
-export type ParseCategory = "fuel" | "service" | "insurance" | "pollution" | "odometer";
+export type ParseCategory =
+  | "fuel"
+  | "service"
+  | "insurance"
+  | "pollution"
+  | "warranty"
+  | "odometer";
 
 export const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
 const SKIP_COMPRESSION_BYTES = 2 * 1024 * 1024;
@@ -50,6 +56,7 @@ export interface ParseFieldsByCategory {
   service: ParsedServiceFields;
   insurance: ParsedDocumentFields;
   pollution: ParsedDocumentFields;
+  warranty: ParsedDocumentFields;
   odometer: ParsedOdometerFields;
 }
 

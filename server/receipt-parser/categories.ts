@@ -256,7 +256,21 @@ Rules:
 - Convert dates like "26/06/2027" or "26 Jun 2027" to ISO "2027-06-26".
 - ${UNTRUSTED_INPUT_GUARD}`;
 
-function makeDocumentSpec<C extends "insurance" | "pollution">(
+const WARRANTY_PROMPT = `You extract structured data from a vehicle, battery, tyre, or extended warranty card / certificate / invoice image/PDF.
+Return ONLY valid JSON with these keys (use null when not clearly visible):
+{
+  "label": "short warranty title & ID like 'VW Extended Warranty #EW1234' or 'Amaron Battery Warranty' or null (max 200 chars)",
+  "expiryDate": "warranty expiry / valid-until date as YYYY-MM-DD or null",
+  "notes": "short summary: coverage scope, km limit, purchase date, dealer/brand (max 300 chars), or null",
+  "warnings": ["short uncertainty notes if blurry, multi-page, or ambiguous"]
+}
+Rules:
+- Never guess missing values; return null.
+- For expiryDate, use the warranty END / expiry / valid-upto date (NOT the purchase or start date).
+- Convert dates like "26/12/2029" or "26 Dec 2029" to ISO "2029-12-26".
+- ${UNTRUSTED_INPUT_GUARD}`;
+
+function makeDocumentSpec<C extends "insurance" | "pollution" | "warranty">(
   category: C,
   prompt: string,
 ): CategoryParserSpec<C> {
@@ -290,6 +304,7 @@ function makeDocumentSpec<C extends "insurance" | "pollution">(
 
 export const insuranceParserSpec = makeDocumentSpec("insurance", INSURANCE_PROMPT);
 export const pollutionParserSpec = makeDocumentSpec("pollution", POLLUTION_PROMPT);
+export const warrantyParserSpec = makeDocumentSpec("warranty", WARRANTY_PROMPT);
 
 // ---------------------------------------------------------------------------
 // Dashboard / odometer photo
@@ -347,6 +362,7 @@ export const CATEGORY_PARSER_SPECS: { [C in ParseCategory]: CategoryParserSpec<C
   service: serviceParserSpec,
   insurance: insuranceParserSpec,
   pollution: pollutionParserSpec,
+  warranty: warrantyParserSpec,
   odometer: odometerParserSpec,
 };
 

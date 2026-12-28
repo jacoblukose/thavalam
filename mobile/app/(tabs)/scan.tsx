@@ -56,6 +56,7 @@ const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
   { value: "fuel", label: "Fuel" },
   { value: "insurance", label: "Insurance" },
   { value: "pollution", label: "PUC" },
+  { value: "warranty", label: "Warranty" },
   { value: "odometer", label: "Odometer" },
 ];
 
@@ -203,7 +204,12 @@ export default function ScanScreen() {
         return "fuel" as const;
       }
       const f = parsed.fields as ParsedDocumentFields;
-      const docType: DocumentType = parsed.category === "pollution" ? "puc" : "insurance";
+      const docType: DocumentType =
+        parsed.category === "pollution"
+          ? "puc"
+          : parsed.category === "warranty"
+            ? "warranty"
+            : "insurance";
       await createDocument(activeVehicle.id, {
         type: docType,
         label: f.label || undefined,
@@ -431,13 +437,19 @@ export default function ScanScreen() {
             );
           })() : null}
 
-          {parsed.category === "insurance" || parsed.category === "pollution" ? (() => {
+          {parsed.category === "insurance" || parsed.category === "pollution" || parsed.category === "warranty" ? (() => {
             const f = parsed.fields as ParsedDocumentFields;
             return (
               <View style={styles.rows}>
                 <SummaryRow
                   label="Document"
-                  value={parsed.category === "pollution" ? "PUC Certificate" : "Insurance Policy"}
+                  value={
+                    parsed.category === "pollution"
+                      ? "PUC Certificate"
+                      : parsed.category === "warranty"
+                        ? "Warranty Certificate"
+                        : "Insurance Policy"
+                  }
                   colors={colors}
                 />
                 <SummaryRow label="Label" value={f.label || "—"} colors={colors} />

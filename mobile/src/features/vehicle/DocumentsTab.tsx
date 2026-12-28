@@ -170,7 +170,12 @@ export function DocumentsTab({
       setRemoveExistingFile(false);
       setScanning(true);
 
-      const category = targetType === "puc" ? "pollution" : "insurance";
+      const category =
+        targetType === "puc"
+          ? "pollution"
+          : targetType === "warranty"
+            ? "warranty"
+            : "insurance";
       const parsed = await parseReceiptEntry(category, asset);
       const filled: string[] = [];
 
@@ -202,7 +207,9 @@ export function DocumentsTab({
     const title =
       targetType === "puc"
         ? "Scan PUC Certificate (max 10 MB)"
-        : "Scan Insurance Policy (max 10 MB)";
+        : targetType === "warranty"
+          ? "Scan Warranty Certificate (max 10 MB)"
+          : "Scan Insurance Policy (max 10 MB)";
     promptReceiptSource((src) => void handleScanDocument(targetType, src), title);
   };
 
@@ -402,24 +409,17 @@ export function DocumentsTab({
       >
         <ErrorBanner message={error} />
         <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
-        {!editing && docType !== "warranty" ? (
+        {!editing ? (
           <Button
             label={
               scanning
                 ? "Reading document..."
-                : `Auto-fill from ${docType === "puc" ? "PUC" : "Insurance"} (max 10 MB)`
+                : `Auto-fill from ${docDisplayLabel(docType)} (max 10 MB)`
             }
             variant="secondary"
             loading={scanning}
             disabled={scanning}
-            onPress={() =>
-              promptReceiptSource(
-                (src) => void handleScanDocument(docType, src),
-                docType === "puc"
-                  ? "Scan PUC Certificate (max 10 MB)"
-                  : "Scan Insurance Policy (max 10 MB)",
-              )
-            }
+            onPress={() => pickScanSource(docType)}
           />
         ) : null}
         <ReceiptAutoFillBanner info={autoFillInfo} />
@@ -478,6 +478,10 @@ export function DocumentsTab({
           {
             label: "PUC Certificate",
             onPress: () => pickScanSource("puc"),
+          },
+          {
+            label: "Warranty Certificate",
+            onPress: () => pickScanSource("warranty"),
           },
         ]}
       />
