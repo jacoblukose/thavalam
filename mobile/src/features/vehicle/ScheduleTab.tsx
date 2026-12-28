@@ -184,15 +184,15 @@ export function ScheduleTab({
       case "completed":
         return { label: "Completed", bg: colors.sageSoft, fg: colors.sageText, border: colors.sageSoftBorder };
       case "prior":
-        return { label: "Prior", bg: colors.surfaceElevated, fg: colors.textMuted, border: colors.border };
+        return { label: "Prior", bg: colors.background, fg: colors.textMuted, border: colors.borderStrong };
       case "overdue":
         return { label: "Overdue", bg: colors.expiryOverlayBg, fg: colors.expiryText, border: colors.expiryOverlayBorder };
       case "due_soon":
         return { label: "Due soon", bg: colors.primarySoft, fg: "#8A5A00", border: colors.primary };
       case "skipped":
-        return { label: "Skipped", bg: colors.surfaceElevated, fg: colors.textMuted, border: colors.border };
+        return { label: "Skipped", bg: colors.background, fg: colors.textMuted, border: colors.borderStrong };
       default:
-        return { label: "Upcoming", bg: colors.background, fg: colors.textMuted, border: colors.border };
+        return { label: "Upcoming", bg: colors.background, fg: colors.textMuted, border: colors.borderStrong };
     }
   };
 
@@ -280,9 +280,9 @@ export function ScheduleTab({
               styles.slotCard,
               {
                 backgroundColor:
-                  slot.status === "overdue" ? colors.expiryOverlayBg : colors.background,
+                  slot.status === "overdue" ? colors.expiryOverlayBg : colors.surfaceElevated,
                 borderColor:
-                  slot.status === "overdue" ? colors.expiryOverlayBorder : colors.border,
+                  slot.status === "overdue" ? colors.expiryOverlayBorder : colors.borderStrong,
                 opacity: pressed && isOwner ? 0.78 : slot.status === "skipped" ? 0.65 : 1,
               },
             ]}
@@ -297,7 +297,7 @@ export function ScheduleTab({
                     <Text
                       style={[
                         styles.customTag,
-                        { color: colors.textMuted, backgroundColor: colors.surfaceElevated },
+                        { color: colors.textMuted, backgroundColor: colors.background },
                       ]}
                     >
                       {slot.isExtra ? "Custom" : "Edited"}

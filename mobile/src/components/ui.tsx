@@ -41,7 +41,7 @@ export function Card({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.border },
+        { backgroundColor: colors.surfaceElevated, borderColor: colors.borderStrong },
         style,
       ]}
     >
@@ -72,7 +72,7 @@ export function Button({
       : variant === "danger"
         ? `${colors.danger}1A`
         : variant === "secondary"
-          ? colors.surfaceElevated
+          ? colors.background
           : "transparent";
   const fg =
     variant === "primary"
@@ -82,7 +82,7 @@ export function Button({
         : colors.text;
   const borderColor =
     variant === "secondary"
-      ? colors.border
+      ? colors.borderStrong
       : variant === "danger"
         ? `${colors.danger}4D`
         : "transparent";
@@ -157,8 +157,8 @@ export function TextField({
         style={[
           styles.input,
           {
-            backgroundColor: colors.surfaceElevated,
-            borderColor: colors.border,
+            backgroundColor: colors.background,
+            borderColor: colors.borderStrong,
             color: colors.text,
           },
           props.multiline ? styles.multiline : null,
@@ -197,8 +197,8 @@ export function ChipSelector<T extends string>({
               style={[
                 styles.chip,
                 {
-                  borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: active ? colors.primary : colors.surfaceElevated,
+                  borderColor: active ? colors.primary : colors.borderStrong,
+                  backgroundColor: active ? colors.primary : colors.background,
                 },
               ]}
             >

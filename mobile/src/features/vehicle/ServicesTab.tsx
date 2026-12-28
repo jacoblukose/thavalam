@@ -375,7 +375,7 @@ export function ServicesTab({
               <View style={styles.titleWrap}>
                 <Text style={[styles.title, { color: colors.text }]}>{r.title}</Text>
                 {r.resetsInterval === false ? (
-                  <View style={[styles.miscBadge, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+                  <View style={[styles.miscBadge, { backgroundColor: colors.background, borderColor: colors.borderStrong }]}>
                     <Text style={[styles.miscBadgeText, { color: colors.textMuted }]}>Misc</Text>
                   </View>
                 ) : null}
