@@ -94,8 +94,44 @@ export async function pickReceiptFromLibrary(): Promise<UploadFileAsset | null> 
   );
 }
 
+let documentPickInFlight = false;
+
+/**
+ * Guards expo-document-picker against concurrent presentations on iOS
+ * ("Different document picking in progress"), retrying once briefly if a
+ * modal dismissal or prior picker is still winding down.
+ */
+export async function pickDocumentWithLock(
+  options: DocumentPicker.DocumentPickerOptions,
+): Promise<DocumentPicker.DocumentPickerResult | null> {
+  if (documentPickInFlight) return null;
+  documentPickInFlight = true;
+  try {
+    try {
+      return await DocumentPicker.getDocumentAsync(options);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/different document picking in progress/i.test(msg)) {
+        await new Promise((r) => setTimeout(r, 350));
+        try {
+          return await DocumentPicker.getDocumentAsync(options);
+        } catch (retryErr) {
+          const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+          if (/different document picking in progress/i.test(retryMsg)) {
+            return null;
+          }
+          throw retryErr;
+        }
+      }
+      throw err;
+    }
+  } finally {
+    documentPickInFlight = false;
+  }
+}
+
 export async function pickReceiptFile(): Promise<UploadFileAsset | null> {
-  const result = await DocumentPicker.getDocumentAsync({
+  const result = await pickDocumentWithLock({
     type: [
       "application/pdf",
       "image/jpeg",
@@ -106,7 +142,7 @@ export async function pickReceiptFile(): Promise<UploadFileAsset | null> {
     ],
     copyToCacheDirectory: true,
   });
-  if (result.canceled || !result.assets[0]) return null;
+  if (!result || result.canceled || !result.assets[0]) return null;
   const asset = result.assets[0];
   if (isImageAsset(asset.mimeType, asset.name)) {
     return compressImageForUpload(asset.uri, asset.name);

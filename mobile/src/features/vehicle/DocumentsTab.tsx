@@ -34,6 +34,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { getDocExpiryStatus, todayIsoDate } from "@/utils/format";
 import { previewFileAsync } from "../../../modules/quick-look";
 import {
+  pickDocumentWithLock,
   pickReceiptFromSource,
   promptReceiptSource,
   type ReceiptSource,
@@ -240,11 +241,11 @@ export function DocumentsTab({
   };
 
   const pickPdf = async () => {
-    const result = await DocumentPicker.getDocumentAsync({
+    const result = await pickDocumentWithLock({
       type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
       copyToCacheDirectory: true,
     });
-    if (!result.canceled && result.assets[0]) {
+    if (result && !result.canceled && result.assets[0]) {
       const asset = result.assets[0];
       setFile({
         uri: asset.uri,
