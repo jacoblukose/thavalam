@@ -444,15 +444,10 @@ export default function MobileAppPage() {
                         style={{ backgroundColor: P.headerBg, color: P.headerInk }}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <Logo className="size-6 text-white" />
-                              <div className="text-[16.5px] font-medium leading-tight tracking-tight">
-                                Pocket Garage
-                              </div>
-                            </div>
-                            <div className="pg-num mt-0.5 text-[9.5px]" style={{ color: P.headerSub }}>
-                              {vehicles.length} rides · {km(totalKm)} total
+                          <div className="flex items-center gap-1.5">
+                            <Logo className="size-6 text-white" />
+                            <div className="text-[16.5px] font-medium leading-tight tracking-tight">
+                              Pocket Garage
                             </div>
                           </div>
                           <button
@@ -466,10 +461,10 @@ export default function MobileAppPage() {
                         </div>
 
                         <div
-                          className="mt-3.5 grid grid-cols-2 divide-x border-t pt-3"
+                          className="mt-3.5 grid grid-cols-[0.8fr_1.4fr_0.9fr] divide-x border-t pt-3"
                           style={{ borderColor: P.headerLine }}
                         >
-                          <div style={{ borderColor: P.headerLine }}>
+                          <div className="pr-2" style={{ borderColor: P.headerLine }}>
                             <div className="font-mono text-[8.5px] uppercase tracking-[0.06em]" style={{ color: P.headerSub }}>
                               Rides
                             </div>
@@ -477,7 +472,15 @@ export default function MobileAppPage() {
                               {vehicles.length}
                             </div>
                           </div>
-                          <div className="pl-4" style={{ borderColor: P.headerLine }}>
+                          <div className="px-3" style={{ borderColor: P.headerLine }}>
+                            <div className="font-mono text-[8.5px] uppercase tracking-[0.06em]" style={{ color: P.headerSub }}>
+                              Total km
+                            </div>
+                            <div className="pg-num text-[17px] font-medium text-white whitespace-nowrap">
+                              {totalKm.toLocaleString("en-IN")}
+                            </div>
+                          </div>
+                          <div className="pl-3" style={{ borderColor: P.headerLine }}>
                             <div className="font-mono text-[8.5px] uppercase tracking-[0.06em]" style={{ color: P.headerSub }}>
                               Due ≤{expiryWindow}d
                             </div>

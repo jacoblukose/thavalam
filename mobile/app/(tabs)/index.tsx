@@ -14,7 +14,7 @@ import { VehicleFormModal } from "@/features/garage/VehicleFormModal";
 import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
-import { formatKm, getDocExpiryStatus } from "@/utils/format";
+import { getDocExpiryStatus } from "@/utils/format";
 
 export default function GarageScreen() {
   const { colors } = useTheme();
@@ -85,15 +85,10 @@ export default function GarageScreen() {
         <View style={[styles.headerBand, { paddingTop: insets.top + 12 }]}>
           <View style={styles.topRow}>
             <View style={styles.brandGroup}>
-              <View style={{ flex: 1 }}>
-                <View style={styles.brandTitleRow}>
-                  <LogoMark size={24} color={colors.headerInk} />
-                  <Text style={[styles.brandName, { color: colors.headerInk }]} numberOfLines={1}>
-                    Pocket Garage
-                  </Text>
-                </View>
-                <Text style={[styles.brandSub, { color: colors.headerSub }]} numberOfLines={1}>
-                  {vehicles.length} {vehicles.length === 1 ? "ride" : "rides"} · {formatKm(totalKm)} total
+              <View style={styles.brandTitleRow}>
+                <LogoMark size={24} color={colors.headerInk} />
+                <Text style={[styles.brandName, { color: colors.headerInk }]} numberOfLines={1}>
+                  Pocket Garage
                 </Text>
               </View>
             </View>
@@ -114,6 +109,13 @@ export default function GarageScreen() {
             <View style={styles.kpiItem}>
               <Text style={[styles.kpiLabel, { color: colors.headerSub }]}>RIDES</Text>
               <Text style={[styles.kpiValue, { color: colors.headerInk }]}>{vehicles.length}</Text>
+            </View>
+            <View style={[styles.kpiSep, { backgroundColor: colors.headerLine }]} />
+            <View style={[styles.kpiItem, styles.kpiItemWide]}>
+              <Text style={[styles.kpiLabel, { color: colors.headerSub }]}>TOTAL KM</Text>
+              <Text style={[styles.kpiValue, { color: colors.headerInk }]} numberOfLines={1} adjustsFontSizeToFit>
+                {totalKm.toLocaleString("en-IN")}
+              </Text>
             </View>
             <View style={[styles.kpiSep, { backgroundColor: colors.headerLine }]} />
             <Pressable
@@ -242,12 +244,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBold,
     letterSpacing: -0.3,
   },
-  brandSub: {
-    fontSize: 10.5,
-    fontFamily: fonts.mono,
-    marginTop: 1,
-    ...tabularNums,
-  },
   avatarBtn: {
     width: 36,
     height: 36,
@@ -269,10 +265,13 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  kpiItemWide: {
+    flex: 1.45,
+  },
   kpiSep: {
     width: StyleSheet.hairlineWidth,
     height: 32,
-    marginHorizontal: 14,
+    marginHorizontal: 12,
   },
   kpiLabel: {
     fontSize: 9,
