@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { fetchNotifications } from "@/api";
 import { useAuth } from "@/auth/AuthProvider";
@@ -10,6 +11,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { data: notifications = [] } = useQuery({
     queryKey: ["notifications"],
@@ -23,15 +25,34 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
+          position: "absolute",
+          left: 16,
+          right: 16,
+          bottom: Math.max(insets.bottom, 10) + 6,
+          height: 70,
+          paddingTop: 10,
+          paddingBottom: 10,
+          paddingHorizontal: 8,
+          borderRadius: 24,
           backgroundColor: colors.background,
-          borderTopColor: colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          height: 68,
-          paddingTop: 6,
+          borderTopWidth: StyleSheet.hairlineWidth * 1.2,
+          borderWidth: StyleSheet.hairlineWidth * 1.2,
+          borderColor: colors.borderStrong,
+          borderTopColor: colors.borderStrong,
+          shadowColor: "#2B2219",
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.14,
+          shadowRadius: 18,
+          elevation: 10,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
+          borderRadius: 16,
         },
         tabBarLabelStyle: {
           fontFamily: fonts.sansMedium,
           fontSize: 10.5,
+          marginTop: 2,
         },
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
@@ -42,8 +63,7 @@ export default function TabsLayout() {
         options={{
           title: "Garage",
           tabBarIcon: ({ color, focused }) => (
-            <View style={styles.iconSlot}>
-              {focused ? <View style={[styles.activeBar, { backgroundColor: colors.sage }]} /> : null}
+            <View style={[styles.iconSlot, focused && { backgroundColor: colors.sageSoft }]}>
               <TabIcon name="garage" color={typeof color === "string" ? color : colors.text} focused={focused} />
             </View>
           ),
@@ -65,14 +85,13 @@ export default function TabsLayout() {
         options={{
           title: "Alerts",
           tabBarIcon: ({ color, focused }) => (
-            <View style={styles.iconSlot}>
-              {focused ? <View style={[styles.activeBar, { backgroundColor: colors.sage }]} /> : null}
+            <View style={[styles.iconSlot, focused && { backgroundColor: colors.sageSoft }]}>
               <TabIcon
                 name="alerts"
                 color={typeof color === "string" ? color : colors.text}
                 focused={focused}
                 showDot={hasUnread}
-                dotColor={colors.apricot}
+                dotColor={colors.expiryText}
               />
             </View>
           ),
@@ -83,8 +102,7 @@ export default function TabsLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ color, focused }) => (
-            <View style={styles.iconSlot}>
-              {focused ? <View style={[styles.activeBar, { backgroundColor: colors.sage }]} /> : null}
+            <View style={[styles.iconSlot, focused && { backgroundColor: colors.sageSoft }]}>
               <TabIcon name="profile" color={typeof color === "string" ? color : colors.text} focused={focused} />
             </View>
           ),
@@ -99,19 +117,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     width: 44,
-    paddingTop: 2,
-  },
-  activeBar: {
-    position: "absolute",
-    top: -10,
-    width: 24,
-    height: 2,
-    borderRadius: 1,
+    height: 30,
+    borderRadius: 15,
   },
   scanBtn: {
-    width: 44,
+    width: 46,
     height: 32,
-    borderRadius: 9,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },

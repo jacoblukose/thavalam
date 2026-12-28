@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     marginTop: -20,
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 32,
+    paddingBottom: 118,
     gap: 14,
   },
   actions: { flexDirection: "row", gap: 8 },

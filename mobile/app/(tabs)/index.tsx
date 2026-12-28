@@ -195,48 +195,6 @@ export default function GarageScreen() {
               ))}
             </View>
           )}
-
-          {vehicles.length > 0 ? (
-            <View style={styles.quickLog}>
-              <Text style={[styles.sectionEyebrow, { color: colors.textMuted }]}>QUICK LOG</Text>
-              <View style={styles.quickRow}>
-                <Pressable
-                  onPress={() => {
-                    triggerLightHaptic();
-                    router.push({
-                      pathname: "/vehicle/[id]",
-                      params: { id: vehicles[0].id, tab: "fuel" },
-                    });
-                  }}
-                  style={({ pressed }) => [
-                    styles.quickBtn,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: colors.borderStrong,
-                      borderWidth: StyleSheet.hairlineWidth * 1.5,
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.quickBtnText, { color: colors.text }]}>+ Fuel fill-up</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    triggerLightHaptic();
-                    router.push("/(tabs)/scan");
-                  }}
-                  style={({ pressed }) => [
-                    styles.quickBtn,
-                    { backgroundColor: colors.primary, opacity: pressed ? 0.82 : 1 },
-                  ]}
-                >
-                  <Text style={[styles.quickBtnText, { color: colors.primaryText }]}>
-                    Scan receipt
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
         </View>
       </ScrollView>
 
@@ -326,7 +284,7 @@ const styles = StyleSheet.create({
     marginTop: -20,
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 28,
+    paddingBottom: 118,
     gap: 14,
   },
   handle: {

@@ -141,9 +141,9 @@ const P = {
   tint: "#F1ECE2",
   sageSoft: "#EDF1E1",
   sageSoftBorder: "#CFD9B5",
-  alertBg: "rgba(196, 69, 54, 0.08)",
-  alertBorder: "rgba(196, 69, 54, 0.28)",
-  expiryText: "#B43B2C",
+  alertBg: "rgba(210, 48, 38, 0.14)",
+  alertBorder: "rgba(210, 48, 38, 0.44)",
+  expiryText: "#A9261E",
   barNeutral: "#8E8373",
   line: "#E4DDD0",
   lineStrong: "#D2C9B8",
@@ -601,31 +601,6 @@ export default function MobileAppPage() {
                               </button>
                             );
                           })}
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMiniTab("fuel");
-                              setScreen("vehicle");
-                            }}
-                            className="h-9 rounded-md border text-[11.5px] font-medium cursor-pointer"
-                            style={{ backgroundColor: P.bg, borderColor: P.lineStrong, color: P.ink }}
-                          >
-                            + Fuel fill-up
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSavedNotice(false);
-                              setScreen("scan");
-                            }}
-                            className="h-9 rounded-md text-[11.5px] font-medium cursor-pointer"
-                            style={{ backgroundColor: P.honey, color: P.ink }}
-                          >
-                            Scan receipt
-                          </button>
                         </div>
                       </div>
                     </motion.div>
@@ -1119,21 +1094,23 @@ export default function MobileAppPage() {
                 </AnimatePresence>
               </div>
 
-              {/* Balanced thin-icon bottom tab bar */}
+              {/* Floating thin-icon bottom tab bar */}
               <div
-                className="absolute inset-x-0 bottom-0 flex h-[66px] items-center justify-around border-t px-2 pb-1.5"
-                style={{ backgroundColor: P.bg, borderColor: P.line }}
+                className="absolute inset-x-3.5 bottom-3 flex h-[62px] items-center justify-around rounded-[20px] border px-2 shadow-lg"
+                style={{ backgroundColor: P.bg, borderColor: P.lineStrong }}
               >
                 <button
                   type="button"
                   onClick={() => setScreen("garage")}
-                  className="relative flex flex-1 flex-col items-center gap-1 pt-1 text-[9.5px] cursor-pointer"
+                  className="flex flex-1 flex-col items-center gap-0.5 text-[9.5px] cursor-pointer"
                   style={{ color: screen === "garage" || screen === "vehicle" ? P.ink : P.inkMute }}
                 >
-                  {(screen === "garage" || screen === "vehicle") && (
-                    <span className="absolute -top-[5px] h-[2px] w-6 rounded-full" style={{ backgroundColor: P.sage }} />
-                  )}
-                  <Home className="size-4.5" strokeWidth={1.35} />
+                  <span
+                    className="grid h-7 w-10 place-items-center rounded-full"
+                    style={{ backgroundColor: screen === "garage" || screen === "vehicle" ? P.sageSoft : "transparent" }}
+                  >
+                    <Home className="size-4" strokeWidth={1.35} />
+                  </span>
                   Garage
                 </button>
 
@@ -1144,11 +1121,11 @@ export default function MobileAppPage() {
                     setScreen("scan");
                   }}
                   aria-label="Scan receipt"
-                  className="flex flex-1 flex-col items-center gap-1 cursor-pointer"
+                  className="flex flex-1 flex-col items-center gap-0.5 cursor-pointer"
                   style={{ color: screen === "scan" ? P.ink : P.inkSec }}
                 >
                   <span
-                    className="grid h-8 w-11 place-items-center rounded-lg"
+                    className="grid h-7 w-10 place-items-center rounded-lg"
                     style={{ backgroundColor: P.honey, color: P.ink }}
                   >
                     <ScanLine className="size-4" strokeWidth={1.5} />
@@ -1159,18 +1136,18 @@ export default function MobileAppPage() {
                 <button
                   type="button"
                   onClick={() => setScreen("alerts")}
-                  className="relative flex flex-1 flex-col items-center gap-1 pt-1 text-[9.5px] cursor-pointer"
+                  className="flex flex-1 flex-col items-center gap-0.5 text-[9.5px] cursor-pointer"
                   style={{ color: screen === "alerts" ? P.ink : P.inkMute }}
                 >
-                  {screen === "alerts" && (
-                    <span className="absolute -top-[5px] h-[2px] w-6 rounded-full" style={{ backgroundColor: P.sage }} />
-                  )}
-                  <span className="relative">
-                    <Bell className="size-4.5" strokeWidth={1.35} />
+                  <span
+                    className="relative grid h-7 w-10 place-items-center rounded-full"
+                    style={{ backgroundColor: screen === "alerts" ? P.sageSoft : "transparent" }}
+                  >
+                    <Bell className="size-4" strokeWidth={1.35} />
                     {alerts.length > 0 && (
                       <span
-                        className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full"
-                        style={{ backgroundColor: P.apricot }}
+                        className="absolute right-2.5 top-1 size-1.5 rounded-full"
+                        style={{ backgroundColor: P.expiryText }}
                       />
                     )}
                   </span>
@@ -1180,13 +1157,15 @@ export default function MobileAppPage() {
                 <button
                   type="button"
                   onClick={() => setScreen("profile")}
-                  className="relative flex flex-1 flex-col items-center gap-1 pt-1 text-[9.5px] cursor-pointer"
+                  className="flex flex-1 flex-col items-center gap-0.5 text-[9.5px] cursor-pointer"
                   style={{ color: screen === "profile" ? P.ink : P.inkMute }}
                 >
-                  {screen === "profile" && (
-                    <span className="absolute -top-[5px] h-[2px] w-6 rounded-full" style={{ backgroundColor: P.sage }} />
-                  )}
-                  <User className="size-4.5" strokeWidth={1.35} />
+                  <span
+                    className="grid h-7 w-10 place-items-center rounded-full"
+                    style={{ backgroundColor: screen === "profile" ? P.sageSoft : "transparent" }}
+                  >
+                    <User className="size-4" strokeWidth={1.35} />
+                  </span>
                   Profile
                 </button>
               </div>
