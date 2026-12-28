@@ -179,7 +179,7 @@ export default function GarageScreen() {
               onAction={() => setModalOpen(true)}
             />
           ) : (
-            <View style={[styles.list, { borderTopColor: colors.border }]}>
+            <View style={styles.list}>
               {vehicles.map((v) => (
                 <VehicleCard
                   key={v.id}
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemiBold,
   },
   list: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
   quickLog: {
     marginTop: 8,

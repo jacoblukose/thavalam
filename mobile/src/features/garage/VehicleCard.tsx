@@ -77,17 +77,12 @@ export function VehicleCard({
           ? {
               backgroundColor: "rgba(210, 48, 38, 0.06)",
               borderColor: colors.expiryOverlayBorder,
-              borderWidth: 1,
-              borderRadius: 12,
-              marginHorizontal: -10,
-              paddingHorizontal: 10,
-              marginVertical: 6,
             }
           : {
-              borderBottomColor: colors.border,
-              borderBottomWidth: StyleSheet.hairlineWidth,
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.borderStrong,
             },
-        { opacity: pressed ? 0.72 : 1 },
+        { opacity: pressed ? 0.78 : 1 },
       ]}
     >
       <View style={styles.topRow}>
@@ -95,7 +90,7 @@ export function VehicleCard({
           style={[
             styles.iconWrap,
             {
-              backgroundColor: colors.surfaceElevated,
+              backgroundColor: colors.background,
               borderColor: colors.border,
               borderWidth: StyleSheet.hairlineWidth,
             },
@@ -110,7 +105,7 @@ export function VehicleCard({
               {vehicle.nickname}
             </Text>
             {!isOwner ? (
-              <Text style={[styles.tag, { color: colors.textMuted, backgroundColor: colors.surfaceElevated }]}>
+              <Text style={[styles.tag, { color: colors.textMuted, backgroundColor: colors.background }]}>
                 Shared
               </Text>
             ) : null}
@@ -123,7 +118,7 @@ export function VehicleCard({
         <Icon name="chevronRight" size={14} color={colors.textMuted} />
       </View>
 
-      <View style={[styles.progressTrack, { backgroundColor: colors.surfaceElevated }]}>
+      <View style={[styles.progressTrack, { backgroundColor: colors.background }]}>
         {!schedule.needsPurchaseDate ? (
           <View
             style={[
@@ -183,8 +178,8 @@ export function VehicleCard({
               style={[
                 styles.docPill,
                 {
-                  backgroundColor: pill.urgent ? colors.expiryOverlayBg : colors.surfaceElevated,
-                  borderColor: pill.urgent ? colors.expiryOverlayBorder : colors.border,
+                  backgroundColor: pill.urgent ? colors.expiryOverlayBg : colors.background,
+                  borderColor: pill.urgent ? colors.expiryOverlayBorder : colors.borderStrong,
                 },
               ]}
             >
@@ -208,6 +203,9 @@ export function VehicleCard({
 const styles = StyleSheet.create({
   row: {
     paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
     gap: 10,
   },
   topRow: {

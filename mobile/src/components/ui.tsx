@@ -53,10 +53,17 @@ export function AttachmentPill({
         {
           borderColor: colors.sageSoftBorder,
           backgroundColor: colors.sageSoft,
-          opacity: pressed || loading ? 0.7 : 1,
+          opacity: pressed || loading ? 0.78 : 1,
         },
       ]}
     >
+      {loading ? (
+        <ActivityIndicator
+          size="small"
+          color={colors.sageText}
+          style={styles.attachmentSpinner}
+        />
+      ) : null}
       <Text style={[styles.attachmentPillText, { color: colors.sageText }]} numberOfLines={1}>
         {loading ? loadingLabel : label}
       </Text>
@@ -834,15 +841,24 @@ const styles = StyleSheet.create({
   },
   attachmentPill: {
     alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     marginTop: 2,
     maxWidth: "100%",
+  },
+  attachmentSpinner: {
+    transform: [{ scale: 0.72 }],
+    width: 14,
+    height: 14,
   },
   attachmentPillText: {
     fontSize: 12,
     fontFamily: fonts.sansMedium,
+    flexShrink: 1,
   },
 });
