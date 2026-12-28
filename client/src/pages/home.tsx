@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -38,9 +38,17 @@ export default function Home() {
     mode: "signin",
   });
   const [activeSection, setActiveSection] = useState<"home" | "features" | "how-it-works">("home");
+  const scrollLockUntilRef = useRef(0);
 
   useEffect(() => {
+    const hash = window.location.hash.replace("#", "");
+    if (hash !== "features" && hash !== "how-it-works") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      setActiveSection("home");
+    }
+
     const updateActiveSection = () => {
+      if (Date.now() < scrollLockUntilRef.current) return;
       const scrollY = window.scrollY;
       const howEl = document.getElementById("how-it-works");
       const featuresEl = document.getElementById("features");
@@ -55,13 +63,13 @@ export default function Home() {
       }
     };
 
-    updateActiveSection();
     window.addEventListener("scroll", updateActiveSection, { passive: true });
     return () => window.removeEventListener("scroll", updateActiveSection);
   }, []);
 
   function scrollToSection(section: "home" | "features" | "how-it-works") {
     setActiveSection(section);
+    scrollLockUntilRef.current = Date.now() + 700;
     if (section === "home") {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;

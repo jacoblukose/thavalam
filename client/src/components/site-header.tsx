@@ -35,6 +35,7 @@ export function SiteHeader({
       return;
     }
     if (section === "home") {
+      window.scrollTo({ top: 0, behavior: "auto" });
       navigate("/");
       return;
     }
@@ -42,7 +43,7 @@ export function SiteHeader({
     window.setTimeout(() => {
       const el = document.getElementById(section);
       if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 120);
+    }, 80);
   }
 
   const activeHomeTab: HomeSection | null = isHome ? (activeSection ?? "home") : null;
