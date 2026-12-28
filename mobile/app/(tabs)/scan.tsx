@@ -534,7 +534,7 @@ function SummaryRow({
 }: {
   label: string;
   value: string;
-  colors: { text: string; textMuted: string; primary: string };
+  colors: { text: string; textMuted: string; sageText: string };
   mono?: boolean;
   accent?: boolean;
 }) {
@@ -545,7 +545,7 @@ function SummaryRow({
         style={[
           styles.summaryValue,
           {
-            color: accent ? colors.primary : colors.text,
+            color: accent ? colors.sageText : colors.text,
             fontFamily: mono ? fonts.monoMedium : fonts.sansSemiBold,
           },
           mono ? tabularNums : null,

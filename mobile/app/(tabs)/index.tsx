@@ -66,11 +66,6 @@ export default function GarageScreen() {
   }, [allDocs, vehicles, windowDays]);
 
   const refreshing = vehiclesQuery.isRefetching || docsQuery.isRefetching;
-  const initials = (user?.alias || user?.name || "PG")
-    .split(" ")
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || "")
-    .join("");
 
   const onRefresh = () => {
     void vehiclesQuery.refetch();
@@ -97,17 +92,6 @@ export default function GarageScreen() {
                 </Text>
               </View>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open profile"
-              onPress={() => router.push("/(tabs)/profile")}
-              style={({ pressed }) => [
-                styles.avatarBtn,
-                { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 },
-              ]}
-            >
-              <Text style={[styles.avatarText, { color: colors.primaryText }]}>{initials}</Text>
-            </Pressable>
           </View>
 
           <View style={[styles.kpiBand, { borderTopColor: colors.headerLine }]}>
@@ -256,17 +240,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontFamily: fonts.displayBold,
     letterSpacing: -0.3,
-  },
-  avatarBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    fontSize: 12,
-    fontFamily: fonts.sansSemiBold,
   },
   kpiBand: {
     flexDirection: "row",

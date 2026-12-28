@@ -122,20 +122,22 @@ export function Badge({
   tone?: "neutral" | "primary" | "success" | "warning" | "danger";
 }) {
   const { colors } = useTheme();
-  const color =
-    tone === "primary"
-      ? colors.primary
-      : tone === "success"
-        ? colors.success
-        : tone === "warning"
-          ? colors.warning
-          : tone === "danger"
-            ? colors.danger
-            : colors.textMuted;
+  const isPrimary = tone === "primary";
+  const borderColor = isPrimary
+    ? colors.primary
+    : tone === "success"
+      ? colors.success
+      : tone === "warning"
+        ? colors.warning
+        : tone === "danger"
+          ? colors.danger
+          : colors.textMuted;
+  const bg = isPrimary ? colors.primarySoft : `${borderColor}1F`;
+  const fg = isPrimary ? colors.primaryText : borderColor;
 
   return (
-    <View style={[styles.badge, { borderColor: color, backgroundColor: `${color}1F` }]}>
-      <Text style={[styles.badgeText, { color }]}>{label}</Text>
+    <View style={[styles.badge, { borderColor, backgroundColor: bg }]}>
+      <Text style={[styles.badgeText, { color: fg }]}>{label}</Text>
     </View>
   );
 }
@@ -196,14 +198,14 @@ export function ChipSelector<T extends string>({
                 styles.chip,
                 {
                   borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: active ? `${colors.primary}22` : colors.surfaceElevated,
+                  backgroundColor: active ? colors.primary : colors.surfaceElevated,
                 },
               ]}
             >
               <Text
                 style={[
                   styles.chipText,
-                  { color: active ? colors.primary : colors.text },
+                  { color: active ? colors.primaryText : colors.text },
                 ]}
               >
                 {opt.label}
@@ -526,7 +528,7 @@ export function SelectRow<T extends string>({
                     style={[
                       styles.optionLabel,
                       {
-                        color: active ? colors.primary : colors.text,
+                        color: active ? colors.sageText : colors.text,
                         fontFamily: active ? fonts.sansSemiBold : fonts.sansMedium,
                       },
                     ]}
