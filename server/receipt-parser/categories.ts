@@ -5,6 +5,7 @@ import {
   type ParseCategory,
   type ParsedDocumentFields,
   type ParsedFuelFields,
+  type ParsedOdometerFields,
   type ParsedServiceFields,
 } from "./types";
 
@@ -285,11 +286,63 @@ function makeDocumentSpec<C extends "insurance" | "pollution">(
 export const insuranceParserSpec = makeDocumentSpec("insurance", INSURANCE_PROMPT);
 export const pollutionParserSpec = makeDocumentSpec("pollution", POLLUTION_PROMPT);
 
+// ---------------------------------------------------------------------------
+// Dashboard / odometer photo
+// ---------------------------------------------------------------------------
+
+const rawOdometerResponseSchema = z.object({
+  odometerKm: z.union([z.number(), z.string()]).nullable().optional(),
+  notes: z.string().nullable().optional(),
+  warnings: z.array(z.string()).optional(),
+});
+
+const ODOMETER_PROMPT = `You extract the MAIN total odometer reading from a vehicle dashboard / instrument cluster photo.
+Return ONLY valid JSON with these keys (use null when not clearly visible):
+{
+  "odometerKm": integer_total_odometer_km_or_null,
+  "notes": "short extra detail such as unit shown (km vs mi) or cluster note or null (max 200 chars)",
+  "warnings": ["short uncertainty notes if blurry, glare, or trip meter could be confused"]
+}
+Rules:
+- Read ONLY the lifetime total odometer (ODO), NOT trip meters (Trip A / Trip B), range, speed, or time.
+- If the reading is shown in miles, do NOT silently guess conversion — note it in warnings and return null unless km is shown.
+- Drop fractional tenths of a km (return whole integer km).
+- Never guess missing digits; return null if unclear.
+- ${UNTRUSTED_INPUT_GUARD}`;
+
+export const odometerParserSpec: CategoryParserSpec<"odometer"> = {
+  category: "odometer",
+  prompt: ODOMETER_PROMPT,
+  normalize(raw: unknown): { fields: ParsedOdometerFields; warnings: string[] } {
+    const parsed = rawOdometerResponseSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ReceiptParseError("Model returned invalid odometer schema", 502);
+    }
+
+    const data = parsed.data;
+    const warnings = normalizeWarnings(data.warnings);
+    const odoNum = toBoundedNumber(data.odometerKm, MAX_ODOMETER_KM, warnings, "odometer reading");
+    const odoKm = odoNum !== null && odoNum > 0 ? Math.round(odoNum) : null;
+    if (odoKm === null) {
+      pushWarning(warnings, "Odometer reading not clearly detected — please enter it manually.");
+    }
+
+    return {
+      fields: {
+        odoKm,
+        notes: normalizeText(data.notes, 200),
+      },
+      warnings: warnings.slice(0, MAX_WARNINGS),
+    };
+  },
+};
+
 export const CATEGORY_PARSER_SPECS: { [C in ParseCategory]: CategoryParserSpec<C> } = {
   fuel: fuelParserSpec,
   service: serviceParserSpec,
   insurance: insuranceParserSpec,
   pollution: pollutionParserSpec,
+  odometer: odometerParserSpec,
 };
 
 export function getCategoryParserSpec<C extends ParseCategory>(

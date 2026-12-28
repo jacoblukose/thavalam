@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { usePushNotifications } from "@/notifications/usePushNotifications";
 import { ExpiryWindowProvider } from "@/settings/ExpiryWindowProvider";
+import { ReceiptSourceHost } from "@/utils/receiptPicker";
 import { fonts } from "@/theme/fonts";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 
@@ -94,6 +95,7 @@ function RootNavigator() {
         <Stack.Screen
           name="vehicle/[id]"
           options={{
+            headerShown: false,
             title: "Vehicle",
             headerBackTitle: "Garage",
           }}
@@ -112,6 +114,7 @@ export default function RootLayout() {
             <ExpiryWindowProvider>
               <AuthProvider>
                 <RootNavigator />
+                <ReceiptSourceHost />
               </AuthProvider>
             </ExpiryWindowProvider>
           </ThemeProvider>

@@ -49,7 +49,11 @@ export function ServicesTab({
   const [scanning, setScanning] = useState(false);
   const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["services", vehicleId] });
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["services", vehicleId] });
+    void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+    void queryClient.invalidateQueries({ queryKey: ["vehicle", vehicleId] });
+  };
 
   const saveMut = useMutation({
     mutationFn: async () => {

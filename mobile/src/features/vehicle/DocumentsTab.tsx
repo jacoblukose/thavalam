@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ActionSheetIOS, Alert, Platform, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
@@ -16,6 +16,7 @@ import type { DocumentType, UploadFileAsset, VehicleDocument } from "@/api/types
 import { DateField } from "@/components/DateField";
 import { ReceiptAutoFillBanner, type AutoFillSummary } from "@/components/ReceiptAutoFillBanner";
 import {
+  ActionSheetModal,
   Badge,
   Button,
   Card,
@@ -66,6 +67,7 @@ export function DocumentsTab({
   const [error, setError] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [scanTypePickerOpen, setScanTypePickerOpen] = useState(false);
   const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
 
   const invalidate = () => {
@@ -184,39 +186,16 @@ export function DocumentsTab({
     }
   };
 
-  const promptScanDocumentType = () => {
-    const pickSource = (targetType: DocumentType) => {
-      const title =
-        targetType === "puc"
-          ? "Scan PUC Certificate (max 10 MB)"
-          : "Scan Insurance Policy (max 10 MB)";
-      promptReceiptSource((src) => void handleScanDocument(targetType, src), title);
-    };
+  const pickScanSource = (targetType: DocumentType) => {
+    const title =
+      targetType === "puc"
+        ? "Scan PUC Certificate (max 10 MB)"
+        : "Scan Insurance Policy (max 10 MB)";
+    promptReceiptSource((src) => void handleScanDocument(targetType, src), title);
+  };
 
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          title: "Scan Document to Auto-fill",
-          options: ["Insurance Policy", "PUC Certificate", "Cancel"],
-          cancelButtonIndex: 2,
-        },
-        (idx) => {
-          if (idx === 0) pickSource("insurance");
-          else if (idx === 1) pickSource("puc");
-        },
-      );
-    } else {
-      Alert.alert(
-        "Scan Document to Auto-fill",
-        "Select document type",
-        [
-          { text: "Insurance Policy", onPress: () => pickSource("insurance") },
-          { text: "PUC Certificate", onPress: () => pickSource("puc") },
-          { text: "Cancel", style: "cancel" },
-        ],
-        { cancelable: true },
-      );
-    }
+  const promptScanDocumentType = () => {
+    setScanTypePickerOpen(true);
   };
 
   const pickFromCamera = async () => {
@@ -471,6 +450,23 @@ export function DocumentsTab({
           loading={saveMut.isPending}
         />
       </ModalSheet>
+
+      <ActionSheetModal
+        visible={scanTypePickerOpen}
+        title="Scan Document to Auto-fill"
+        subtitle="Select document type"
+        onClose={() => setScanTypePickerOpen(false)}
+        options={[
+          {
+            label: "Insurance Policy",
+            onPress: () => pickScanSource("insurance"),
+          },
+          {
+            label: "PUC Certificate",
+            onPress: () => pickScanSource("puc"),
+          },
+        ]}
+      />
     </View>
   );
 }

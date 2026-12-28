@@ -96,6 +96,32 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+export function shouldAdvanceOdometer(
+  currentOdoKm: number | null | undefined,
+  incomingOdoKm: number | null | undefined,
+): boolean {
+  return (
+    typeof incomingOdoKm === "number" &&
+    Number.isFinite(incomingOdoKm) &&
+    incomingOdoKm > 0 &&
+    incomingOdoKm > (currentOdoKm ?? 0)
+  );
+}
+
+async function advanceVehicleOdometerIfHigher(
+  vehicleId: string,
+  userId: string,
+  incomingOdoKm: number | null | undefined,
+): Promise<void> {
+  if (typeof incomingOdoKm !== "number" || !Number.isFinite(incomingOdoKm) || incomingOdoKm <= 0) {
+    return;
+  }
+  const vehicle = await storage.getVehicle(vehicleId, userId);
+  if (vehicle && shouldAdvanceOdometer(vehicle.odoKm, incomingOdoKm)) {
+    await storage.updateVehicle(vehicleId, userId, { odoKm: Math.round(incomingOdoKm) });
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -260,6 +286,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
       const record = await storage.createServiceRecord(result.data);
+      await advanceVehicleOdometerIfHigher(req.params.vehicleId, req.user!.id, record.odometerKm);
       res.status(201).json(record);
     } catch (error) {
       console.error("Error creating service record:", error);
@@ -280,6 +307,7 @@ export async function registerRoutes(
       if (!record) {
         return res.status(404).json({ error: "Service record not found" });
       }
+      await advanceVehicleOdometerIfHigher(req.params.vehicleId, req.user!.id, result.data.odometerKm);
       res.json(record);
     } catch (error) {
       console.error("Error updating service record:", error);
@@ -648,6 +676,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
       const log = await storage.createFuelLog(result.data);
+      await advanceVehicleOdometerIfHigher(req.params.vehicleId, req.user!.id, log.odoKm);
       res.status(201).json(log);
     } catch (error) {
       console.error("Error creating fuel log:", error);
@@ -668,6 +697,7 @@ export async function registerRoutes(
       if (!log) {
         return res.status(404).json({ error: "Fuel log not found" });
       }
+      await advanceVehicleOdometerIfHigher(req.params.vehicleId, req.user!.id, result.data.odoKm);
       res.json(log);
     } catch (error) {
       console.error("Error updating fuel log:", error);

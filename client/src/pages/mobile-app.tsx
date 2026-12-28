@@ -12,16 +12,15 @@ import {
   ChevronRight,
   FileText,
   Fuel,
-  Home,
   ScanLine,
   ShieldCheck,
   User,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
-import { NotificationBell } from "@/components/notification-bell";
-import { UserMenu } from "@/components/user-menu";
+import { SiteHeader } from "@/components/site-header";
 import { fetchAllDocuments, fetchCurrentUser, fetchVehicles } from "@/lib/api";
 
 type PhoneScreen = "garage" | "vehicle" | "scan" | "alerts" | "profile";
@@ -37,6 +36,25 @@ interface PhoneVehicle {
   nextServiceKm: number;
   fuelType: string;
   isBike: boolean;
+  insuranceDays?: number | null;
+  pucDays?: number | null;
+}
+
+function SimpleHomeIcon({ className, strokeWidth = 1.5 }: { className?: string; strokeWidth?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3 10.2 12 3l9 7.2V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
 }
 
 const DEMO_VEHICLES: PhoneVehicle[] = [
@@ -50,6 +68,8 @@ const DEMO_VEHICLES: PhoneVehicle[] = [
     nextServiceKm: 15000,
     fuelType: "Petrol",
     isBike: true,
+    insuranceDays: 142,
+    pucDays: 9,
   },
   {
     id: "indie",
@@ -61,6 +81,8 @@ const DEMO_VEHICLES: PhoneVehicle[] = [
     nextServiceKm: 10000,
     fuelType: "Electric",
     isBike: true,
+    insuranceDays: 298,
+    pucDays: null,
   },
   {
     id: "polo",
@@ -72,6 +94,8 @@ const DEMO_VEHICLES: PhoneVehicle[] = [
     nextServiceKm: 40000,
     fuelType: "Petrol",
     isBike: false,
+    insuranceDays: 84,
+    pucDays: 52,
   },
 ];
 
@@ -141,9 +165,9 @@ const P = {
   tint: "#F1ECE2",
   sageSoft: "#EDF1E1",
   sageSoftBorder: "#CFD9B5",
-  alertBg: "rgba(196, 69, 54, 0.08)",
-  alertBorder: "rgba(196, 69, 54, 0.28)",
-  expiryText: "#B43B2C",
+  alertBg: "rgba(210, 48, 38, 0.14)",
+  alertBorder: "rgba(210, 48, 38, 0.44)",
+  expiryText: "#A9261E",
   barNeutral: "#8E8373",
   line: "#E4DDD0",
   lineStrong: "#D2C9B8",
@@ -165,6 +189,7 @@ function km(n: number) {
 
 export default function MobileAppPage() {
   const [screen, setScreen] = useState<PhoneScreen>("garage");
+  const [bumpTab, setBumpTab] = useState<"garage" | "scan" | "alerts" | "profile">("scan");
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [miniTab, setMiniTab] = useState<VehicleMiniTab>("service");
   const [alerts, setAlerts] = useState(INITIAL_ALERTS);
@@ -201,6 +226,13 @@ export default function MobileAppPage() {
           /(bike|enfield|gt\s*650|duke|ktm|cb\d|scooter|activa|ather|indie|river|vespa|yamaha|pulsar|apache|twin)/.test(
             lower,
           );
+        const vDocs = liveDocs.filter((doc) => doc.vehicleId === v.id);
+        const latestDays = (type: string) => {
+          const matches = vDocs.filter((doc) => doc.type === type);
+          if (matches.length === 0) return null;
+          const latest = matches.reduce((a, b) => (b.expiryDate > a.expiryDate ? b : a));
+          return Math.ceil((new Date(`${latest.expiryDate}T00:00:00`).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        };
         return {
           id: v.id,
           nickname: v.nickname,
@@ -211,11 +243,13 @@ export default function MobileAppPage() {
           nextServiceKm: v.nextServiceKm,
           fuelType: v.fuelType.charAt(0).toUpperCase() + v.fuelType.slice(1),
           isBike,
+          insuranceDays: latestDays("insurance"),
+          pucDays: latestDays("puc"),
         };
       });
     }
     return DEMO_VEHICLES;
-  }, [liveVehicles]);
+  }, [liveVehicles, liveDocs]);
 
   const activeVehicle = vehicles.find((v) => v.id === selectedVehicleId) ?? vehicles[0];
   const totalKm = vehicles.reduce((sum, v) => sum + v.odoKm, 0);
@@ -246,56 +280,10 @@ export default function MobileAppPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <SiteHeader />
+
       {/* Full-bleed Sage Top Bar */}
       <div className="pg-sage-band pb-10">
-        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
-          <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
-            <Link
-              href="/"
-              className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Logo className="size-5 text-white" />
-              <span className="rg-title text-[15px] font-medium tracking-tight">
-                Pocket Garage
-              </span>
-            </Link>
-
-            <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
-              <Link href="/" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Home
-              </Link>
-              <Link href="/garage" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Garage
-              </Link>
-              <Link
-                href="/mobile"
-                className="relative py-4 text-white font-medium whitespace-nowrap shrink-0"
-              >
-                Mobile app
-                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
-              </Link>
-              <Link href="/profile" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Profile
-              </Link>
-            </nav>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              {user && <NotificationBell />}
-              {user ? (
-                <div className="text-white [&_button]:text-white">
-                  <UserMenu />
-                </div>
-              ) : (
-                <a href="/api/auth/google">
-                  <Button className="h-8 rounded-md bg-[#FEC868] px-4 text-[12px] font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer whitespace-nowrap shrink-0">
-                    Sign in
-                  </Button>
-                </a>
-              )}
-            </div>
-          </div>
-        </header>
-
         <section className="mx-auto max-w-6xl px-5 pt-9 pb-2 sm:px-8">
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FEC868]">
             Companion iOS &amp; Android App
@@ -425,7 +413,7 @@ export default function MobileAppPage() {
               </div>
 
               {/* Active phone screen */}
-              <div className="relative flex-1 overflow-y-auto pb-[72px]">
+              <div className="relative flex-1 overflow-y-auto pb-6">
                 <AnimatePresence mode="wait">
                   {screen === "garage" && (
                     <motion.div
@@ -441,15 +429,10 @@ export default function MobileAppPage() {
                         style={{ backgroundColor: P.headerBg, color: P.headerInk }}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <Logo className="size-4.5 text-white" />
-                            <div>
-                              <div className="text-[16px] font-medium leading-tight tracking-tight">
-                                Pocket Garage
-                              </div>
-                              <div className="pg-num text-[9.5px]" style={{ color: P.headerSub }}>
-                                {vehicles.length} rides · {km(totalKm)} total
-                              </div>
+                          <div className="flex items-center gap-1.5">
+                            <Logo className="size-6 text-white" />
+                            <div className="text-[16.5px] font-medium leading-tight tracking-tight">
+                              Pocket Garage
                             </div>
                           </div>
                           <button
@@ -463,10 +446,10 @@ export default function MobileAppPage() {
                         </div>
 
                         <div
-                          className="mt-3.5 grid grid-cols-2 divide-x border-t pt-3"
+                          className="mt-3.5 grid grid-cols-[0.8fr_1.4fr_0.9fr] divide-x border-t pt-3"
                           style={{ borderColor: P.headerLine }}
                         >
-                          <div style={{ borderColor: P.headerLine }}>
+                          <div className="pr-2" style={{ borderColor: P.headerLine }}>
                             <div className="font-mono text-[8.5px] uppercase tracking-[0.06em]" style={{ color: P.headerSub }}>
                               Rides
                             </div>
@@ -474,7 +457,15 @@ export default function MobileAppPage() {
                               {vehicles.length}
                             </div>
                           </div>
-                          <div className="pl-4" style={{ borderColor: P.headerLine }}>
+                          <div className="px-3" style={{ borderColor: P.headerLine }}>
+                            <div className="font-mono text-[8.5px] uppercase tracking-[0.06em]" style={{ color: P.headerSub }}>
+                              Total km
+                            </div>
+                            <div className="pg-num text-[17px] font-medium text-white whitespace-nowrap">
+                              {totalKm.toLocaleString("en-IN")}
+                            </div>
+                          </div>
+                          <div className="pl-3" style={{ borderColor: P.headerLine }}>
                             <div className="font-mono text-[8.5px] uppercase tracking-[0.06em]" style={{ color: P.headerSub }}>
                               Due ≤{expiryWindow}d
                             </div>
@@ -515,12 +506,15 @@ export default function MobileAppPage() {
                           </button>
                         )}
 
-                        <div className="mb-1 flex items-center justify-between">
+                        <div className="mb-1.5 flex items-center justify-between">
                           <span className="font-mono text-[9px] uppercase tracking-[0.08em]" style={{ color: P.inkMute }}>
                             Vehicles
                           </span>
-                          <span className="text-[11px] font-medium" style={{ color: P.sageText }}>
-                            Tap to inspect
+                          <span
+                            className="rounded-[7px] px-2.5 py-1 text-[10.5px] font-semibold"
+                            style={{ backgroundColor: P.honey, color: P.ink }}
+                          >
+                            + Add
                           </span>
                         </div>
 
@@ -528,8 +522,13 @@ export default function MobileAppPage() {
                           {vehicles.map((v) => {
                             const span = Math.max(1, v.nextServiceKm - v.lastServiceKm);
                             const pct = Math.min(100, Math.max(4, Math.round(((v.odoKm - v.lastServiceKm) / span) * 100)));
-                            const remaining = Math.max(0, v.nextServiceKm - v.odoKm);
-                            const isExpiring = remaining <= 800;
+                            const remaining = v.nextServiceKm - v.odoKm;
+                            const isOverdue = remaining <= 0;
+                            const insUrgent = v.insuranceDays != null && v.insuranceDays <= expiryWindow;
+                            const pucUrgent = v.pucDays != null && v.pucDays <= expiryWindow;
+                            const isExpiring = isOverdue || insUrgent || pucUrgent;
+                            const fmtDays = (d: number) =>
+                              d < 0 ? `Expired ${Math.abs(d)}d ago` : d === 0 ? "Expires today" : `${d}d left`;
                             return (
                               <button
                                 key={v.id}
@@ -539,8 +538,8 @@ export default function MobileAppPage() {
                                   setMiniTab("service");
                                   setScreen("vehicle");
                                 }}
-                                className={`flex w-full flex-col gap-2 py-3 text-left transition-opacity hover:opacity-80 cursor-pointer ${
-                                  isExpiring ? "rounded-lg border px-2.5" : "border-b"
+                                className={`flex flex-col gap-2 py-3 text-left transition-opacity hover:opacity-80 cursor-pointer ${
+                                  isExpiring ? "-mx-2.5 w-[calc(100%+20px)] rounded-lg border px-2.5" : "w-full border-b"
                                 }`}
                                 style={
                                   isExpiring
@@ -550,7 +549,7 @@ export default function MobileAppPage() {
                               >
                                 <div className="flex items-center gap-2.5">
                                   <div
-                                    className="grid size-8.5 shrink-0 place-items-center rounded-md"
+                                    className="relative grid size-8.5 shrink-0 place-items-center rounded-md"
                                     style={{
                                       backgroundColor: P.tint,
                                       border: `1px solid ${P.line}`,
@@ -562,25 +561,26 @@ export default function MobileAppPage() {
                                     ) : (
                                       <Car className="size-4" strokeWidth={1.35} />
                                     )}
+                                    {v.fuelType.toLowerCase() === "electric" && (
+                                      <span
+                                        aria-label="Electric vehicle"
+                                        className="absolute -bottom-1 -right-1 grid size-3.5 place-items-center rounded-full border"
+                                        style={{
+                                          backgroundColor: P.sage,
+                                          borderColor: P.bg,
+                                          color: P.ink,
+                                        }}
+                                      >
+                                        <Zap className="size-2 fill-current" strokeWidth={1.5} />
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="min-w-0 flex-1">
                                     <div className="truncate text-[13px] font-medium" style={{ color: P.ink }}>
                                       {v.nickname}
                                     </div>
                                     <div className="truncate text-[10.5px]" style={{ color: P.inkSec }}>
-                                      {v.model} · {v.year}
-                                    </div>
-                                  </div>
-                                  <div className="text-right">
-                                    <div
-                                      className="pg-num text-[10px]"
-                                      style={{ color: isExpiring ? P.expiryText : P.inkMute }}
-                                    >
-                                      {remaining === 0
-                                        ? "Overdue"
-                                        : isExpiring
-                                          ? `${remaining.toLocaleString("en-IN")} km left`
-                                          : `${remaining.toLocaleString("en-IN")} km`}
+                                      {v.model}
                                     </div>
                                   </div>
                                   <ChevronRight className="size-3.5 shrink-0" style={{ color: P.inkMute }} strokeWidth={1.35} />
@@ -594,37 +594,44 @@ export default function MobileAppPage() {
                                     style={{ width: `${pct}%`, backgroundColor: P.barNeutral }}
                                   />
                                 </div>
-                                <div className="pg-num text-[9.2px]" style={{ color: P.inkMute }}>
-                                  {km(v.odoKm)} / {km(v.nextServiceKm)}
+                                <div className="pg-num flex flex-wrap items-center gap-x-1.5 text-[9.5px]" style={{ color: P.inkMute }}>
+                                  <span>
+                                    Odo: <span style={{ color: P.ink }}>{km(v.odoKm)}</span>
+                                  </span>
+                                  <span style={{ color: P.lineStrong }}>·</span>
+                                  <span>
+                                    Next svc:{" "}
+                                    <span style={{ color: isOverdue ? P.expiryText : P.ink }}>
+                                      {isOverdue ? "Overdue" : km(v.nextServiceKm)}
+                                    </span>
+                                  </span>
                                 </div>
+                                {(v.insuranceDays != null || v.pucDays != null) && (
+                                  <div className="pg-num flex flex-wrap items-center gap-x-1.5 text-[9.2px]" style={{ color: P.inkMute }}>
+                                    {v.insuranceDays != null && (
+                                      <span>
+                                        Insurance:{" "}
+                                        <span style={{ color: insUrgent ? P.expiryText : P.inkMute, fontWeight: insUrgent ? 500 : 400 }}>
+                                          {fmtDays(v.insuranceDays)}
+                                        </span>
+                                      </span>
+                                    )}
+                                    {v.insuranceDays != null && v.pucDays != null && (
+                                      <span style={{ color: P.lineStrong }}>·</span>
+                                    )}
+                                    {v.pucDays != null && (
+                                      <span>
+                                        PUC:{" "}
+                                        <span style={{ color: pucUrgent ? P.expiryText : P.inkMute, fontWeight: pucUrgent ? 500 : 400 }}>
+                                          {fmtDays(v.pucDays)}
+                                        </span>
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </button>
                             );
                           })}
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMiniTab("fuel");
-                              setScreen("vehicle");
-                            }}
-                            className="h-9 rounded-md border text-[11.5px] font-medium cursor-pointer"
-                            style={{ backgroundColor: P.bg, borderColor: P.lineStrong, color: P.ink }}
-                          >
-                            + Fuel fill-up
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSavedNotice(false);
-                              setScreen("scan");
-                            }}
-                            className="h-9 rounded-md text-[11.5px] font-medium cursor-pointer"
-                            style={{ backgroundColor: P.honey, color: P.ink }}
-                          >
-                            Scan receipt
-                          </button>
                         </div>
                       </div>
                     </motion.div>
@@ -802,7 +809,7 @@ export default function MobileAppPage() {
                                 <div
                                   key={d.title}
                                   className={`flex items-center justify-between py-2.5 ${
-                                    d.ok ? "border-b" : "rounded-lg border px-2.5"
+                                    d.ok ? "border-b" : "-mx-2.5 rounded-lg border px-2.5"
                                   }`}
                                   style={
                                     d.ok
@@ -949,14 +956,19 @@ export default function MobileAppPage() {
                           </div>
                         ) : (
                           <div className="text-center">
-                            <p className="mx-auto max-w-[240px] text-[12.5px] leading-relaxed" style={{ color: P.inkSec }}>
+                            <img
+                              src="/illustrations/mobile-receipt.jpg"
+                              alt=""
+                              className="mx-auto mb-2 h-28 w-28 object-contain"
+                            />
+                            <p className="mx-auto max-w-[240px] text-[12px] leading-relaxed" style={{ color: P.inkSec }}>
                               Auto-extract station, litres, odometer, and total from any fuel slip or invoice.
                             </p>
                             <button
                               type="button"
                               onClick={handleRunScan}
                               disabled={scanState === "scanning"}
-                              className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md px-6 text-[12.5px] font-medium cursor-pointer disabled:opacity-70"
+                              className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-md px-6 text-[12.5px] font-medium cursor-pointer disabled:opacity-70"
                               style={{ backgroundColor: P.honey, color: P.ink }}
                             >
                               <ScanLine className="size-3.5" strokeWidth={1.5} />
@@ -1000,14 +1012,13 @@ export default function MobileAppPage() {
 
                       <div className="-mt-5 rounded-t-[22px] px-4 pt-5 pb-6" style={{ backgroundColor: P.bg }}>
                         {alerts.length === 0 ? (
-                          <div className="py-10 text-center">
-                            <div
-                              className="mx-auto grid size-12 place-items-center rounded-xl border"
-                              style={{ backgroundColor: P.sageSoft, borderColor: P.sageSoftBorder, color: P.sageText }}
-                            >
-                              <Check className="size-5" strokeWidth={1.5} />
-                            </div>
-                            <div className="mt-3 text-[15px] font-medium">All clear</div>
+                          <div className="py-6 text-center">
+                            <img
+                              src="/illustrations/mobile-alerts.jpg"
+                              alt=""
+                              className="mx-auto h-32 w-32 object-contain"
+                            />
+                            <div className="mt-2 text-[15px] font-medium">All clear</div>
                             <p className="mt-1 text-[12px]" style={{ color: P.inkSec }}>
                               Every service interval and document is up to date.
                             </p>
@@ -1118,76 +1129,85 @@ export default function MobileAppPage() {
                 </AnimatePresence>
               </div>
 
-              {/* Balanced thin-icon bottom tab bar */}
+              {/* Full-width docked bottom tab bar with rounded sliding bump (default on Scan) */}
               <div
-                className="absolute inset-x-0 bottom-0 flex h-[66px] items-center justify-around border-t px-2 pb-1.5"
-                style={{ backgroundColor: P.bg, borderColor: P.line }}
+                className="relative z-20 shrink-0 border-t px-2 pb-1.5 pt-0 shadow-[0_-2px_10px_rgba(43,34,25,0.04)]"
+                style={{ backgroundColor: "#FCFBF8", borderColor: P.line }}
               >
-                <button
-                  type="button"
-                  onClick={() => setScreen("garage")}
-                  className="relative flex flex-1 flex-col items-center gap-1 pt-1 text-[9.5px] cursor-pointer"
-                  style={{ color: screen === "garage" || screen === "vehicle" ? P.ink : P.inkMute }}
-                >
-                  {(screen === "garage" || screen === "vehicle") && (
-                    <span className="absolute -top-[5px] h-[2px] w-6 rounded-full" style={{ backgroundColor: P.sage }} />
-                  )}
-                  <Home className="size-4.5" strokeWidth={1.35} />
-                  Garage
-                </button>
+                <div className="flex h-[52px] items-stretch">
+                  {(
+                    [
+                      { key: "garage", label: "Garage", icon: SimpleHomeIcon },
+                      { key: "scan", label: "Scan", icon: ScanLine },
+                      { key: "alerts", label: "Alerts", icon: Bell },
+                      { key: "profile", label: "Profile", icon: User },
+                    ] as const
+                  ).map((tab) => {
+                    const IconComp = tab.icon;
+                    const isActive =
+                      tab.key === "garage"
+                        ? screen === "garage" || screen === "vehicle"
+                        : screen === tab.key;
+                    const isScan = tab.key === "scan";
+                    const isBumped = bumpTab === tab.key;
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSavedNotice(false);
-                    setScreen("scan");
-                  }}
-                  aria-label="Scan receipt"
-                  className="flex flex-1 flex-col items-center gap-1 cursor-pointer"
-                  style={{ color: screen === "scan" ? P.ink : P.inkSec }}
-                >
-                  <span
-                    className="grid h-8 w-11 place-items-center rounded-lg"
-                    style={{ backgroundColor: P.honey, color: P.ink }}
-                  >
-                    <ScanLine className="size-4" strokeWidth={1.5} />
-                  </span>
-                  <span className="text-[9.5px]">Scan</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setScreen("alerts")}
-                  className="relative flex flex-1 flex-col items-center gap-1 pt-1 text-[9.5px] cursor-pointer"
-                  style={{ color: screen === "alerts" ? P.ink : P.inkMute }}
-                >
-                  {screen === "alerts" && (
-                    <span className="absolute -top-[5px] h-[2px] w-6 rounded-full" style={{ backgroundColor: P.sage }} />
-                  )}
-                  <span className="relative">
-                    <Bell className="size-4.5" strokeWidth={1.35} />
-                    {alerts.length > 0 && (
-                      <span
-                        className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full"
-                        style={{ backgroundColor: P.apricot }}
-                      />
-                    )}
-                  </span>
-                  Alerts
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setScreen("profile")}
-                  className="relative flex flex-1 flex-col items-center gap-1 pt-1 text-[9.5px] cursor-pointer"
-                  style={{ color: screen === "profile" ? P.ink : P.inkMute }}
-                >
-                  {screen === "profile" && (
-                    <span className="absolute -top-[5px] h-[2px] w-6 rounded-full" style={{ backgroundColor: P.sage }} />
-                  )}
-                  <User className="size-4.5" strokeWidth={1.35} />
-                  Profile
-                </button>
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => {
+                          setBumpTab(tab.key);
+                          if (tab.key === "scan") setSavedNotice(false);
+                          setScreen(tab.key);
+                        }}
+                        aria-label={isScan ? "Scan receipt" : tab.label}
+                        className="relative flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-[10px] transition-opacity hover:opacity-75 cursor-pointer"
+                        style={{
+                          color: isActive ? P.sageText : P.inkMute,
+                          fontWeight: isActive ? 600 : 500,
+                        }}
+                      >
+                        {isBumped && (
+                          <motion.svg
+                            layoutId="phoneTabBump"
+                            transition={{ type: "spring", stiffness: 280, damping: 24 }}
+                            aria-hidden="true"
+                            viewBox="0 0 120 16"
+                            className="pointer-events-none absolute -top-[15px] left-1/2 h-[16px] w-[120px] -translate-x-1/2"
+                            preserveAspectRatio="none"
+                          >
+                            <path
+                              d="M0 14.33 C22 14.33 34 3.0 60 3.0 C86 3.0 98 14.33 120 14.33 L120 16 L0 16 Z"
+                              fill="#FCFBF8"
+                            />
+                            <path
+                              d="M0 14.33 C22 14.33 34 3.0 60 3.0 C86 3.0 98 14.33 120 14.33"
+                              fill="none"
+                              stroke={P.line}
+                              strokeWidth="1"
+                            />
+                          </motion.svg>
+                        )}
+                        <span
+                          className={`relative z-10 grid h-[26px] w-[38px] place-items-center rounded-full transition-all ${
+                            isBumped ? "mb-[3px]" : ""
+                          }`}
+                          style={isScan ? { backgroundColor: "rgba(254, 200, 104, 0.34)" } : undefined}
+                        >
+                          <IconComp className="size-[19px]" strokeWidth={1.5} />
+                          {tab.key === "alerts" && alerts.length > 0 && (
+                            <span
+                              className="absolute right-1.5 top-0.5 size-1.5 rounded-full"
+                              style={{ backgroundColor: P.expiryText }}
+                            />
+                          )}
+                        </span>
+                        <span className="relative z-10 leading-[13px]">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mx-auto mt-1 h-1 w-28 rounded-full bg-[#473C33]/20" />
               </div>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">

@@ -1,7 +1,6 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Icon } from "@/components/Icon";
-import { LogoMark } from "@/components/LogoMark";
 
 export function TabIcon({
   name,
@@ -16,10 +15,12 @@ export function TabIcon({
   showDot?: boolean;
   dotColor?: string;
 }) {
+  const size = focused ? 21 : 20;
+
   if (name === "garage") {
     return (
       <View style={styles.box}>
-        <LogoMark size={focused ? 23 : 21} color={color} />
+        <Icon name="garage" size={size} color={color} />
       </View>
     );
   }
@@ -27,7 +28,7 @@ export function TabIcon({
   if (name === "scan") {
     return (
       <View style={styles.box}>
-        <Icon name="scanLine" size={22} color={color} />
+        <Icon name="scanLine" size={size} color={color} />
       </View>
     );
   }
@@ -35,7 +36,7 @@ export function TabIcon({
   if (name === "alerts") {
     return (
       <View style={styles.box}>
-        <Icon name="bell" size={focused ? 22 : 20} color={color} />
+        <Icon name="bell" size={size} color={color} />
         {showDot ? (
           <View
             style={[
@@ -50,7 +51,7 @@ export function TabIcon({
 
   return (
     <View style={styles.box}>
-      <Icon name="user" size={focused ? 22 : 20} color={color} />
+      <Icon name="user" size={size} color={color} />
     </View>
   );
 }

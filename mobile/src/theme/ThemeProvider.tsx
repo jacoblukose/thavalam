@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useMemo } from "react";
 import { Appearance } from "react-native";
-import { darkColors, lightColors, type ThemeColors } from "./colors";
+import { lightColors, type ThemeColors } from "./colors";
 
 export type ThemeMode = "dark" | "light" | "system";
 
@@ -18,7 +18,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
  * avoids breaking callers while pinning the app to the warm linen daylight theme.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const value = useMemo<ThemeContextValue>(() => {
+  useEffect(() => {
     if (typeof Appearance.setColorScheme === "function") {
       try {
         Appearance.setColorScheme("light");
@@ -26,6 +26,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         // ignore if unsupported
       }
     }
+  }, []);
+
+  const value = useMemo<ThemeContextValue>(() => {
     return {
       mode: "light",
       isDark: false,
@@ -50,4 +53,4 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-export { darkColors, lightColors, type ThemeColors };
+export { lightColors, type ThemeColors };

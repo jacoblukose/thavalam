@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createVehicle, fetchAllDocuments, fetchVehicles } from "@/api";
-import type { InsertVehicleInput } from "@/api/types";
+import type { InsertVehicleInput, VehicleDocument } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Icon } from "@/components/Icon";
 import { LogoMark } from "@/components/LogoMark";
@@ -14,7 +14,7 @@ import { VehicleFormModal } from "@/features/garage/VehicleFormModal";
 import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
-import { formatKm, getDocExpiryStatus } from "@/utils/format";
+import { getDocExpiryStatus } from "@/utils/format";
 
 export default function GarageScreen() {
   const { colors } = useTheme();
@@ -47,17 +47,22 @@ export default function GarageScreen() {
   const vehicles = vehiclesQuery.data ?? [];
   const allDocs = docsQuery.data ?? [];
 
-  const { urgentByVehicle, totalUrgentDocs, totalKm } = useMemo(() => {
+  const { urgentByVehicle, docsByVehicle, totalUrgentDocs, totalKm } = useMemo(() => {
     const map = new Map<string, number>();
+    const docsMap = new Map<string, VehicleDocument[]>();
     let urgent = 0;
     for (const doc of allDocs) {
+      const list = docsMap.get(doc.vehicleId);
+      if (list) list.push(doc);
+      else docsMap.set(doc.vehicleId, [doc]);
+
       if (getDocExpiryStatus(doc.expiryDate, windowDays).urgent) {
         map.set(doc.vehicleId, (map.get(doc.vehicleId) ?? 0) + 1);
         urgent += 1;
       }
     }
     const km = vehicles.reduce((sum, v) => sum + (v.odoKm || 0), 0);
-    return { urgentByVehicle: map, totalUrgentDocs: urgent, totalKm: km };
+    return { urgentByVehicle: map, docsByVehicle: docsMap, totalUrgentDocs: urgent, totalKm: km };
   }, [allDocs, vehicles, windowDays]);
 
   const refreshing = vehiclesQuery.isRefetching || docsQuery.isRefetching;
@@ -85,13 +90,10 @@ export default function GarageScreen() {
         <View style={[styles.headerBand, { paddingTop: insets.top + 12 }]}>
           <View style={styles.topRow}>
             <View style={styles.brandGroup}>
-              <LogoMark size={20} color={colors.headerInk} />
-              <View style={{ flex: 1 }}>
+              <View style={styles.brandTitleRow}>
+                <LogoMark size={24} color={colors.headerInk} />
                 <Text style={[styles.brandName, { color: colors.headerInk }]} numberOfLines={1}>
                   Pocket Garage
-                </Text>
-                <Text style={[styles.brandSub, { color: colors.headerSub }]} numberOfLines={1}>
-                  {vehicles.length} {vehicles.length === 1 ? "ride" : "rides"} · {formatKm(totalKm)} total
                 </Text>
               </View>
             </View>
@@ -112,6 +114,13 @@ export default function GarageScreen() {
             <View style={styles.kpiItem}>
               <Text style={[styles.kpiLabel, { color: colors.headerSub }]}>RIDES</Text>
               <Text style={[styles.kpiValue, { color: colors.headerInk }]}>{vehicles.length}</Text>
+            </View>
+            <View style={[styles.kpiSep, { backgroundColor: colors.headerLine }]} />
+            <View style={[styles.kpiItem, styles.kpiItemWide]}>
+              <Text style={[styles.kpiLabel, { color: colors.headerSub }]}>TOTAL KM</Text>
+              <Text style={[styles.kpiValue, { color: colors.headerInk }]} numberOfLines={1} adjustsFontSizeToFit>
+                {totalKm.toLocaleString("en-IN")}
+              </Text>
             </View>
             <View style={[styles.kpiSep, { backgroundColor: colors.headerLine }]} />
             <Pressable
@@ -162,13 +171,19 @@ export default function GarageScreen() {
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionEyebrow, { color: colors.textMuted }]}>VEHICLES</Text>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add vehicle"
               onPress={() => {
                 triggerLightHaptic();
                 setModalOpen(true);
               }}
-              hitSlop={8}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.addBtn,
+                { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 },
+              ]}
             >
-              <Text style={[styles.addLink, { color: colors.sageText }]}>+ Add</Text>
+              <Text style={[styles.addLink, { color: colors.primaryText }]}>+ Add</Text>
             </Pressable>
           </View>
 
@@ -186,6 +201,8 @@ export default function GarageScreen() {
                   key={v.id}
                   vehicle={v}
                   isOwner={v.userId === user?.id}
+                  docs={docsByVehicle.get(v.id) ?? []}
+                  windowDays={windowDays}
                   urgentDocCount={urgentByVehicle.get(v.id) ?? 0}
                   onPress={() => router.push({ pathname: "/vehicle/[id]", params: { id: v.id } })}
                   onAlertPress={() =>
@@ -195,48 +212,6 @@ export default function GarageScreen() {
               ))}
             </View>
           )}
-
-          {vehicles.length > 0 ? (
-            <View style={styles.quickLog}>
-              <Text style={[styles.sectionEyebrow, { color: colors.textMuted }]}>QUICK LOG</Text>
-              <View style={styles.quickRow}>
-                <Pressable
-                  onPress={() => {
-                    triggerLightHaptic();
-                    router.push({
-                      pathname: "/vehicle/[id]",
-                      params: { id: vehicles[0].id, tab: "fuel" },
-                    });
-                  }}
-                  style={({ pressed }) => [
-                    styles.quickBtn,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: colors.borderStrong,
-                      borderWidth: StyleSheet.hairlineWidth * 1.5,
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.quickBtnText, { color: colors.text }]}>+ Fuel fill-up</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    triggerLightHaptic();
-                    router.push("/(tabs)/scan");
-                  }}
-                  style={({ pressed }) => [
-                    styles.quickBtn,
-                    { backgroundColor: colors.primary, opacity: pressed ? 0.82 : 1 },
-                  ]}
-                >
-                  <Text style={[styles.quickBtnText, { color: colors.primaryText }]}>
-                    Scan receipt
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
         </View>
       </ScrollView>
 
@@ -269,19 +244,18 @@ const styles = StyleSheet.create({
   brandGroup: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
     flex: 1,
   },
+  brandTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   brandName: {
-    fontSize: 19,
+    fontSize: 20,
+    lineHeight: 24,
     fontFamily: fonts.displayBold,
     letterSpacing: -0.3,
-  },
-  brandSub: {
-    fontSize: 10.5,
-    fontFamily: fonts.mono,
-    marginTop: 1,
-    ...tabularNums,
   },
   avatarBtn: {
     width: 36,
@@ -304,10 +278,13 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  kpiItemWide: {
+    flex: 1.45,
+  },
   kpiSep: {
     width: StyleSheet.hairlineWidth,
     height: 32,
-    marginHorizontal: 14,
+    marginHorizontal: 12,
   },
   kpiLabel: {
     fontSize: 9,
@@ -326,7 +303,7 @@ const styles = StyleSheet.create({
     marginTop: -20,
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 28,
+    paddingBottom: 112,
     gap: 14,
   },
   handle: {
@@ -367,9 +344,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.mono,
     letterSpacing: 0.7,
   },
+  addBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   addLink: {
-    fontSize: 12.5,
-    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    fontFamily: fonts.sansSemiBold,
   },
   list: {
     borderTopWidth: StyleSheet.hairlineWidth,

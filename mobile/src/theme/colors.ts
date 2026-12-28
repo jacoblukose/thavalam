@@ -59,21 +59,18 @@ export const lightColors: ThemeColors = {
   sageSoft: "#EDF1E1",
   sageSoftBorder: "#CFD9B5",
   apricot: "#FDA769",
-  alertBg: "rgba(196, 69, 54, 0.08)",
-  alertBorder: "rgba(196, 69, 54, 0.28)",
-  expiryOverlayBg: "rgba(196, 69, 54, 0.08)",
-  expiryOverlayBorder: "rgba(196, 69, 54, 0.28)",
-  expiryText: "#B43B2C",
+  alertBg: "rgba(210, 48, 38, 0.14)",
+  alertBorder: "rgba(210, 48, 38, 0.44)",
+  expiryOverlayBg: "rgba(210, 48, 38, 0.14)",
+  expiryOverlayBorder: "rgba(210, 48, 38, 0.44)",
+  expiryText: "#A9261E",
   barNeutral: "#8E8373",
   blue: "#55692A",
   success: "#55692A",
-  warning: "#B43B2C",
-  danger: "#B43B2C",
+  warning: "#A9261E",
+  danger: "#A9261E",
 };
 
-// Retained as alias so any legacy reference resolves safely to Sage & Honey light-only.
-export const darkColors: ThemeColors = lightColors;
-
-export function getThemeColors(_scheme: "light" | "dark" | null | undefined): ThemeColors {
+export function getThemeColors(_scheme?: "light" | "dark" | null | undefined): ThemeColors {
   return lightColors;
 }

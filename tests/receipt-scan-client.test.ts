@@ -94,6 +94,20 @@ describe("client receipt-scan helpers", () => {
     expect(summary.fields).toEqual(["label", "expiry date", "notes"]);
   });
 
+  it("summarizes detected odometer fields", () => {
+    const summary = buildAutoFillSummary({
+      category: "odometer",
+      provider: "azure-openai",
+      model: "gpt-4.1-mini",
+      fields: {
+        odoKm: 15420,
+        notes: "Digital cluster km",
+      },
+      warnings: [],
+    });
+    expect(summary.fields).toEqual(["odometer", "notes"]);
+  });
+
   it("passes small PDFs through unchanged and rejects oversized PDFs", async () => {
     const smallPdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], "policy.pdf", {
       type: "application/pdf",

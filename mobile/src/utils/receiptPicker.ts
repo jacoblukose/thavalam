@@ -1,9 +1,10 @@
-import { ActionSheetIOS, Alert, Platform } from "react-native";
+import React, { useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { File } from "expo-file-system";
 import type { UploadFileAsset } from "@/api/types";
+import { ActionSheetModal } from "@/components/ui";
 
 export const MAX_RECEIPT_MB = 10;
 export const MAX_RECEIPT_BYTES = MAX_RECEIPT_MB * 1024 * 1024; // 10 MB max upload (after on-device compression)
@@ -126,34 +127,52 @@ export async function pickReceiptFromSource(source: ReceiptSource): Promise<Uplo
   return pickReceiptFile();
 }
 
+interface PendingReceiptPrompt {
+  title: string;
+  onPicked: (source: ReceiptSource) => void;
+}
+
+let receiptPromptListener: ((prompt: PendingReceiptPrompt | null) => void) | null = null;
+
 export function promptReceiptSource(
   onPicked: (source: ReceiptSource) => void,
   title = `Scan Fuel Receipt (max ${MAX_RECEIPT_MB} MB)`,
 ): void {
-  if (Platform.OS === "ios") {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title,
-        options: ["Take Photo", "Choose from Photos", "Pick PDF / File", "Cancel"],
-        cancelButtonIndex: 3,
-      },
-      (idx) => {
-        if (idx === 0) onPicked("camera");
-        else if (idx === 1) onPicked("photos");
-        else if (idx === 2) onPicked("file");
-      },
-    );
-  } else {
-    // Android Alert supports at most 3 buttons; use cancelable dismissal instead of a 4th Cancel button.
-    Alert.alert(
-      title,
-      "Choose a source",
-      [
-        { text: "Take Photo", onPress: () => onPicked("camera") },
-        { text: "Photos", onPress: () => onPicked("photos") },
-        { text: "PDF / File", onPress: () => onPicked("file") },
-      ],
-      { cancelable: true },
-    );
+  if (receiptPromptListener) {
+    receiptPromptListener({ title, onPicked });
   }
+}
+
+export function ReceiptSourceHost(): React.ReactElement {
+  const [prompt, setPrompt] = useState<PendingReceiptPrompt | null>(null);
+
+  useEffect(() => {
+    receiptPromptListener = setPrompt;
+    return () => {
+      if (receiptPromptListener === setPrompt) {
+        receiptPromptListener = null;
+      }
+    };
+  }, []);
+
+  return React.createElement(ActionSheetModal, {
+    visible: Boolean(prompt),
+    title: prompt?.title ?? "Scan Receipt",
+    subtitle: "Choose a source",
+    onClose: () => setPrompt(null),
+    options: [
+      {
+        label: "Take Photo",
+        onPress: () => prompt?.onPicked("camera"),
+      },
+      {
+        label: "Choose from Photos",
+        onPress: () => prompt?.onPicked("photos"),
+      },
+      {
+        label: "Pick PDF / File",
+        onPress: () => prompt?.onPicked("file"),
+      },
+    ],
+  });
 }

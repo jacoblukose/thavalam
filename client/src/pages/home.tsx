@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -16,8 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
-import { NotificationBell } from "@/components/notification-bell";
-import { UserMenu } from "@/components/user-menu";
+import { SiteHeader } from "@/components/site-header";
 import { AuthModal } from "@/components/auth-modal";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
 import type { Vehicle, VehicleDocument } from "@shared/schema";
@@ -38,6 +37,40 @@ export default function Home() {
     open: false,
     mode: "signin",
   });
+  const [activeSection, setActiveSection] = useState<"home" | "features" | "how-it-works">("home");
+
+  useEffect(() => {
+    const updateActiveSection = () => {
+      const scrollY = window.scrollY;
+      const howEl = document.getElementById("how-it-works");
+      const featuresEl = document.getElementById("features");
+      const offset = 140;
+
+      if (howEl && scrollY + offset >= howEl.offsetTop) {
+        setActiveSection("how-it-works");
+      } else if (featuresEl && scrollY + offset >= featuresEl.offsetTop) {
+        setActiveSection("features");
+      } else {
+        setActiveSection("home");
+      }
+    };
+
+    updateActiveSection();
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    return () => window.removeEventListener("scroll", updateActiveSection);
+  }, []);
+
+  function scrollToSection(section: "home" | "features" | "how-it-works") {
+    setActiveSection(section);
+    if (section === "home") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const el = document.getElementById(section);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   const { data: user } = useQuery({
     queryKey: ["currentUser"],
@@ -90,79 +123,14 @@ export default function Home() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Full-bleed Sage Top Band + Navigation */}
+      <SiteHeader
+        activeSection={activeSection}
+        onSelectSection={scrollToSection}
+        onSignInClick={() => setAuthModal({ open: true, mode: "signin" })}
+      />
+
+      {/* Full-bleed Sage Hero Band */}
       <div className="pg-sage-band pb-14">
-        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
-          <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
-            <Link
-              href="/"
-              className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Logo className="size-5 text-white" />
-              <span className="rg-title text-[15px] font-medium tracking-tight">
-                Pocket Garage
-              </span>
-            </Link>
-
-            <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
-              <Link
-                href="/"
-                className="relative py-4 text-white font-medium whitespace-nowrap shrink-0"
-              >
-                Home
-                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
-              </Link>
-              <a
-                href="#features"
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
-              >
-                Features
-              </a>
-              <a
-                href="#how-it-works"
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
-              >
-                How it works
-              </a>
-              <Link
-                href="/garage"
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
-              >
-                Garage
-              </Link>
-              <Link
-                href="/mobile"
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-white"
-              >
-                Mobile app
-              </Link>
-            </nav>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              {user && <NotificationBell />}
-              {user ? (
-                <>
-                  <Link href="/garage">
-                    <Button className="h-8 rounded-md bg-[#FEC868] px-3.5 text-[12px] font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] whitespace-nowrap shrink-0 cursor-pointer">
-                      Open garage
-                    </Button>
-                  </Link>
-                  <div className="text-white [&_button]:text-white">
-                    <UserMenu />
-                  </div>
-                </>
-              ) : (
-                <Button
-                  className="h-8 rounded-md border border-white/50 bg-white/15 px-4 text-[12px] font-medium text-white shadow-none hover:bg-white/25 whitespace-nowrap shrink-0 cursor-pointer"
-                  onClick={() => setAuthModal({ open: true, mode: "signin" })}
-                >
-                  Sign in
-                </Button>
-              )}
-            </div>
-          </div>
-        </header>
-
         {/* Hero Band Content */}
         <section className="mx-auto max-w-6xl px-5 pt-12 pb-6 sm:px-8 sm:pt-16">
           <div className={`grid items-start gap-10 ${user && vehicles.length > 0 ? "lg:grid-cols-12" : ""}`}>
@@ -356,7 +324,7 @@ export default function Home() {
         )}
 
         {/* Features — quiet hairline directory */}
-        <section id="features" className="mx-auto max-w-6xl px-5 pt-12 pb-10 sm:px-8 sm:pt-14">
+        <section id="features" className="scroll-mt-20 mx-auto max-w-6xl px-5 pt-12 pb-10 sm:px-8 sm:pt-14">
           <div className="max-w-xl">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#55692A]">
               Designed for everyday clarity
@@ -432,7 +400,7 @@ export default function Home() {
         </section>
 
         {/* How it works — 3 quiet steps */}
-        <section id="how-it-works" className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+        <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-10 sm:px-8">
           <div className="grid gap-8 border-b border-border pb-12 sm:grid-cols-3">
             {[
               {

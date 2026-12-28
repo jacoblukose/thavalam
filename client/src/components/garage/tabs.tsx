@@ -81,6 +81,7 @@ export function expiryStatus(expiryDate: string, warningDays = 30) {
 
 function EmptyTabState({
   icon,
+  illustration,
   title,
   description,
   actionLabel,
@@ -89,6 +90,7 @@ function EmptyTabState({
   onSecondaryAction,
 }: {
   icon: React.ReactNode;
+  illustration?: string;
   title: string;
   description: string;
   actionLabel: string;
@@ -97,10 +99,18 @@ function EmptyTabState({
   onSecondaryAction?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border py-12 px-6 text-center">
-      <div className="grid size-12 place-items-center rounded-xl bg-[#EDF1E1] text-[#55692A]">
-        {icon}
-      </div>
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-background py-10 px-6 text-center">
+      {illustration ? (
+        <img
+          src={illustration}
+          alt=""
+          className="h-36 w-36 object-contain"
+        />
+      ) : (
+        <div className="grid size-12 place-items-center rounded-xl bg-[#EDF1E1] text-[#55692A]">
+          {icon}
+        </div>
+      )}
       <div>
         <div className="rg-title text-base font-semibold text-foreground">{title}</div>
         <p className="mt-1 max-w-xs text-sm text-muted-foreground">{description}</p>
@@ -157,6 +167,7 @@ export function ServiceHistoryTab({
     return (
       <EmptyTabState
         icon={<Wrench className="size-5" strokeWidth={1.7} />}
+        illustration="/illustrations/feature-service.jpg"
         title="No maintenance logs yet"
         description="Record workshop visits, oil changes, and parts to build a clear service story."
         actionLabel="Log maintenance"
@@ -298,6 +309,7 @@ export function DocumentsTab({
     return (
       <EmptyTabState
         icon={<FileText className="size-5" strokeWidth={1.7} />}
+        illustration="/illustrations/feature-docs.jpg"
         title="No documents saved"
         description="Store insurance policies and PUC certificates with gentle expiry reminders."
         actionLabel="Add document"
@@ -483,7 +495,10 @@ export function FuelTab({
   };
   const [form, setForm] = useState<FuelFormRow>(emptyForm);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["fuelLogs", vehicleId] });
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["fuelLogs", vehicleId] });
+    void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+  };
   const createMut = useMutation({
     mutationFn: (data: Parameters<typeof createFuelLog>[1]) => createFuelLog(vehicleId, data),
     onSuccess: () => {
@@ -621,6 +636,7 @@ export function FuelTab({
     return (
       <EmptyTabState
         icon={<Fuel className="size-5" strokeWidth={1.7} />}
+        illustration="/illustrations/feature-fuel.jpg"
         title="No fuel logs yet"
         description="Log fill-ups or charges to track real-world efficiency and running cost."
         actionLabel="Add fuel log"
@@ -912,6 +928,7 @@ export function BuildNotesTab({
     return (
       <EmptyTabState
         icon={<Sparkles className="size-5" strokeWidth={1.7} />}
+        illustration="/illustrations/feature-build.jpg"
         title="No build notes yet"
         description="Catalog tyres, exhausts, lights, and thoughtful upgrades with costs and dates."
         actionLabel="Add build note"

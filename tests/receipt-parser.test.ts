@@ -11,6 +11,7 @@ import {
 import {
   fuelParserSpec,
   insuranceParserSpec,
+  odometerParserSpec,
   pollutionParserSpec,
   serviceParserSpec,
 } from "../server/receipt-parser/categories";
@@ -132,6 +133,30 @@ describe("receipt-parser", () => {
     expect(capped.warnings).toHaveLength(5);
 
     expect(() => pollutionParserSpec.normalize({ expiryDate: 12345 })).toThrow(ReceiptParseError);
+  });
+
+  it("normalizes odometer readings and warns when missing or invalid", () => {
+    expect(isSupportedParseCategory("odometer")).toBe(true);
+    expect(getCategoryParserSpec("odometer")).toBe(odometerParserSpec);
+
+    const ok = odometerParserSpec.normalize({
+      odometerKm: "15,420.6",
+      notes: "  ODO km display  ",
+    });
+    expect(ok.fields).toEqual({
+      odoKm: 15421,
+      notes: "ODO km display",
+    });
+    expect(ok.warnings).toEqual([]);
+
+    const missing = odometerParserSpec.normalize({
+      odometerKm: null,
+      notes: "Shown in miles",
+    });
+    expect(missing.fields.odoKm).toBeNull();
+    expect(missing.warnings).toContain("Odometer reading not clearly detected — please enter it manually.");
+
+    expect(() => odometerParserSpec.normalize({ odometerKm: {} })).toThrow(ReceiptParseError);
   });
 
   it("calls OpenAI-compatible endpoint for all categories and emits PII-free operational logs", async () => {

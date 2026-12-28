@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  ActionSheetIOS,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
@@ -303,68 +302,160 @@ export function ModalSheet({
 
 export interface ActionMenuOption {
   label: string;
+  detail?: string;
+  selected?: boolean;
   destructive?: boolean;
   onPress: () => void;
+}
+
+export function ActionSheetModal({
+  visible,
+  title,
+  subtitle,
+  options,
+  onClose,
+}: {
+  visible: boolean;
+  title?: string;
+  subtitle?: string;
+  options: ActionMenuOption[];
+  onClose: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.actionBackdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <SafeAreaView
+          edges={["bottom"]}
+          style={[styles.actionSheet, { backgroundColor: colors.background, borderTopColor: colors.border }]}
+        >
+          <View style={[styles.actionHandle, { backgroundColor: colors.borderStrong }]} />
+          {title || subtitle ? (
+            <View style={[styles.actionHeader, { borderBottomColor: colors.border }]}>
+              {title ? (
+                <Text style={[styles.actionTitle, { color: colors.text }]}>{title}</Text>
+              ) : null}
+              {subtitle ? (
+                <Text style={[styles.actionSubtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          <View style={styles.actionList}>
+            {options.map((option, idx) => {
+              const isLast = idx === options.length - 1;
+              return (
+                <Pressable
+                  key={`${option.label}-${idx}`}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    triggerLightHaptic();
+                    onClose();
+                    option.onPress();
+                  }}
+                  style={({ pressed }) => [
+                    styles.actionRow,
+                    !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+                    option.selected && { backgroundColor: colors.sageSoft },
+                    { opacity: pressed ? 0.72 : 1 },
+                  ]}
+                >
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text
+                      style={[
+                        styles.actionLabel,
+                        {
+                          color: option.destructive
+                            ? colors.expiryText
+                            : option.selected
+                              ? colors.sageText
+                              : colors.text,
+                          fontFamily: option.selected ? fonts.sansSemiBold : fonts.sansMedium,
+                        },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                    {option.detail ? (
+                      <Text style={[styles.actionDetail, { color: colors.textMuted }]}>
+                        {option.detail}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {option.selected ? <Icon name="check" size={16} color={colors.sageText} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              triggerLightHaptic();
+              onClose();
+            }}
+            style={({ pressed }) => [
+              styles.actionCancel,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.border,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.actionCancelText, { color: colors.text }]}>Cancel</Text>
+          </Pressable>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
 }
 
 export function MoreMenuButton({
   title,
   options,
   style,
+  iconColor,
 }: {
   title?: string;
   options: ActionMenuOption[];
   style?: ViewStyle;
+  iconColor?: string;
 }) {
   const { colors } = useTheme();
-
-  const openMenu = () => {
-    triggerLightHaptic();
-    if (Platform.OS === "ios") {
-      const labels = [...options.map((o) => o.label), "Cancel"];
-      const cancelButtonIndex = labels.length - 1;
-      const destructiveButtonIndex = options.findIndex((o) => o.destructive);
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          title,
-          options: labels,
-          cancelButtonIndex,
-          destructiveButtonIndex: destructiveButtonIndex >= 0 ? destructiveButtonIndex : undefined,
-        },
-        (buttonIndex) => {
-          const picked = options[buttonIndex];
-          if (picked) picked.onPress();
-        },
-      );
-    } else {
-      Alert.alert(
-        title || "Actions",
-        undefined,
-        [
-          ...options.map((o) => ({
-            text: o.label,
-            style: (o.destructive ? "destructive" : "default") as "destructive" | "default",
-            onPress: o.onPress,
-          })),
-          { text: "Cancel", style: "cancel" as const },
-        ],
-      );
-    }
-  };
+  const [open, setOpen] = React.useState(false);
 
   return (
-    <Pressable
-      onPress={openMenu}
-      hitSlop={10}
-      accessibilityLabel={title || "More actions"}
-      style={({ pressed }) => [
-        styles.moreBtn,
-        { opacity: pressed ? 0.55 : 1 },
-        style,
-      ]}
-    >
-      <Icon name="moreHorizontal" size={20} color={colors.textMuted} />
-    </Pressable>
+    <>
+      <Pressable
+        onPress={() => {
+          triggerLightHaptic();
+          setOpen(true);
+        }}
+        hitSlop={10}
+        accessibilityLabel={title || "More actions"}
+        style={({ pressed }) => [
+          styles.moreBtn,
+          { opacity: pressed ? 0.6 : 1 },
+          style,
+        ]}
+      >
+        <Icon name="moreHorizontal" size={20} color={iconColor || colors.textMuted} />
+      </Pressable>
+      <ActionSheetModal
+        visible={open}
+        title={title}
+        options={options}
+        onClose={() => setOpen(false)}
+      />
+    </>
   );
 }
 
@@ -576,6 +667,70 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
+  },
+  actionBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(31, 24, 17, 0.42)",
+    justifyContent: "flex-end",
+  },
+  actionSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 12,
+  },
+  actionHandle: {
+    width: 36,
+    height: 3,
+    borderRadius: 1.5,
+    alignSelf: "center",
+    marginBottom: 4,
+  },
+  actionHeader: {
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 2,
+  },
+  actionTitle: {
+    fontSize: 17,
+    fontFamily: fonts.displaySemiBold,
+    letterSpacing: -0.2,
+  },
+  actionSubtitle: {
+    fontSize: 12.5,
+    fontFamily: fonts.sans,
+  },
+  actionList: {
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  actionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    gap: 10,
+  },
+  actionLabel: {
+    fontSize: 15,
+  },
+  actionDetail: {
+    fontSize: 12,
+    fontFamily: fonts.sans,
+  },
+  actionCancel: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth * 1.4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionCancelText: {
+    fontSize: 14.5,
+    fontFamily: fonts.sansMedium,
   },
   moreDots: {
     fontSize: 16,

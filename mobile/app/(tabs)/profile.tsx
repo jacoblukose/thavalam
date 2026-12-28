@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     marginTop: -20,
     paddingHorizontal: 20,
     paddingTop: 24,
-    paddingBottom: 36,
+    paddingBottom: 112,
     gap: 18,
   },
   section: { gap: 10 },

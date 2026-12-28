@@ -18,7 +18,7 @@ const CAPABILITIES = [
     tone: "honey" as const,
   },
   {
-    icon: "scooter" as const,
+    icon: "zap" as const,
     title: "Fuel & EV efficiency",
     desc: "Track fill-ups, charges, and real cost trends over time.",
     tone: "sage" as const,

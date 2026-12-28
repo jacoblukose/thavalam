@@ -48,7 +48,7 @@ vi.mock("../server/supabase-storage", () => ({
   downloadFromSupabase: vi.fn(),
 }));
 
-import { registerRoutes } from "../server/routes";
+import { registerRoutes, shouldAdvanceOdometer } from "../server/routes";
 import { storage } from "../server/storage";
 import { createSignedUrl, deleteFromSupabase, downloadFromSupabase, uploadToSupabase } from "../server/supabase-storage";
 import { ReceiptParseError, setReceiptParserProvider } from "../server/receipt-parser";
@@ -1166,7 +1166,9 @@ describe("Signed document URL and push token routes", () => {
                 ? { date: "2026-12-26", amount: "5.5", cost: 55000, odoKm: 12000, fullTank: true, station: "BPCL", notes: null }
                 : category === "service"
                   ? { title: "10k Service", date: "2026-12-26", odometerKm: 10000, amount: 4500, workshop: "Moto Care", items: ["Oil"] }
-                  : { label: "Doc #123", expiryDate: "2027-12-26", notes: "Valid" },
+                  : category === "odometer"
+                    ? { odoKm: 15420, notes: "ODO km" }
+                    : { label: "Doc #123", expiryDate: "2027-12-26", notes: "Valid" },
             warnings: [],
           }));
           setReceiptParserProvider({
@@ -1174,7 +1176,7 @@ describe("Signed document URL and push token routes", () => {
             model: "mock-vl",
             parse: parseSpy,
           });
-          for (const category of ["fuel", "service", "insurance", "pollution"] as const) {
+          for (const category of ["fuel", "service", "insurance", "pollution", "odometer"] as const) {
             const fdOk = new FormData();
             fdOk.append("category", category);
             fdOk.append("file", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "bill.jpg");
@@ -1184,7 +1186,7 @@ describe("Signed document URL and push token routes", () => {
             expect(okJson.category).toBe(category);
             expect(okJson.provider).toBe("mock");
           }
-          expect(parseSpy).toHaveBeenCalledTimes(4);
+          expect(parseSpy).toHaveBeenCalledTimes(5);
 
           // Provider 503 error
           setReceiptParserProvider({
@@ -1220,5 +1222,60 @@ describe("Signed document URL and push token routes", () => {
     });
 
     errSpy.mockRestore();
+  });
+
+  it("auto-advances vehicle odometer only when service/fuel reading is higher", async () => {
+    expect(shouldAdvanceOdometer(10000, 12500)).toBe(true);
+    expect(shouldAdvanceOdometer(10000, 10000)).toBe(false);
+    expect(shouldAdvanceOdometer(10000, 9500)).toBe(false);
+    expect(shouldAdvanceOdometer(10000, null)).toBe(false);
+    expect(shouldAdvanceOdometer(null, 500)).toBe(true);
+
+    mockStorage.updateVehicle.mockClear();
+    const app = buildApp();
+
+    // Higher service odometer advances vehicle.odoKm
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.createServiceRecord.mockResolvedValueOnce({ id: "s1", odometerKm: 15000 });
+    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 14000 });
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 15000 });
+    expect((await request(app, "POST", "/api/vehicles/v1/services", {
+      title: "15k service",
+      date: "2026-12-28",
+      odometerKm: 15000,
+      workshop: "Garage",
+    })).status).toBe(201);
+    expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", { odoKm: 15000 });
+
+    // Lower fuel odometer does NOT overwrite vehicle.odoKm
+    mockStorage.updateVehicle.mockClear();
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.createFuelLog.mockResolvedValueOnce({ id: "f1", odoKm: 12000 });
+    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 15000 });
+    expect((await request(app, "POST", "/api/vehicles/v1/fuel-logs", {
+      date: "2026-12-28",
+      amount: "10",
+      cost: 100000,
+      odoKm: 12000,
+    })).status).toBe(201);
+    expect(mockStorage.updateVehicle).not.toHaveBeenCalled();
+
+    // PATCH service record with higher odometer advances vehicle.odoKm
+    mockStorage.updateVehicle.mockClear();
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.updateServiceRecord.mockResolvedValueOnce({ id: "s1", odometerKm: 16200 });
+    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 15000 });
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 16200 });
+    expect((await request(app, "PATCH", "/api/vehicles/v1/services/s1", { odometerKm: 16200 })).status).toBe(200);
+    expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", { odoKm: 16200 });
+
+    // PATCH fuel log with higher odometer advances vehicle.odoKm
+    mockStorage.updateVehicle.mockClear();
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.updateFuelLog.mockResolvedValueOnce({ id: "f1", odoKm: 17000 });
+    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 16200 });
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 17000 });
+    expect((await request(app, "PATCH", "/api/vehicles/v1/fuel-logs/f1", { odoKm: 17000 })).status).toBe(200);
+    expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", { odoKm: 17000 });
   });
 });

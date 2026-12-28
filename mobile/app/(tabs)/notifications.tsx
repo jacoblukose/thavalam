@@ -102,6 +102,7 @@ export default function NotificationsScreen() {
 
           {!notifQuery.isLoading && items.length === 0 ? (
             <EmptyState
+              illustration="alerts"
               title="All clear"
               message="Every service interval, renewal alert, and sharing invite is up to date."
             />
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
     marginTop: -20,
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 32,
+    paddingBottom: 112,
     gap: 14,
   },
   actions: { flexDirection: "row", gap: 8 },

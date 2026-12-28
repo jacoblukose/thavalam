@@ -8,38 +8,20 @@ export type IllustrationName =
   | "service"
   | "fuel"
   | "docs"
+  | "build"
   | "alerts"
   | "receipt";
 
-const ASSETS: Record<IllustrationName, { light: number; dark: number }> = {
-  heroGarage: {
-    light: require("../../assets/illustrations/hero-garage.jpg"),
-    dark: require("../../assets/illustrations/hero-garage-dark.jpg"),
-  },
-  emptyGarage: {
-    light: require("../../assets/illustrations/empty-garage.jpg"),
-    dark: require("../../assets/illustrations/empty-garage-dark.jpg"),
-  },
-  service: {
-    light: require("../../assets/illustrations/feature-service.jpg"),
-    dark: require("../../assets/illustrations/feature-service-dark.jpg"),
-  },
-  fuel: {
-    light: require("../../assets/illustrations/feature-fuel.jpg"),
-    dark: require("../../assets/illustrations/feature-fuel-dark.jpg"),
-  },
-  docs: {
-    light: require("../../assets/illustrations/feature-docs.jpg"),
-    dark: require("../../assets/illustrations/feature-docs-dark.jpg"),
-  },
-  alerts: {
-    light: require("../../assets/illustrations/mobile-alerts.jpg"),
-    dark: require("../../assets/illustrations/mobile-alerts-dark.jpg"),
-  },
-  receipt: {
-    light: require("../../assets/illustrations/mobile-receipt.jpg"),
-    dark: require("../../assets/illustrations/mobile-receipt-dark.jpg"),
-  },
+// Light-only Sage & Honey illustrations (kept in sync with client/public/illustrations/).
+const ASSETS: Record<IllustrationName, number> = {
+  heroGarage: require("../../assets/illustrations/hero-garage.jpg"),
+  emptyGarage: require("../../assets/illustrations/empty-garage.jpg"),
+  service: require("../../assets/illustrations/feature-service.jpg"),
+  fuel: require("../../assets/illustrations/feature-fuel.jpg"),
+  docs: require("../../assets/illustrations/feature-docs.jpg"),
+  build: require("../../assets/illustrations/feature-build.jpg"),
+  alerts: require("../../assets/illustrations/mobile-alerts.jpg"),
+  receipt: require("../../assets/illustrations/mobile-receipt.jpg"),
 };
 
 export function ThemedIllustration({
@@ -55,8 +37,8 @@ export function ThemedIllustration({
   resizeMode?: "contain" | "cover";
   borderRadius?: number;
 }) {
-  const { isDark } = useTheme();
-  const source = isDark ? ASSETS[name].dark : ASSETS[name].light;
+  const { colors } = useTheme();
+  const source = ASSETS[name];
 
   return (
     <View
@@ -64,7 +46,7 @@ export function ThemedIllustration({
         styles.wrap,
         {
           borderRadius,
-          backgroundColor: isDark ? "#0F1115" : "#FFFFFF",
+          backgroundColor: colors.background,
         },
         style,
       ]}

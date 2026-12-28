@@ -640,6 +640,7 @@ export function AddMaintenanceDialog({
       createServiceRecord(vehicleId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["serviceRecords", vehicleId] });
+      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       onOpenChange(false);
       setForm({ title: "", odometerKm: "", amount: "", workshop: "", items: "" });
       setSelectedDate(new Date());
@@ -841,6 +842,7 @@ export function EditMaintenanceDialog({
       updateServiceRecord(vehicleId, record.id, updates),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["serviceRecords", vehicleId] });
+      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       onOpenChange(false);
     },
   });

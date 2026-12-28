@@ -1,7 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { darkColors } from "@/theme/colors";
+import { lightColors } from "@/theme/colors";
 
 interface State {
   hasError: boolean;
@@ -48,39 +48,39 @@ export class ErrorBoundary extends React.Component<
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: darkColors.background,
+    backgroundColor: lightColors.background,
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
   },
   card: {
     width: "100%",
-    backgroundColor: darkColors.surface,
-    borderColor: darkColors.border,
+    backgroundColor: lightColors.surface,
+    borderColor: lightColors.border,
     borderWidth: 1,
     borderRadius: 16,
     padding: 22,
     gap: 12,
   },
   title: {
-    color: darkColors.text,
+    color: lightColors.text,
     fontSize: 20,
     fontWeight: "800",
   },
   message: {
-    color: darkColors.textMuted,
+    color: lightColors.textMuted,
     fontSize: 14,
     lineHeight: 20,
   },
   button: {
-    backgroundColor: darkColors.primary,
+    backgroundColor: lightColors.primary,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: "center",
     marginTop: 4,
   },
   buttonText: {
-    color: darkColors.primaryText,
+    color: lightColors.primaryText,
     fontSize: 15,
     fontWeight: "700",
   },
