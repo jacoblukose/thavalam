@@ -11,10 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Logo } from "@/components/logo";
+import { SiteHeader } from "@/components/site-header";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { NotificationBell } from "@/components/notification-bell";
-import { UserMenu } from "@/components/user-menu";
 import { useToast } from "@/hooks/use-toast";
 import { fetchCurrentUser, updateProfile, downloadUserData, deleteAccount } from "@/lib/api";
 
@@ -96,38 +94,7 @@ export default function Profile() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Pinned Top Bar (outside pg-sage-band so it stays visible while scrolling) */}
-      <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
-          <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
-            <Link href="/" className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer">
-              <Logo className="size-5 text-white" />
-              <span className="rg-title text-[15px] font-medium tracking-tight">Pocket Garage</span>
-            </Link>
-
-            <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
-              <Link href="/" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Home
-              </Link>
-              <Link href="/garage" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Garage
-              </Link>
-              <Link href="/mobile" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Mobile app
-              </Link>
-              <Link href="/profile" className="relative py-4 text-white font-medium whitespace-nowrap shrink-0">
-                Profile
-                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
-              </Link>
-            </nav>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              {user && <NotificationBell />}
-              <div className="text-white [&_button]:text-white">
-                <UserMenu />
-              </div>
-            </div>
-          </div>
-        </header>
+      <SiteHeader />
 
       <div className="pg-sage-band pb-10">
         <div className="mx-auto w-full max-w-2xl px-5 pt-7 pb-3 sm:px-8">

@@ -27,8 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Logo } from "@/components/logo";
 import { ThemedIllustration } from "@/components/themed-illustration";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { NotificationBell } from "@/components/notification-bell";
-import { UserMenu } from "@/components/user-menu";
+import { SiteHeader } from "@/components/site-header";
 import {
   deleteVehicle,
   fetchBuildNotes,
@@ -210,46 +209,7 @@ export default function Garage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Pinned Top Bar (outside pg-sage-band so it stays visible while scrolling) */}
-      <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
-          <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
-            <Link href="/" className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer">
-              <Logo className="size-5 text-white" />
-              <span className="rg-title text-[15px] font-medium tracking-tight">Pocket Garage</span>
-            </Link>
-
-            <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
-              <Link href="/" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Home
-              </Link>
-              <Link href="/garage" className="relative py-4 text-white font-medium whitespace-nowrap shrink-0">
-                Garage
-                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
-              </Link>
-              <Link href="/mobile" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Mobile app
-              </Link>
-              <Link href="/profile" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
-                Profile
-              </Link>
-            </nav>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              {user && <NotificationBell />}
-              {user ? (
-                <div className="text-white [&_button]:text-white">
-                  <UserMenu />
-                </div>
-              ) : (
-                <a href="/api/auth/google">
-                  <Button className="h-8 rounded-md bg-[#FEC868] px-4 text-[12px] font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer whitespace-nowrap shrink-0">
-                    Sign in
-                  </Button>
-                </a>
-              )}
-            </div>
-          </div>
-        </header>
+      <SiteHeader />
 
       {/* Full-bleed Sage Header Band */}
       <div className="pg-sage-band pb-10">
