@@ -121,7 +121,7 @@ export type VehicleShare = typeof vehicleShares.$inferSelect;
 export const vehicleDocuments = pgTable("vehicle_documents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
-  type: text("type").notNull(), // "insurance" | "puc"
+  type: text("type").notNull(), // "insurance" | "puc" | "warranty"
   label: text("label"),
   expiryDate: text("expiry_date").notNull(), // stored as ISO date string
   fileUrl: text("file_url"),
@@ -131,7 +131,7 @@ export const vehicleDocuments = pgTable("vehicle_documents", {
 });
 
 export const insertVehicleDocumentSchema = createInsertSchema(vehicleDocuments, {
-  type: z.enum(["insurance", "puc"]),
+  type: z.enum(["insurance", "puc", "warranty"]),
   label: z.string().max(200).nullable().optional(),
   expiryDate: z.string().max(20),
   notes: z.string().max(2000).nullable().optional(),

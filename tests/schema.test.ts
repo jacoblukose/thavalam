@@ -135,6 +135,16 @@ describe("insertVehicleDocumentSchema", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("accepts warranty document type", () => {
+    const result = insertVehicleDocumentSchema.safeParse({
+      vehicleId: "some-uuid",
+      type: "warranty",
+      label: "Extended Warranty",
+      expiryDate: "2028-03-15",
+    });
+    expect(result.success).toBe(true);
+  });
 });
 
 describe("Input length validation", () => {

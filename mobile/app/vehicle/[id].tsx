@@ -378,7 +378,7 @@ export default function VehicleDetailScreen() {
               </Text>
               {urgentDocs.map(({ doc, status }) => (
                 <Text key={doc.id} style={[styles.alertCardItem, { color: colors.text }]}>
-                  • {doc.type === "puc" ? "PUC" : "Insurance"}
+                  • {doc.type === "puc" ? "PUC" : doc.type === "warranty" ? "Warranty" : "Insurance"}
                   {doc.label ? ` (${doc.label})` : ""}: {status.label}
                 </Text>
               ))}

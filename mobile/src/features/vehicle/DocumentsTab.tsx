@@ -43,7 +43,15 @@ import {
 const DOC_TYPES: Array<{ value: DocumentType; label: string }> = [
   { value: "insurance", label: "Insurance" },
   { value: "puc", label: "PUC" },
+  { value: "warranty", label: "Warranty" },
 ];
+
+function docDisplayLabel(type: string): string {
+  if (type === "insurance") return "Insurance";
+  if (type === "puc") return "PUC Certificate";
+  if (type === "warranty") return "Warranty";
+  return type;
+}
 
 export function DocumentsTab({
   vehicleId,
@@ -126,7 +134,9 @@ export function DocumentsTab({
 
   const openEdit = (doc: VehicleDocument) => {
     setEditing(doc);
-    setDocType((doc.type === "puc" ? "puc" : "insurance"));
+    setDocType(
+      doc.type === "puc" ? "puc" : doc.type === "warranty" ? "warranty" : "insurance",
+    );
     setLabel(doc.label ?? "");
     setExpiryDate(doc.expiryDate);
     setNotes(doc.notes ?? "");
@@ -339,7 +349,7 @@ export function DocumentsTab({
               <View style={styles.row}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.title, { color: colors.text }]}>
-                    {doc.type === "insurance" ? "Insurance" : "PUC Certificate"}
+                    {docDisplayLabel(doc.type)}
                     {doc.label ? ` • ${doc.label}` : ""}
                   </Text>
                   <Text style={[styles.meta, { color: colors.textMuted }]}>
@@ -350,7 +360,7 @@ export function DocumentsTab({
                   <Badge label={status.label} tone={status.tone} />
                   {isOwner ? (
                     <MoreMenuButton
-                      title={doc.label || (doc.type === "insurance" ? "Insurance" : "PUC Certificate")}
+                      title={doc.label || docDisplayLabel(doc.type)}
                       options={[
                         { label: "Edit Document", onPress: () => openEdit(doc) },
                         {
@@ -389,7 +399,7 @@ export function DocumentsTab({
       >
         <ErrorBanner message={error} />
         <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
-        {!editing ? (
+        {!editing && docType !== "warranty" ? (
           <Button
             label={
               scanning

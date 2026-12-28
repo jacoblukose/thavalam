@@ -118,7 +118,13 @@ export default function Home() {
     .sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime());
 
   function docLabel(type: string) {
-    return type === "insurance" ? "Insurance" : type === "puc" ? "PUC" : type;
+    return type === "insurance"
+      ? "Insurance"
+      : type === "puc"
+        ? "PUC"
+        : type === "warranty"
+          ? "Warranty"
+          : type;
   }
 
   function docUrgencyText(doc: VehicleDocument) {

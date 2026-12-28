@@ -21,7 +21,7 @@ export type {
 
 export type VehicleStatus = "owned" | "sold" | "scrapped";
 export type FuelType = "petrol" | "diesel" | "electric" | "cng" | "hybrid";
-export type DocumentType = "insurance" | "puc";
+export type DocumentType = "insurance" | "puc" | "warranty";
 
 export interface AuthUser {
   id: string;

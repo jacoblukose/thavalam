@@ -10,7 +10,7 @@ import { buildServiceSchedule } from "@shared/service-schedule";
 
 function getLatestDocByType(
   docs: VehicleDocument[],
-  type: "insurance" | "puc",
+  type: "insurance" | "puc" | "warranty",
 ): VehicleDocument | null {
   const matches = docs.filter((d) => d.type === type);
   if (matches.length === 0) return null;
@@ -55,8 +55,10 @@ export function VehicleCard({
 
   const insuranceDoc = getLatestDocByType(docs, "insurance");
   const pucDoc = getLatestDocByType(docs, "puc");
+  const warrantyDoc = getLatestDocByType(docs, "warranty");
   const insuranceStatus = insuranceDoc ? shortDocStatus(insuranceDoc, windowDays) : null;
   const pucStatus = pucDoc ? shortDocStatus(pucDoc, windowDays) : null;
+  const warrantyStatus = warrantyDoc ? shortDocStatus(warrantyDoc, windowDays) : null;
 
   const hasExpiry = urgentDocCount > 0 || isOverdue;
 
@@ -150,7 +152,7 @@ export function VehicleCard({
         </Text>
       </View>
 
-      {insuranceStatus || pucStatus ? (
+      {insuranceStatus || pucStatus || warrantyStatus ? (
         <Pressable
           hitSlop={6}
           onPress={(e) => {
@@ -173,7 +175,7 @@ export function VehicleCard({
               </Text>
             </Text>
           ) : null}
-          {insuranceStatus && pucStatus ? (
+          {insuranceStatus && (pucStatus || warrantyStatus) ? (
             <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
           ) : null}
           {pucStatus ? (
@@ -186,6 +188,22 @@ export function VehicleCard({
                 }}
               >
                 {pucStatus.text}
+              </Text>
+            </Text>
+          ) : null}
+          {pucStatus && warrantyStatus ? (
+            <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
+          ) : null}
+          {warrantyStatus ? (
+            <Text style={[styles.docText, { color: colors.textMuted }]} numberOfLines={1}>
+              Warranty:{" "}
+              <Text
+                style={{
+                  color: warrantyStatus.urgent ? colors.expiryText : colors.textMuted,
+                  fontFamily: warrantyStatus.urgent ? fonts.monoMedium : fonts.mono,
+                }}
+              >
+                {warrantyStatus.text}
               </Text>
             </Text>
           ) : null}
