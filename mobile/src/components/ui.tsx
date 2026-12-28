@@ -29,6 +29,41 @@ export function triggerLightHaptic() {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
+export function AttachmentPill({
+  label,
+  loading = false,
+  loadingLabel = "Opening...",
+  onPress,
+}: {
+  label: string;
+  loading?: boolean;
+  loadingLabel?: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        triggerLightHaptic();
+        onPress();
+      }}
+      disabled={loading}
+      style={({ pressed }) => [
+        styles.attachmentPill,
+        {
+          borderColor: colors.sageSoftBorder,
+          backgroundColor: colors.sageSoft,
+          opacity: pressed || loading ? 0.7 : 1,
+        },
+      ]}
+    >
+      <Text style={[styles.attachmentPillText, { color: colors.sageText }]} numberOfLines={1}>
+        {loading ? loadingLabel : label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function Card({
   children,
   style,
@@ -796,5 +831,18 @@ const styles = StyleSheet.create({
   optionCheck: {
     fontSize: 16,
     fontFamily: fonts.sansBold,
+  },
+  attachmentPill: {
+    alignSelf: "flex-start",
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 2,
+    maxWidth: "100%",
+  },
+  attachmentPillText: {
+    fontSize: 12,
+    fontFamily: fonts.sansMedium,
   },
 });

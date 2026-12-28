@@ -14,6 +14,7 @@ import type { ServiceRecord, UploadFileAsset } from "@/api/types";
 import { DateField } from "@/components/DateField";
 import { ReceiptAutoFillBanner, type AutoFillSummary } from "@/components/ReceiptAutoFillBanner";
 import {
+  AttachmentPill,
   Button,
   Card,
   ChipSelector,
@@ -401,22 +402,12 @@ export function ServicesTab({
               <Text style={[styles.items, { color: colors.text }]}>{r.items.join(", ")}</Text>
             ) : null}
             {r.fileUrl ? (
-              <Pressable
+              <AttachmentPill
+                label={`Bill: ${r.fileName || "View attachment"}`}
+                loading={openingId === r.id}
+                loadingLabel="Opening bill..."
                 onPress={() => void handleOpenBill(r)}
-                disabled={openingId === r.id}
-                style={({ pressed }) => [
-                  styles.billLink,
-                  {
-                    borderColor: colors.sageSoftBorder,
-                    backgroundColor: colors.sageSoft,
-                    opacity: pressed || openingId === r.id ? 0.7 : 1,
-                  },
-                ]}
-              >
-                <Text style={[styles.billLinkText, { color: colors.sageText }]} numberOfLines={1}>
-                  {openingId === r.id ? "Opening bill..." : `Bill: ${r.fileName || "View attachment"}`}
-                </Text>
-              </Pressable>
+              />
             ) : null}
           </Card>
         ))
@@ -545,16 +536,6 @@ const styles = StyleSheet.create({
   amount: { fontSize: 14, fontFamily: fonts.monoMedium, ...tabularNums },
   meta: { fontSize: 12, fontFamily: fonts.mono, ...tabularNums },
   items: { fontSize: 13, fontFamily: fonts.sans, lineHeight: 18 },
-  billLink: {
-    alignSelf: "flex-start",
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginTop: 2,
-    maxWidth: "100%",
-  },
-  billLinkText: { fontSize: 12, fontFamily: fonts.sansMedium },
   attachBlock: { gap: 4 },
   removeBillBtn: { alignSelf: "flex-start", paddingVertical: 2 },
   removeBillText: { fontSize: 12, fontFamily: fonts.sansMedium },
