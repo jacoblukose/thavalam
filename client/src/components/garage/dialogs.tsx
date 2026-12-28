@@ -18,6 +18,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { DatePickerField } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -59,6 +60,7 @@ import {
 } from "@/lib/receipt-scan";
 import { ReceiptAutoFillBanner } from "./scan-dialog";
 import type { ServiceRecord, Vehicle, VehicleDocument } from "@shared/schema";
+import { computeSyncedVehicleFields, isPeriodicServiceTitle } from "@shared/service-schedule";
 
 export const DOC_TYPES = [
   { value: "insurance", label: "Insurance" },
@@ -81,6 +83,7 @@ export function AddVehicleDialog({
     nickname: "",
     model: "",
     year: "",
+    purchaseDate: "",
     odoKm: "",
     lastServiceKm: "",
     lastServiceDate: "",
@@ -101,6 +104,7 @@ export function AddVehicleDialog({
         nickname: "",
         model: "",
         year: "",
+        purchaseDate: "",
         odoKm: "",
         lastServiceKm: "",
         lastServiceDate: "",
@@ -116,19 +120,33 @@ export function AddVehicleDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const odoKm = parseInt(form.odoKm) || 0;
     const lastKm = parseInt(form.lastServiceKm) || 0;
     const intervalKm = parseInt(form.serviceIntervalKm) || 10000;
     const intervalMonths = parseInt(form.serviceIntervalMonths) || 6;
+    const synced = computeSyncedVehicleFields(
+      {
+        year: form.year,
+        purchaseDate: form.purchaseDate || null,
+        odoKm,
+        lastServiceKm: lastKm,
+        lastServiceDate: form.lastServiceDate || null,
+        serviceIntervalKm: intervalKm,
+        serviceIntervalMonths: intervalMonths,
+      },
+      [],
+    );
     mutation.mutate({
       nickname: form.nickname,
       model: form.model,
       year: form.year,
-      odoKm: parseInt(form.odoKm) || 0,
+      purchaseDate: form.purchaseDate || null,
+      odoKm,
       lastServiceKm: lastKm,
       lastServiceDate: form.lastServiceDate || null,
       serviceIntervalKm: intervalKm,
       serviceIntervalMonths: intervalMonths,
-      nextServiceKm: lastKm + intervalKm,
+      nextServiceKm: synced.nextServiceKm,
       location: form.location,
       tags: form.tags
         .split(",")
@@ -145,7 +163,7 @@ export function AddVehicleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Add vehicle</DialogTitle>
         </DialogHeader>
@@ -161,7 +179,7 @@ export function AddVehicleDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="model">Model</Label>
               <Input
@@ -185,7 +203,17 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-1.5">
+            <Label htmlFor="purchaseDate">Registration / purchase date (for schedule)</Label>
+            <DatePickerField
+              id="purchaseDate"
+              value={form.purchaseDate}
+              onChange={(iso) => update("purchaseDate", iso)}
+              placeholder="Pick purchase date"
+              clearable
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="odoKm">Odometer (km)</Label>
               <Input
@@ -209,15 +237,15 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label htmlFor="lastServiceDate">Last service</Label>
-              <Input
+              <DatePickerField
                 id="lastServiceDate"
-                type="date"
                 value={form.lastServiceDate}
-                onChange={(e) => update("lastServiceDate", e.target.value)}
-                className="rounded-xl"
+                onChange={(iso) => update("lastServiceDate", iso)}
+                placeholder="Optional"
+                clearable
               />
             </div>
             <div className="grid gap-1.5">
@@ -241,7 +269,7 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="location">City</Label>
               <Input
@@ -263,7 +291,7 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="fuelType">Fuel type</Label>
               <Select value={form.fuelType} onValueChange={(v) => update("fuelType", v)}>
@@ -329,6 +357,7 @@ export function EditVehicleDialog({
     nickname: vehicle.nickname,
     model: vehicle.model,
     year: vehicle.year,
+    purchaseDate: vehicle.purchaseDate ?? "",
     odoKm: String(vehicle.odoKm),
     lastServiceKm: String(vehicle.lastServiceKm),
     lastServiceDate: vehicle.lastServiceDate ?? "",
@@ -347,6 +376,7 @@ export function EditVehicleDialog({
         nickname: vehicle.nickname,
         model: vehicle.model,
         year: vehicle.year,
+        purchaseDate: vehicle.purchaseDate ?? "",
         odoKm: String(vehicle.odoKm),
         lastServiceKm: String(vehicle.lastServiceKm),
         lastServiceDate: vehicle.lastServiceDate ?? "",
@@ -372,19 +402,34 @@ export function EditVehicleDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const odoKm = parseInt(form.odoKm) || 0;
     const lastKm = parseInt(form.lastServiceKm) || 0;
     const intervalKm = parseInt(form.serviceIntervalKm) || 10000;
     const intervalMonths = parseInt(form.serviceIntervalMonths) || 6;
+    const synced = computeSyncedVehicleFields(
+      {
+        year: form.year,
+        purchaseDate: form.purchaseDate || null,
+        odoKm,
+        lastServiceKm: lastKm,
+        lastServiceDate: form.lastServiceDate || null,
+        serviceIntervalKm: intervalKm,
+        serviceIntervalMonths: intervalMonths,
+        serviceScheduleOverrides: vehicle.serviceScheduleOverrides,
+      },
+      [],
+    );
     mutation.mutate({
       nickname: form.nickname,
       model: form.model,
       year: form.year,
-      odoKm: parseInt(form.odoKm) || 0,
+      purchaseDate: form.purchaseDate || null,
+      odoKm,
       lastServiceKm: lastKm,
       lastServiceDate: form.lastServiceDate || null,
       serviceIntervalKm: intervalKm,
       serviceIntervalMonths: intervalMonths,
-      nextServiceKm: lastKm + intervalKm,
+      nextServiceKm: synced.nextServiceKm,
       location: form.location,
       tags: form.tags
         .split(",")
@@ -401,7 +446,7 @@ export function EditVehicleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit vehicle</DialogTitle>
         </DialogHeader>
@@ -416,7 +461,7 @@ export function EditVehicleDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-model">Model</Label>
               <Input
@@ -438,7 +483,17 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-1.5">
+            <Label htmlFor="edit-purchaseDate">Registration / purchase date (for schedule)</Label>
+            <DatePickerField
+              id="edit-purchaseDate"
+              value={form.purchaseDate}
+              onChange={(iso) => update("purchaseDate", iso)}
+              placeholder="Pick purchase date"
+              clearable
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-odoKm">Odometer (km)</Label>
               <Input
@@ -462,15 +517,15 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-lastServiceDate">Last service</Label>
-              <Input
+              <DatePickerField
                 id="edit-lastServiceDate"
-                type="date"
                 value={form.lastServiceDate}
-                onChange={(e) => update("lastServiceDate", e.target.value)}
-                className="rounded-xl"
+                onChange={(iso) => update("lastServiceDate", iso)}
+                placeholder="Optional"
+                clearable
               />
             </div>
             <div className="grid gap-1.5">
@@ -494,7 +549,7 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-location">City</Label>
               <Input
@@ -514,7 +569,7 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-fuelType">Fuel</Label>
               <Select value={form.fuelType} onValueChange={(v) => update("fuelType", v)}>
@@ -600,6 +655,8 @@ export function AddMaintenanceDialog({
     workshop: "",
     items: "",
   });
+  const [resetsInterval, setResetsInterval] = useState(true);
+  const [resetsIntervalTouched, setResetsIntervalTouched] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -618,6 +675,14 @@ export function AddMaintenanceDialog({
       const prepared = await prepareReceiptFile(rawFile);
       const result = await parseReceiptEntry("service", prepared);
       const f = result.fields;
+      const nextTitle = f.title ?? form.title;
+      const nextItems =
+        f.items.length > 0
+          ? f.items
+          : form.items
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean);
       setForm((prev) => ({
         title: f.title ?? prev.title,
         odometerKm: f.odometerKm != null ? String(f.odometerKm) : prev.odometerKm,
@@ -625,6 +690,10 @@ export function AddMaintenanceDialog({
         workshop: f.workshop ?? prev.workshop,
         items: f.items.length > 0 ? f.items.join(", ") : prev.items,
       }));
+      setResetsInterval(
+        f.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems),
+      );
+      setResetsIntervalTouched(true);
       const parsedDate = parseIsoDateToLocalDate(f.date);
       if (parsedDate) setSelectedDate(parsedDate);
       setAutoFillInfo(buildAutoFillSummary(result));
@@ -643,6 +712,8 @@ export function AddMaintenanceDialog({
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       onOpenChange(false);
       setForm({ title: "", odometerKm: "", amount: "", workshop: "", items: "" });
+      setResetsInterval(true);
+      setResetsIntervalTouched(false);
       setSelectedDate(new Date());
       setAutoFillInfo(null);
       setScanError(null);
@@ -662,15 +733,26 @@ export function AddMaintenanceDialog({
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean),
+      resetsInterval,
     });
   };
 
   const update = (key: string, value: string) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (!resetsIntervalTouched && (key === "title" || key === "items")) {
+        const parsedItems = next.items
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean);
+        setResetsInterval(isPeriodicServiceTitle(next.title, parsedItems));
+      }
+      return next;
+    });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Log maintenance</DialogTitle>
         </DialogHeader>
@@ -715,7 +797,7 @@ export function AddMaintenanceDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Date</Label>
               <Popover>
@@ -732,7 +814,16 @@ export function AddMaintenanceDialog({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl border border-border bg-popover p-0" align="start">
-                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    captionLayout="dropdown"
+                    startMonth={new Date(1980, 0, 1)}
+                    endMonth={new Date(new Date().getFullYear() + 10, 11, 31)}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
                 </PopoverContent>
               </Popover>
             </div>
@@ -748,7 +839,7 @@ export function AddMaintenanceDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="svc-odo">Odometer (km)</Label>
               <Input
@@ -783,6 +874,25 @@ export function AddMaintenanceDialog({
               className="rounded-xl"
             />
           </div>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 px-3.5 py-2.5 text-xs">
+            <input
+              type="checkbox"
+              checked={resetsInterval}
+              onChange={(e) => {
+                setResetsInterval(e.target.checked);
+                setResetsIntervalTouched(true);
+              }}
+              className="mt-0.5 size-4 rounded border-border accent-[#55692A]"
+            />
+            <span>
+              <span className="block font-medium text-foreground">
+                Counts as periodic service
+              </span>
+              <span className="block text-muted-foreground">
+                Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+              </span>
+            </span>
+          </label>
           <Button
             type="submit"
             className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground cursor-pointer"
@@ -823,6 +933,7 @@ export function EditMaintenanceDialog({
     workshop: record.workshop,
     items: record.items.join(", "),
   });
+  const [resetsInterval, setResetsInterval] = useState(record.resetsInterval !== false);
 
   useEffect(() => {
     if (open) {
@@ -833,6 +944,7 @@ export function EditMaintenanceDialog({
         workshop: record.workshop,
         items: record.items.join(", "),
       });
+      setResetsInterval(record.resetsInterval !== false);
       setSelectedDate(record.date ? new Date(record.date) : undefined);
     }
   }, [open, record]);
@@ -860,6 +972,7 @@ export function EditMaintenanceDialog({
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean),
+      resetsInterval,
     });
   };
 
@@ -868,7 +981,7 @@ export function EditMaintenanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit maintenance</DialogTitle>
         </DialogHeader>
@@ -883,7 +996,7 @@ export function EditMaintenanceDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Date</Label>
               <Popover>
@@ -898,7 +1011,16 @@ export function EditMaintenanceDialog({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl border border-border bg-popover p-0" align="start">
-                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    captionLayout="dropdown"
+                    startMonth={new Date(1980, 0, 1)}
+                    endMonth={new Date(new Date().getFullYear() + 10, 11, 31)}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
                 </PopoverContent>
               </Popover>
             </div>
@@ -913,7 +1035,7 @@ export function EditMaintenanceDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-svc-odo">Odometer (km)</Label>
               <Input
@@ -945,6 +1067,22 @@ export function EditMaintenanceDialog({
               className="rounded-xl"
             />
           </div>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 px-3.5 py-2.5 text-xs">
+            <input
+              type="checkbox"
+              checked={resetsInterval}
+              onChange={(e) => setResetsInterval(e.target.checked)}
+              className="mt-0.5 size-4 rounded border-border accent-[#55692A]"
+            />
+            <span>
+              <span className="block font-medium text-foreground">
+                Counts as periodic service
+              </span>
+              <span className="block text-muted-foreground">
+                Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+              </span>
+            </span>
+          </label>
           <Button
             type="submit"
             className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground cursor-pointer"
@@ -1043,7 +1181,7 @@ export function AddDocumentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Add document</DialogTitle>
         </DialogHeader>
@@ -1077,7 +1215,7 @@ export function AddDocumentDialog({
           </div>
           {scanError && <p className="text-xs text-destructive">{scanError}</p>}
           <ReceiptAutoFillBanner info={autoFillInfo} />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Type</Label>
               <Select value={form.type} onValueChange={(v) => setForm((p) => ({ ...p, type: v }))}>
@@ -1105,7 +1243,7 @@ export function AddDocumentDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Expiry date</Label>
               <Popover>
@@ -1122,7 +1260,16 @@ export function AddDocumentDialog({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl border border-border bg-popover p-0" align="start">
-                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    captionLayout="dropdown"
+                    startMonth={new Date(1980, 0, 1)}
+                    endMonth={new Date(new Date().getFullYear() + 10, 11, 31)}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
                 </PopoverContent>
               </Popover>
             </div>
@@ -1239,12 +1386,12 @@ export function EditDocumentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit document</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4 pt-2">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Type</Label>
               <Select value={form.type} onValueChange={(v) => setForm((p) => ({ ...p, type: v }))}>
@@ -1271,7 +1418,7 @@ export function EditDocumentDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Expiry date</Label>
               <Popover>
@@ -1282,7 +1429,16 @@ export function EditDocumentDialog({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl border border-border bg-popover p-0" align="start">
-                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    captionLayout="dropdown"
+                    startMonth={new Date(1980, 0, 1)}
+                    endMonth={new Date(new Date().getFullYear() + 10, 11, 31)}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
                 </PopoverContent>
               </Popover>
             </div>

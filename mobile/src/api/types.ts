@@ -44,12 +44,14 @@ export interface InsertVehicleInput {
   nickname: string;
   model: string;
   year: string;
+  purchaseDate?: string | null;
   odoKm?: number;
   lastServiceKm?: number;
   lastServiceDate?: string | null;
   serviceIntervalKm?: number;
   serviceIntervalMonths?: number;
   nextServiceKm?: number;
+  serviceScheduleOverrides?: string | null;
   health?: number;
   location?: string;
   tags?: string[];
@@ -65,6 +67,7 @@ export interface InsertServiceRecordInput {
   amount?: number;
   workshop: string;
   items?: string[];
+  resetsInterval?: boolean;
 }
 
 export interface BuildNoteInput {
@@ -128,6 +131,7 @@ export interface ParsedServiceFields {
   amount: number | null; // whole major currency units (matches serviceRecords.amount)
   workshop: string | null;
   items: string[];
+  isPeriodicService?: boolean | null;
 }
 
 export interface ParsedDocumentFields {

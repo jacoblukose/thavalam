@@ -36,12 +36,20 @@ import {
 } from "@/components/ui";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
+import { isPeriodicServiceTitle } from "@shared/service-schedule";
 import { formatKm, formatMajorMoney, formatMinorMoney, todayIsoDate } from "@/utils/format";
 import {
   pickReceiptFromSource,
   promptReceiptSource,
   type ReceiptSource,
 } from "@/utils/receiptPicker";
+
+type ServiceKind = "periodic" | "misc";
+
+const SERVICE_KIND_OPTIONS: Array<{ value: ServiceKind; label: string }> = [
+  { value: "periodic", label: "Periodic" },
+  { value: "misc", label: "Misc / top-up" },
+];
 
 const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
   { value: "service", label: "Service" },
@@ -65,6 +73,7 @@ export default function ScanScreen() {
   const [error, setError] = useState<string | null>(null);
   const [pickedFile, setPickedFile] = useState<UploadFileAsset | null>(null);
   const [parsed, setParsed] = useState<ParseEntryResult | null>(null);
+  const [serviceKind, setServiceKind] = useState<ServiceKind>("periodic");
   const [odoInput, setOdoInput] = useState("");
   const [savedTab, setSavedTab] = useState<"services" | "fuel" | "docs" | "odometer" | null>(null);
 
@@ -125,7 +134,11 @@ export default function ScanScreen() {
       setScanning(true);
       const result = await parseReceiptEntry(category, asset);
       setParsed(result);
-      if (result.category === "odometer") {
+      if (result.category === "service") {
+        const f = result.fields as ParsedServiceFields;
+        const periodic = f.isPeriodicService ?? isPeriodicServiceTitle(f.title, f.items);
+        setServiceKind(periodic ? "periodic" : "misc");
+      } else if (result.category === "odometer") {
         const f = result.fields as ParsedOdometerFields;
         setOdoInput(f.odoKm != null ? String(f.odoKm) : "");
       }
@@ -161,6 +174,7 @@ export default function ScanScreen() {
           amount: f.amount ?? 0,
           workshop: f.workshop || "",
           items: f.items || [],
+          resetsInterval: serviceKind === "periodic",
         });
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["services", activeVehicle.id] }),
@@ -375,6 +389,19 @@ export default function ScanScreen() {
                   accent
                   mono
                 />
+                <View style={{ marginTop: 4, gap: 4 }}>
+                  <ChipSelector<ServiceKind>
+                    label="Service type"
+                    options={SERVICE_KIND_OPTIONS}
+                    value={serviceKind}
+                    onChange={setServiceKind}
+                  />
+                  <Text style={[styles.warnings, { color: colors.textMuted }]}>
+                    {serviceKind === "periodic"
+                      ? "Resets your next service schedule."
+                      : "Logs spend & updates odometer without resetting periodic service."}
+                  </Text>
+                </View>
               </View>
             );
           })() : null}

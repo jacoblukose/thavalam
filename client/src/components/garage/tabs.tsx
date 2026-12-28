@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { DatePickerField } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -159,6 +160,7 @@ export function ServiceHistoryTab({
     mutationFn: (serviceId: string) => deleteServiceRecord(vehicleId, serviceId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["serviceRecords", vehicleId] });
+      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       setConfirmId(null);
     },
   });
@@ -199,7 +201,16 @@ export function ServiceHistoryTab({
                 <td className="pg-num whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                   {r.date}
                 </td>
-                <td className="px-4 py-3 font-medium text-foreground">{r.title}</td>
+                <td className="px-4 py-3 font-medium text-foreground">
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span>{r.title}</span>
+                    {r.resetsInterval === false && (
+                      <span className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        Misc
+                      </span>
+                    )}
+                  </span>
+                </td>
                 <td className="pg-num whitespace-nowrap px-4 py-3 text-right text-xs text-muted-foreground">
                   {km(r.odometerKm)}
                 </td>
@@ -584,7 +595,12 @@ export function FuelTab({
   const formRow = (onSave: () => void) => (
     <tr className="bg-secondary/35">
       <td className="px-3 py-2">
-        <Input type="date" value={form.date} onChange={(e) => setForm((p) => ({ ...p, date: e.target.value }))} className="h-8 rounded-lg text-xs" />
+        <DatePickerField
+          value={form.date}
+          onChange={(iso) => setForm((p) => ({ ...p, date: iso }))}
+          compact
+          className="min-w-[130px]"
+        />
       </td>
       <td className="px-3 py-2">
         <Input type="number" step="0.01" value={form.amount} onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))} placeholder="10.0" className="h-8 rounded-lg text-xs pg-num" />
@@ -654,22 +670,22 @@ export function FuelTab({
   return (
     <div className="space-y-5">
       {/* Unboxed inline summary row */}
-      <div className="grid grid-cols-3 divide-x divide-border/70 border-b border-border/70 pb-5">
-        <div className="pr-4">
-          <div className="text-xs text-muted-foreground">Avg efficiency</div>
-          <div className="pg-num mt-1 text-lg font-semibold text-foreground">
+      <div className="grid grid-cols-3 divide-x divide-border/70 border-b border-border/70 pb-4 sm:pb-5">
+        <div className="pr-2 sm:pr-4">
+          <div className="text-[11px] text-muted-foreground sm:text-xs">Avg efficiency</div>
+          <div className="pg-num mt-1 text-base font-semibold text-foreground sm:text-lg">
             {avgEfficiency ? `${avgEfficiency.toFixed(1)} ${effUnit}` : "—"}
           </div>
         </div>
-        <div className="px-4">
-          <div className="text-xs text-muted-foreground">Cost / km</div>
-          <div className="pg-num mt-1 text-lg font-semibold text-foreground">
+        <div className="px-2 sm:px-4">
+          <div className="text-[11px] text-muted-foreground sm:text-xs">Cost / km</div>
+          <div className="pg-num mt-1 text-base font-semibold text-foreground sm:text-lg">
             {costPerKm ? formatMoney(costPerKm / 100, currency) : "—"}
           </div>
         </div>
-        <div className="pl-4">
-          <div className="text-xs text-muted-foreground">Total fuel</div>
-          <div className="pg-num mt-1 text-lg font-semibold text-foreground">
+        <div className="pl-2 sm:pl-4">
+          <div className="text-[11px] text-muted-foreground sm:text-xs">Total fuel</div>
+          <div className="pg-num mt-1 text-base font-semibold text-foreground sm:text-lg">
             {formatMoney(totalCost / 100, currency)}
           </div>
         </div>
@@ -884,7 +900,14 @@ export function BuildNotesTab({
         <Input value={editForm.value} onChange={(e) => setEditForm((p) => ({ ...p, value: e.target.value }))} placeholder="Spec or brand" className="h-8 rounded-lg text-xs" />
       </td>
       <td className="px-3 py-2">
-        <Input type="date" value={editForm.date} onChange={(e) => setEditForm((p) => ({ ...p, date: e.target.value }))} className="h-8 rounded-lg text-xs" />
+        <DatePickerField
+          value={editForm.date}
+          onChange={(iso) => setEditForm((p) => ({ ...p, date: iso }))}
+          compact
+          clearable
+          placeholder="Optional"
+          className="min-w-[135px]"
+        />
       </td>
       <td className="px-3 py-2">
         <Input type="number" step="0.01" value={editForm.cost} onChange={(e) => setEditForm((p) => ({ ...p, cost: e.target.value }))} placeholder="0.00" className="h-8 rounded-lg text-xs pg-num" />

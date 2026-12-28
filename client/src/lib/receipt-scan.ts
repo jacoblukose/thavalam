@@ -31,6 +31,7 @@ export interface ParsedServiceFields {
   amount: number | null;
   workshop: string | null;
   items: string[];
+  isPeriodicService?: boolean | null;
 }
 
 export interface ParsedDocumentFields {
@@ -201,6 +202,9 @@ export function buildAutoFillSummary<C extends ParseCategory>(
     if (f.amount != null) fields.push("amount");
     if (f.workshop) fields.push("workshop");
     if (f.items.length > 0) fields.push(`${f.items.length} item${f.items.length === 1 ? "" : "s"}`);
+    if (typeof f.isPeriodicService === "boolean") {
+      fields.push(f.isPeriodicService ? "periodic service" : "misc / top-up");
+    }
   } else if (result.category === "fuel") {
     const f = result.fields as ParsedFuelFields;
     if (f.date) fields.push("date");

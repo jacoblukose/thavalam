@@ -4,6 +4,13 @@ import multer from "multer";
 import { z } from "zod";
 import { storage } from "./storage";
 import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema } from "@shared/schema";
+import {
+  computeSyncedVehicleFields,
+  parseScheduleOverrides,
+  serializeScheduleOverrides,
+  shouldAdvanceOdometer,
+} from "@shared/service-schedule";
+export { shouldAdvanceOdometer };
 import { fromError } from "zod-validation-error";
 import { uploadToSupabase, deleteFromSupabase, createSignedUrl, downloadFromSupabase } from "./supabase-storage";
 import { isRequestAuthenticated } from "./mobile-tokens";
@@ -96,18 +103,6 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function shouldAdvanceOdometer(
-  currentOdoKm: number | null | undefined,
-  incomingOdoKm: number | null | undefined,
-): boolean {
-  return (
-    typeof incomingOdoKm === "number" &&
-    Number.isFinite(incomingOdoKm) &&
-    incomingOdoKm > 0 &&
-    incomingOdoKm > (currentOdoKm ?? 0)
-  );
-}
-
 async function advanceVehicleOdometerIfHigher(
   vehicleId: string,
   userId: string,
@@ -120,6 +115,14 @@ async function advanceVehicleOdometerIfHigher(
   if (vehicle && shouldAdvanceOdometer(vehicle.odoKm, incomingOdoKm)) {
     await storage.updateVehicle(vehicleId, userId, { odoKm: Math.round(incomingOdoKm) });
   }
+}
+
+async function syncVehicleServiceSchedule(vehicleId: string, userId: string): Promise<void> {
+  const vehicle = await storage.getVehicle(vehicleId, userId);
+  if (!vehicle) return;
+  const records = (await storage.getServiceRecords(vehicleId)) ?? [];
+  const synced = computeSyncedVehicleFields(vehicle, records);
+  await storage.updateVehicle(vehicleId, userId, synced);
 }
 
 export async function registerRoutes(
@@ -215,7 +218,34 @@ export async function registerRoutes(
       if (!result.success) {
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
-      const vehicle = await storage.createVehicle(req.user!.id, result.data);
+      const cleanData = {
+        ...result.data,
+        ...(result.data.serviceScheduleOverrides !== undefined
+          ? {
+              serviceScheduleOverrides: serializeScheduleOverrides(
+                parseScheduleOverrides(result.data.serviceScheduleOverrides),
+              ),
+            }
+          : {}),
+      };
+      const synced = computeSyncedVehicleFields(
+        {
+          year: cleanData.year,
+          purchaseDate: cleanData.purchaseDate ?? null,
+          odoKm: cleanData.odoKm ?? 0,
+          lastServiceKm: cleanData.lastServiceKm ?? 0,
+          lastServiceDate: cleanData.lastServiceDate ?? null,
+          serviceIntervalKm: cleanData.serviceIntervalKm ?? 10000,
+          serviceIntervalMonths: cleanData.serviceIntervalMonths ?? 6,
+          nextServiceKm: cleanData.nextServiceKm ?? 0,
+          serviceScheduleOverrides: cleanData.serviceScheduleOverrides ?? null,
+        },
+        [],
+      );
+      const vehicle = await storage.createVehicle(req.user!.id, {
+        ...cleanData,
+        nextServiceKm: synced.nextServiceKm,
+      });
       res.status(201).json(vehicle);
     } catch (error) {
       console.error("Error creating vehicle:", error);
@@ -233,9 +263,45 @@ export async function registerRoutes(
       if (!result.success) {
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
-      const vehicle = await storage.updateVehicle(req.params.id, req.user!.id, result.data);
+      const cleanUpdates = {
+        ...result.data,
+        ...(result.data.serviceScheduleOverrides !== undefined
+          ? {
+              serviceScheduleOverrides: serializeScheduleOverrides(
+                parseScheduleOverrides(result.data.serviceScheduleOverrides),
+              ),
+            }
+          : {}),
+      };
+      const touchesSchedule =
+        cleanUpdates.year !== undefined ||
+        cleanUpdates.purchaseDate !== undefined ||
+        cleanUpdates.odoKm !== undefined ||
+        cleanUpdates.lastServiceKm !== undefined ||
+        cleanUpdates.lastServiceDate !== undefined ||
+        cleanUpdates.serviceIntervalKm !== undefined ||
+        cleanUpdates.serviceIntervalMonths !== undefined ||
+        cleanUpdates.serviceScheduleOverrides !== undefined;
+
+      const vehicle = await storage.updateVehicle(req.params.id, req.user!.id, cleanUpdates);
       if (!vehicle) {
         return res.status(404).json({ error: "Vehicle not found" });
+      }
+      if (touchesSchedule) {
+        const records = (await storage.getServiceRecords(req.params.id)) ?? [];
+        const synced = computeSyncedVehicleFields(vehicle, records);
+        if (
+          synced.nextServiceKm !== vehicle.nextServiceKm ||
+          synced.lastServiceKm !== vehicle.lastServiceKm ||
+          synced.lastServiceDate !== vehicle.lastServiceDate
+        ) {
+          const updated = await storage.updateVehicle(req.params.id, req.user!.id, {
+            nextServiceKm: synced.nextServiceKm,
+            lastServiceKm: synced.lastServiceKm,
+            lastServiceDate: synced.lastServiceDate,
+          });
+          return res.json(updated ?? vehicle);
+        }
       }
       res.json(vehicle);
     } catch (error) {
@@ -286,7 +352,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
       const record = await storage.createServiceRecord(result.data);
-      await advanceVehicleOdometerIfHigher(req.params.vehicleId, req.user!.id, record.odometerKm);
+      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
       res.status(201).json(record);
     } catch (error) {
       console.error("Error creating service record:", error);
@@ -307,7 +373,7 @@ export async function registerRoutes(
       if (!record) {
         return res.status(404).json({ error: "Service record not found" });
       }
-      await advanceVehicleOdometerIfHigher(req.params.vehicleId, req.user!.id, result.data.odometerKm);
+      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
       res.json(record);
     } catch (error) {
       console.error("Error updating service record:", error);
@@ -324,6 +390,7 @@ export async function registerRoutes(
       if (!deleted) {
         return res.status(404).json({ error: "Service record not found" });
       }
+      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting service record:", error);

@@ -58,6 +58,8 @@ import {
   km,
   ServiceHistoryTab,
 } from "@/components/garage/tabs";
+import { ServiceScheduleTab } from "@/components/garage/schedule-tab";
+import { buildServiceSchedule } from "@shared/service-schedule";
 
 const EXPIRY_WINDOW_OPTIONS = [7, 14, 30, 60, 90] as const;
 const EXPIRY_WINDOW_STORAGE_KEY = "pocket_garage_expiry_window_days";
@@ -69,26 +71,6 @@ function loadStoredExpiryWindow(): number {
   } catch {
     return 30;
   }
-}
-
-function serviceProgress(v: Vehicle) {
-  const nextKm = v.lastServiceKm + v.serviceIntervalKm;
-  const span = Math.max(1, v.serviceIntervalKm);
-  const done = v.odoKm - v.lastServiceKm;
-  const pct = Math.min(1, Math.max(0, done / span)) * 100;
-  const remainingKm = Math.max(0, nextKm - v.odoKm);
-
-  let nextDate: string | null = null;
-  let remainingDays: number | null = null;
-  if (v.lastServiceDate && v.serviceIntervalMonths > 0) {
-    const last = new Date(v.lastServiceDate);
-    const next = new Date(last);
-    next.setMonth(next.getMonth() + v.serviceIntervalMonths);
-    nextDate = next.toISOString().split("T")[0];
-    remainingDays = Math.ceil((next.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  }
-
-  return { pct, remainingKm, nextKm, nextDate, remainingDays };
 }
 
 function VehicleIcon({ tags, className = "size-4" }: { tags: string[]; className?: string }) {
@@ -202,13 +184,17 @@ export default function Garage() {
   });
 
   const totalDistance = allVehicles.reduce((sum, v) => sum + v.odoKm, 0);
+  const scheduledVehicles = allVehicles
+    .map((v) => buildServiceSchedule(v))
+    .filter((s) => !s.needsPurchaseDate && s.nextService);
+  const anyServiceOverdue = scheduledVehicles.some((s) => s.summary.isOverdue);
   const nearestInterval =
-    allVehicles.length > 0
-      ? Math.min(...allVehicles.map((v) => Math.max(0, v.nextServiceKm - v.odoKm)))
-      : 0;
+    scheduledVehicles.length > 0
+      ? Math.min(...scheduledVehicles.map((s) => Math.max(0, s.summary.remainingKm)))
+      : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground">
       <SiteHeader />
 
       {/* Full-bleed Sage Header Band */}
@@ -227,8 +213,17 @@ export default function Garage() {
                   </span>
                   <span aria-hidden="true" className="opacity-50">·</span>
                   <span className="pg-num">{km(totalDistance)} logged</span>
-                  <span aria-hidden="true" className="opacity-50">·</span>
-                  <span className="pg-num text-[#FDA769]">Next service in {km(nearestInterval)}</span>
+                  {anyServiceOverdue ? (
+                    <>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span className="pg-num text-[#FDA769]">Service overdue</span>
+                    </>
+                  ) : nearestInterval !== null ? (
+                    <>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span className="pg-num text-[#FDA769]">Next service in {km(nearestInterval)}</span>
+                    </>
+                  ) : null}
                 </p>
               ) : (
                 <p className="mt-1.5 text-[13px] text-[#E9EEDB]">
@@ -310,9 +305,9 @@ export default function Garage() {
             </Button>
           </div>
         ) : (
-          <div className="mt-8 grid gap-8 lg:grid-cols-[280px_1fr] lg:items-start">
+          <div className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-[280px_1fr] lg:items-start">
             {/* Left Sidebar — vehicle switcher */}
-            <aside className="space-y-4">
+            <aside className="min-w-0 space-y-4">
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <Search
@@ -399,7 +394,7 @@ export default function Garage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="rounded-xl border border-border bg-background p-6 sm:p-8"
+                className="min-w-0 rounded-xl border border-border bg-background p-4 sm:p-8"
               >
                 {/* Header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -481,9 +476,9 @@ export default function Garage() {
 
                 {/* Single-level hairline metric strip */}
                 {(() => {
-                  const sp = serviceProgress(activeVehicle);
-                  const overdue =
-                    sp.remainingKm === 0 || (sp.remainingDays !== null && sp.remainingDays <= 0);
+                  const schedule = buildServiceSchedule(activeVehicle, serviceRecords);
+                  const sp = schedule.summary;
+                  const overdue = sp.isOverdue;
                   const nearestDoc =
                     documents.length > 0
                       ? documents.reduce((a, b) =>
@@ -504,27 +499,45 @@ export default function Garage() {
 
                   return (
                     <>
-                      <div className="mt-7 grid gap-6 border-y border-border/70 py-6 sm:grid-cols-3 sm:divide-x sm:divide-border/70">
-                        <div className="sm:pr-5">
+                      <div className="mt-6 grid divide-y divide-border/70 border-y border-border/70 sm:mt-7 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-6">
+                        <div className="py-4 sm:py-0 sm:pr-5">
                           <div className="text-xs font-medium text-muted-foreground">
                             Next service
                           </div>
-                          <div
-                            className={`pg-num mt-1.5 text-xl font-semibold ${
-                              overdue ? "text-destructive" : "text-foreground"
-                            }`}
-                          >
-                            {overdue ? "Overdue" : km(sp.remainingKm)}
-                          </div>
-                          <div className="pg-num mt-1 text-xs text-muted-foreground">
-                            Due at {km(sp.nextKm)}
-                            {sp.remainingDays !== null
-                              ? ` · ${sp.remainingDays > 0 ? `${sp.remainingDays}d left` : `${Math.abs(sp.remainingDays)}d overdue`}`
-                              : ""}
-                          </div>
+                          {schedule.needsPurchaseDate ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("schedule")}
+                                className="mt-1.5 text-left text-base font-semibold text-[#55692A] underline-offset-4 hover:underline cursor-pointer"
+                              >
+                                Set reg. date
+                              </button>
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                Add purchase date to unlock schedule
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div
+                                className={`pg-num mt-1.5 text-xl font-semibold ${
+                                  overdue ? "text-destructive" : "text-foreground"
+                                }`}
+                              >
+                                {overdue ? "Overdue" : km(Math.max(0, sp.remainingKm))}
+                              </div>
+                              <div className="pg-num mt-1 text-xs text-muted-foreground">
+                                Due at {km(sp.targetKm)}
+                                {sp.dueDate ? ` · ${sp.dueDate}` : ""}
+                                {sp.daysUntilDue !== null
+                                  ? ` (${sp.daysUntilDue > 0 ? `${sp.daysUntilDue}d left` : sp.daysUntilDue === 0 ? "today" : `${Math.abs(sp.daysUntilDue)}d overdue`})`
+                                  : ""}
+                              </div>
+                            </>
+                          )}
                         </div>
 
-                        <div className="sm:px-5">
+                        <div className="py-4 sm:px-5 sm:py-0">
                           <div className="text-xs font-medium text-muted-foreground">
                             Nearest renewal
                           </div>
@@ -549,7 +562,7 @@ export default function Garage() {
                           )}
                         </div>
 
-                        <div className="sm:pl-5">
+                        <div className="py-4 sm:py-0 sm:pl-5">
                           <div className="text-xs font-medium text-muted-foreground">
                             Total spend
                           </div>
@@ -563,28 +576,36 @@ export default function Garage() {
                       </div>
 
                       {/* Service interval progress bar */}
-                      <div className="mt-5">
-                        <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                          <span>Service interval progress</span>
-                          <span className="pg-num">{Math.round(sp.pct)}%</span>
+                      {!schedule.needsPurchaseDate && (
+                        <div className="mt-5">
+                          <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+                            <span>Service interval progress</span>
+                            <span className="pg-num">{Math.round(schedule.progressPct)}%</span>
+                          </div>
+                          <Progress
+                            value={schedule.progressPct}
+                            className="h-2 bg-secondary [&>div]:bg-primary"
+                          />
                         </div>
-                        <Progress
-                          value={sp.pct}
-                          className="h-2 bg-secondary [&>div]:bg-primary"
-                        />
-                      </div>
+                      )}
                     </>
                   );
                 })()}
 
                 {/* Clean Underline Tabs */}
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8 w-full">
-                  <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b border-border/70 bg-transparent p-0 overflow-x-auto">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-7 min-w-0 w-full sm:mt-8">
+                  <TabsList className="h-auto w-full justify-start gap-5 rounded-none border-b border-border/70 bg-transparent p-0 overflow-x-auto sm:gap-6">
                     <TabsTrigger
                       value="history"
                       className="rounded-none border-b-2 border-transparent px-0 pb-3 pt-1 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Service history
+                      Service logs
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="schedule"
+                      className="rounded-none border-b-2 border-transparent px-0 pb-3 pt-1 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Schedule
                     </TabsTrigger>
                     <TabsTrigger
                       value="documents"
@@ -614,6 +635,14 @@ export default function Garage() {
                       onAdd={() => setShowAddMaintenance(true)}
                       onEdit={setEditingRecord}
                       onScan={() => setScanDialog({ open: true, category: "service" })}
+                    />
+                  </TabsContent>
+
+                  <TabsContent value="schedule" className="mt-6">
+                    <ServiceScheduleTab
+                      vehicle={activeVehicle}
+                      records={serviceRecords}
+                      isOwner={activeVehicle.userId === user?.id}
                     />
                   </TabsContent>
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -20,6 +20,7 @@ import { SiteHeader } from "@/components/site-header";
 import { AuthModal } from "@/components/auth-modal";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
 import type { Vehicle, VehicleDocument } from "@shared/schema";
+import { buildServiceSchedule } from "@shared/service-schedule";
 
 function km(n: number) {
   return `${n.toLocaleString("en-IN")} km`;
@@ -38,9 +39,17 @@ export default function Home() {
     mode: "signin",
   });
   const [activeSection, setActiveSection] = useState<"home" | "features" | "how-it-works">("home");
+  const scrollLockUntilRef = useRef(0);
 
   useEffect(() => {
+    const hash = window.location.hash.replace("#", "");
+    if (hash !== "features" && hash !== "how-it-works") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      setActiveSection("home");
+    }
+
     const updateActiveSection = () => {
+      if (Date.now() < scrollLockUntilRef.current) return;
       const scrollY = window.scrollY;
       const howEl = document.getElementById("how-it-works");
       const featuresEl = document.getElementById("features");
@@ -55,13 +64,13 @@ export default function Home() {
       }
     };
 
-    updateActiveSection();
     window.addEventListener("scroll", updateActiveSection, { passive: true });
     return () => window.removeEventListener("scroll", updateActiveSection);
   }, []);
 
   function scrollToSection(section: "home" | "features" | "how-it-works") {
     setActiveSection(section);
+    scrollLockUntilRef.current = Date.now() + 700;
     if (section === "home") {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
@@ -245,7 +254,74 @@ export default function Home() {
               </Link>
             </div>
 
-            <div className="mt-4 overflow-x-auto">
+            {/* Mobile stacked cards */}
+            <div className="mt-4 divide-y divide-border sm:hidden">
+              {vehicles.map((v) => {
+                const sched = buildServiceSchedule(v);
+                const dueCount = urgentDocs.filter((d) => d.vehicleId === v.id).length;
+                const isDue = dueCount > 0 || sched.summary.isOverdue;
+                const isWarn = !isDue && sched.summary.tone === "warning";
+                const iconBg = isDue
+                  ? "bg-[#FDA769]"
+                  : isWarn
+                    ? "bg-[#FEC868]"
+                    : "bg-[#EDF1E1] border border-[#CFD9B5]";
+                const statusText = dueCount > 0
+                  ? `${dueCount} ${dueCount === 1 ? "renewal" : "renewals"} due`
+                  : sched.needsPurchaseDate
+                    ? "Set reg. date"
+                    : sched.summary.shortLabel;
+                return (
+                  <Link
+                    key={v.id}
+                    href={`/garage?vehicle=${v.id}`}
+                    className="flex flex-col gap-2.5 py-4 transition-colors active:bg-[#F1ECE2]/60"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`grid size-9 shrink-0 place-items-center rounded-md ${iconBg}`}>
+                        {isTwoWheeler(v) ? (
+                          <Bike
+                            className={`size-4.5 ${isDue || isWarn ? "text-[#473C33]" : "text-[#55692A]"}`}
+                            strokeWidth={1.35}
+                          />
+                        ) : (
+                          <Car
+                            className={`size-4.5 ${isDue || isWarn ? "text-[#473C33]" : "text-[#55692A]"}`}
+                            strokeWidth={1.35}
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px] font-medium text-foreground">{v.nickname}</div>
+                        <div className="truncate text-[12px] text-muted-foreground">
+                          {v.model} · {v.year}
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 text-[11.5px] font-medium ${
+                          isDue || isWarn
+                            ? "text-[#9B4E19]"
+                            : sched.needsPurchaseDate
+                              ? "text-muted-foreground"
+                              : "text-[#55692A]"
+                        }`}
+                      >
+                        {statusText}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11.5px] text-muted-foreground pg-num">
+                      <span>Odo: <span className="text-foreground">{km(v.odoKm)}</span></span>
+                      {!sched.needsPurchaseDate && (
+                        <span>Next: <span className="text-foreground">{km(sched.summary.targetKm)}</span></span>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* Desktop table */}
+            <div className="mt-4 hidden overflow-x-auto sm:block">
               <div className="min-w-[640px]">
                 <div className="grid grid-cols-12 border-b border-border pb-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#8B7E6F]">
                   <div className="col-span-5">Vehicle</div>
@@ -253,12 +329,11 @@ export default function Home() {
                   <div className="col-span-3 text-right">Status</div>
                 </div>
                 {vehicles.map((v) => {
-                  const span = Math.max(1, v.serviceIntervalKm || 5000);
-                  const pct = Math.min(100, Math.max(4, Math.round(((v.odoKm - v.lastServiceKm) / span) * 100)));
-                  const remaining = Math.max(0, v.nextServiceKm - v.odoKm);
+                  const sched = buildServiceSchedule(v);
+                  const pct = sched.progressPct;
                   const dueCount = urgentDocs.filter((d) => d.vehicleId === v.id).length;
-                  const isDue = dueCount > 0 || remaining <= 500;
-                  const isWarn = !isDue && remaining <= 1000;
+                  const isDue = dueCount > 0 || sched.summary.isOverdue;
+                  const isWarn = !isDue && sched.summary.tone === "warning";
                   const iconBg = isDue
                     ? "bg-[#FDA769]"
                     : isWarn
@@ -298,22 +373,32 @@ export default function Home() {
                       </div>
                       <div className="col-span-4 pr-6">
                         <div className="pg-num text-[11.5px] text-foreground">
-                          {km(v.odoKm)} / {km(v.nextServiceKm)}
+                          {sched.needsPurchaseDate
+                            ? km(v.odoKm)
+                            : `${km(v.odoKm)} / ${km(sched.summary.targetKm)}`}
                         </div>
-                        <div className="mt-2 h-[2.5px] w-full overflow-hidden rounded-full bg-[#E8E1D3]">
-                          <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
-                        </div>
+                        {!sched.needsPurchaseDate && (
+                          <div className="mt-2 h-[2.5px] w-full overflow-hidden rounded-full bg-[#E8E1D3]">
+                            <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                          </div>
+                        )}
                       </div>
                       <div
                         className={`col-span-3 text-right text-[12px] font-medium ${
-                          isDue || isWarn ? "text-[#9B4E19]" : "text-[#55692A]"
+                          isDue || isWarn
+                            ? "text-[#9B4E19]"
+                            : sched.needsPurchaseDate
+                              ? "text-muted-foreground"
+                              : "text-[#55692A]"
                         }`}
                       >
                         {dueCount > 0
                           ? `${dueCount} ${dueCount === 1 ? "renewal" : "renewals"} due`
-                          : remaining === 0
-                            ? "Service overdue"
-                            : `${km(remaining)} left`}
+                          : sched.needsPurchaseDate
+                            ? "Set reg. date"
+                            : sched.summary.isOverdue
+                              ? sched.summary.shortLabel
+                              : `${km(Math.max(0, sched.summary.remainingKm))} left`}
                       </div>
                     </Link>
                   );

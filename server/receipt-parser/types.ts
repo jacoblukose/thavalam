@@ -33,6 +33,7 @@ export interface ParsedServiceFields {
   amount: number | null;     // whole major currency units (matches serviceRecords.amount)
   workshop: string | null;
   items: string[];
+  isPeriodicService: boolean | null; // true for periodic/annual/major service; false for misc/top-up/repair
 }
 
 export interface ParsedDocumentFields {

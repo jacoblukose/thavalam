@@ -155,6 +155,7 @@ const rawServiceResponseSchema = z.object({
   totalAmount: z.union([z.number(), z.string()]).nullable().optional(),
   workshop: z.string().nullable().optional(),
   items: z.array(z.string()).nullable().optional(),
+  isPeriodicService: z.boolean().nullable().optional(),
   warnings: z.array(z.string()).optional(),
 });
 
@@ -167,11 +168,14 @@ Return ONLY valid JSON with these keys (use null when not clearly visible):
   "totalAmount": final_total_paid_in_major_currency_units_or_null,
   "workshop": "service center or garage name or null (max 200 chars)",
   "items": ["short line item names like 'Engine oil', 'Oil filter'"],
+  "isPeriodicService": boolean_or_null,
   "warnings": ["short uncertainty notes if blurry or ambiguous"]
 }
 Rules:
 - Never guess missing values; return null (or [] for items).
 - For totalAmount, use the final grand total (including tax/labor), in major currency units.
+- Set isPeriodicService to true ONLY for scheduled/periodic/annual/major/free/paid general service visits.
+- Set isPeriodicService to false for miscellaneous repairs, coolant/fluid top-ups, punctures, tyres, brake pads, bulbs, wipers, washes, alignment, chain lube, battery swaps, or accessories.
 - Convert dates like "26/12/2026" or "26 Dec 2026" to ISO "2026-12-26".
 - ${UNTRUSTED_INPUT_GUARD}`;
 
@@ -206,6 +210,7 @@ export const serviceParserSpec: CategoryParserSpec<"service"> = {
         amount: totalNum !== null && totalNum >= 0 ? Math.round(totalNum) : null,
         workshop: normalizeText(data.workshop, 200),
         items,
+        isPeriodicService: typeof data.isPeriodicService === "boolean" ? data.isPeriodicService : null,
       },
       warnings: warnings.slice(0, MAX_WARNINGS),
     };

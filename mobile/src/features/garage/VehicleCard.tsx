@@ -5,7 +5,8 @@ import { Icon } from "@/components/Icon";
 import { VehicleIcon } from "@/components/VehicleIcon";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
-import { formatKm, getDocExpiryStatus, getServiceSummary } from "@/utils/format";
+import { formatKm, getDocExpiryStatus } from "@/utils/format";
+import { buildServiceSchedule } from "@shared/service-schedule";
 
 function getLatestDocByType(
   docs: VehicleDocument[],
@@ -47,20 +48,17 @@ export function VehicleCard({
   onAlertPress?: () => void;
 }) {
   const { colors } = useTheme();
-  const service = getServiceSummary(vehicle);
-  const span = Math.max(1, vehicle.serviceIntervalKm || 5000);
-  const done = Math.max(0, vehicle.odoKm - vehicle.lastServiceKm);
-  const pct = Math.min(100, Math.max(4, Math.round((done / span) * 100)));
-  const nextServiceKm = vehicle.nextServiceKm || vehicle.lastServiceKm + span;
-  const remainingKm = nextServiceKm - vehicle.odoKm;
-  const isOverdue = remainingKm <= 0;
+  const schedule = buildServiceSchedule(vehicle);
+  const { summary } = schedule;
+  const pct = schedule.progressPct;
+  const isOverdue = summary.isOverdue;
 
   const insuranceDoc = getLatestDocByType(docs, "insurance");
   const pucDoc = getLatestDocByType(docs, "puc");
   const insuranceStatus = insuranceDoc ? shortDocStatus(insuranceDoc, windowDays) : null;
   const pucStatus = pucDoc ? shortDocStatus(pucDoc, windowDays) : null;
 
-  const hasExpiry = urgentDocCount > 0 || service.tone === "danger";
+  const hasExpiry = urgentDocCount > 0 || isOverdue;
 
   return (
     <Pressable
@@ -118,15 +116,17 @@ export function VehicleCard({
       </View>
 
       <View style={[styles.progressTrack, { backgroundColor: colors.surfaceElevated }]}>
-        <View
-          style={[
-            styles.progressFill,
-            {
-              width: `${pct}%`,
-              backgroundColor: colors.barNeutral,
-            },
-          ]}
-        />
+        {!schedule.needsPurchaseDate ? (
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${pct}%`,
+                backgroundColor: colors.barNeutral,
+              },
+            ]}
+          />
+        ) : null}
       </View>
 
       <View style={styles.statsRow}>
@@ -136,8 +136,16 @@ export function VehicleCard({
         <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
         <Text style={[styles.statText, { color: colors.textMuted }]} numberOfLines={1}>
           Next svc:{" "}
-          <Text style={{ color: isOverdue ? colors.expiryText : colors.text }}>
-            {isOverdue ? "Overdue" : formatKm(nextServiceKm)}
+          <Text
+            style={{
+              color: schedule.needsPurchaseDate
+                ? colors.textMuted
+                : isOverdue
+                  ? colors.expiryText
+                  : colors.text,
+            }}
+          >
+            {summary.shortLabel}
           </Text>
         </Text>
       </View>
