@@ -2,6 +2,7 @@ import React from "react";
 import { Image, type ImageStyle, type StyleProp } from "react-native";
 
 export type IconName =
+  | "garage"
   | "bell"
   | "user"
   | "scanLine"
@@ -16,6 +17,7 @@ export type IconName =
   | "zap";
 
 const ICONS: Record<IconName, number> = {
+  garage: require("../../assets/icons/garage-tab.png"),
   bell: require("../../assets/icons/bell.png"),
   user: require("../../assets/icons/user.png"),
   scanLine: require("../../assets/icons/scan-line.png"),
