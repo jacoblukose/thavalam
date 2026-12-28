@@ -426,7 +426,7 @@ export default function MobileAppPage() {
               </div>
 
               {/* Active phone screen */}
-              <div className="relative flex-1 overflow-y-auto pb-[72px]">
+              <div className="relative flex-1 overflow-y-auto pb-[104px]">
                 <AnimatePresence mode="wait">
                   {screen === "garage" && (
                     <motion.div
@@ -1094,80 +1094,106 @@ export default function MobileAppPage() {
                 </AnimatePresence>
               </div>
 
-              {/* Floating thin-icon bottom tab bar */}
-              <div
-                className="absolute inset-x-3.5 bottom-3 flex h-[62px] items-center justify-around rounded-[20px] border px-2 shadow-lg"
-                style={{ backgroundColor: P.bg, borderColor: P.lineStrong }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setScreen("garage")}
-                  className="flex flex-1 flex-col items-center gap-0.5 text-[9.5px] cursor-pointer"
-                  style={{ color: screen === "garage" || screen === "vehicle" ? P.ink : P.inkMute }}
+              {/* Floating detached bottom tab bar (#03 Floating · Premium · Elevated) */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pb-3.5">
+                <div
+                  className="pointer-events-auto relative flex h-[66px] items-stretch rounded-[33px] border px-3 shadow-[0_10px_24px_rgba(43,34,25,0.14)]"
+                  style={{ backgroundColor: "#FCFBF8", borderColor: P.line }}
                 >
-                  <span
-                    className="grid h-7 w-10 place-items-center rounded-full"
-                    style={{ backgroundColor: screen === "garage" || screen === "vehicle" ? P.sageSoft : "transparent" }}
+                  <button
+                    type="button"
+                    onClick={() => setScreen("garage")}
+                    className="relative z-10 flex flex-1 flex-col items-center justify-end gap-0.5 pb-2.5 text-[10px] transition-opacity hover:opacity-80 cursor-pointer"
+                    style={{
+                      color: screen === "garage" || screen === "vehicle" ? P.sageText : P.inkMute,
+                      fontWeight: screen === "garage" || screen === "vehicle" ? 600 : 500,
+                    }}
                   >
-                    <Home className="size-4" strokeWidth={1.35} />
-                  </span>
-                  Garage
-                </button>
+                    <span className="grid h-6 place-items-center">
+                      <Home className="size-[19px]" strokeWidth={1.5} />
+                    </span>
+                    <span className="leading-[13px]">Garage</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSavedNotice(false);
-                    setScreen("scan");
-                  }}
-                  aria-label="Scan receipt"
-                  className="flex flex-1 flex-col items-center gap-0.5 cursor-pointer"
-                  style={{ color: screen === "scan" ? P.ink : P.inkSec }}
-                >
-                  <span
-                    className="grid h-7 w-10 place-items-center rounded-lg"
-                    style={{ backgroundColor: P.honey, color: P.ink }}
-                  >
-                    <ScanLine className="size-4" strokeWidth={1.5} />
-                  </span>
-                  <span className="text-[9.5px]">Scan</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setScreen("alerts")}
-                  className="flex flex-1 flex-col items-center gap-0.5 text-[9.5px] cursor-pointer"
-                  style={{ color: screen === "alerts" ? P.ink : P.inkMute }}
-                >
-                  <span
-                    className="relative grid h-7 w-10 place-items-center rounded-full"
-                    style={{ backgroundColor: screen === "alerts" ? P.sageSoft : "transparent" }}
-                  >
-                    <Bell className="size-4" strokeWidth={1.35} />
-                    {alerts.length > 0 && (
+                  <div className="relative flex flex-1 items-end justify-center pb-2.5">
+                    {/* Seamless curved top dome hugging the circular Scan button */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-[16px] left-1/2 size-[66px] -translate-x-1/2 rounded-full border"
+                      style={{ backgroundColor: "#FCFBF8", borderColor: P.line }}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-[2px] left-1/2 h-9 w-[56px] -translate-x-1/2"
+                      style={{ backgroundColor: "#FCFBF8" }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSavedNotice(false);
+                        setScreen("scan");
+                      }}
+                      aria-label="Scan receipt"
+                      className="relative z-10 flex w-full flex-col items-center justify-end cursor-pointer transition-transform active:scale-95"
+                    >
                       <span
-                        className="absolute right-2.5 top-1 size-1.5 rounded-full"
-                        style={{ backgroundColor: P.expiryText }}
-                      />
-                    )}
-                  </span>
-                  Alerts
-                </button>
+                        className="absolute bottom-[17px] grid size-[46px] place-items-center rounded-full shadow-[0_5px_12px_rgba(71,60,51,0.2)] transition-all"
+                        style={{
+                          backgroundColor: P.honey,
+                          color: P.ink,
+                          border: screen === "scan" ? `1.5px solid ${P.ink}` : "1.5px solid transparent",
+                        }}
+                      >
+                        <ScanLine className="size-[19px]" strokeWidth={1.6} />
+                      </span>
+                      <span
+                        className="text-[10px] leading-[13px]"
+                        style={{
+                          color: screen === "scan" ? P.sageText : P.ink,
+                          fontWeight: screen === "scan" ? 600 : 500,
+                        }}
+                      >
+                        Scan
+                      </span>
+                    </button>
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => setScreen("profile")}
-                  className="flex flex-1 flex-col items-center gap-0.5 text-[9.5px] cursor-pointer"
-                  style={{ color: screen === "profile" ? P.ink : P.inkMute }}
-                >
-                  <span
-                    className="grid h-7 w-10 place-items-center rounded-full"
-                    style={{ backgroundColor: screen === "profile" ? P.sageSoft : "transparent" }}
+                  <button
+                    type="button"
+                    onClick={() => setScreen("alerts")}
+                    className="relative z-10 flex flex-1 flex-col items-center justify-end gap-0.5 pb-2.5 text-[10px] transition-opacity hover:opacity-80 cursor-pointer"
+                    style={{
+                      color: screen === "alerts" ? P.sageText : P.inkMute,
+                      fontWeight: screen === "alerts" ? 600 : 500,
+                    }}
                   >
-                    <User className="size-4" strokeWidth={1.35} />
-                  </span>
-                  Profile
-                </button>
+                    <span className="relative grid h-6 place-items-center">
+                      <Bell className="size-[19px]" strokeWidth={1.5} />
+                      {alerts.length > 0 && (
+                        <span
+                          className="absolute right-0 top-0.5 size-1.5 rounded-full"
+                          style={{ backgroundColor: P.expiryText }}
+                        />
+                      )}
+                    </span>
+                    <span className="leading-[13px]">Alerts</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setScreen("profile")}
+                    className="relative z-10 flex flex-1 flex-col items-center justify-end gap-0.5 pb-2.5 text-[10px] transition-opacity hover:opacity-80 cursor-pointer"
+                    style={{
+                      color: screen === "profile" ? P.sageText : P.inkMute,
+                      fontWeight: screen === "profile" ? 600 : 500,
+                    }}
+                  >
+                    <span className="grid h-6 place-items-center">
+                      <User className="size-[19px]" strokeWidth={1.5} />
+                    </span>
+                    <span className="leading-[13px]">Profile</span>
+                  </button>
+                </div>
               </div>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">

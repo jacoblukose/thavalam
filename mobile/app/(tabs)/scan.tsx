@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 118,
+    paddingBottom: 128,
     gap: 14,
   },
   header: {
