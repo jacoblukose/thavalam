@@ -109,7 +109,7 @@ const FLOW_STEPS: Array<{
     num: "01",
     screen: "garage",
     title: "Your garage",
-    desc: "Deep sage header band with live totals, rising linen sheet, thin 2.5px service progress bars, and quick-log actions.",
+    desc: "Odometer readings, upcoming service progress, and quick-log actions designed for effortless one-handed checks.",
   },
   {
     num: "02",
@@ -127,7 +127,7 @@ const FLOW_STEPS: Array<{
     num: "04",
     screen: "alerts",
     title: "Renewal alerts",
-    desc: "Prioritized reminders in warm apricot cues with a custom 7d–90d window configured in Profile.",
+    desc: "Clear reminders before insurance, PUC, or scheduled service comes due — with a custom 7d–90d window in Profile.",
   },
 ];
 
@@ -307,8 +307,8 @@ export default function MobileAppPage() {
             Your garage, tuned for one thumb.
           </h1>
           <p className="mt-3 max-w-xl text-[14.5px] leading-relaxed text-[#E9EEDB]">
-            Click through the interactive Sage &amp; Honey mobile experience below—synced live
-            with your account, vehicles, documents, and reminder preferences.
+            Explore the mobile experience below—synced automatically with your account, vehicles,
+            documents, and reminder preferences.
           </p>
         </section>
       </div>
@@ -323,7 +323,7 @@ export default function MobileAppPage() {
                 Interactive Walkthrough
               </p>
               <span className="rounded border border-[#CFD9B5] bg-[#EDF1E1] px-2 py-0.5 font-mono text-[10px] text-[#55692A]">
-                {liveVehicles.length > 0 ? "Live garage synced" : "Light-only Sage & Honey"}
+                {liveVehicles.length > 0 ? "Live garage synced" : "iOS & Android"}
               </span>
             </div>
 
