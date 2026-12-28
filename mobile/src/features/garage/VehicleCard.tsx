@@ -22,12 +22,12 @@ function getLatestDocByType(
 function shortDocStatus(doc: VehicleDocument, windowDays: number) {
   const status = getDocExpiryStatus(doc.expiryDate, windowDays);
   if (status.daysLeft < 0) {
-    return { text: `Expired ${Math.abs(status.daysLeft)}d ago`, urgent: true };
+    return { text: `Exp ${Math.abs(status.daysLeft)}d ago`, urgent: true };
   }
   if (status.daysLeft === 0) {
-    return { text: "Expires today", urgent: true };
+    return { text: "Today", urgent: true };
   }
-  return { text: `${status.daysLeft}d left`, urgent: status.urgent };
+  return { text: `${status.daysLeft}d`, urgent: status.urgent };
 }
 
 export function VehicleCard({
@@ -62,6 +62,12 @@ export function VehicleCard({
 
   const hasExpiry = urgentDocCount > 0 || isOverdue;
 
+  const docPills = [
+    insuranceStatus ? { key: "insurance", label: "Insurance", ...insuranceStatus } : null,
+    pucStatus ? { key: "puc", label: "PUC", ...pucStatus } : null,
+    warrantyStatus ? { key: "warranty", label: "Warranty", ...warrantyStatus } : null,
+  ].filter((p): p is { key: string; label: string; text: string; urgent: boolean } => p !== null);
+
   return (
     <Pressable
       onPress={onPress}
@@ -69,13 +75,13 @@ export function VehicleCard({
         styles.row,
         hasExpiry
           ? {
-              backgroundColor: colors.expiryOverlayBg,
+              backgroundColor: "rgba(210, 48, 38, 0.06)",
               borderColor: colors.expiryOverlayBorder,
-              borderWidth: StyleSheet.hairlineWidth * 1.4,
-              borderRadius: 10,
-              marginHorizontal: -12,
-              paddingHorizontal: 12,
-              marginVertical: 5,
+              borderWidth: 1,
+              borderRadius: 12,
+              marginHorizontal: -10,
+              paddingHorizontal: 10,
+              marginVertical: 6,
             }
           : {
               borderBottomColor: colors.border,
@@ -124,35 +130,44 @@ export function VehicleCard({
               styles.progressFill,
               {
                 width: `${pct}%`,
-                backgroundColor: colors.barNeutral,
+                backgroundColor: isOverdue ? colors.danger : colors.sage,
               },
             ]}
           />
         ) : null}
       </View>
 
-      <View style={styles.statsRow}>
-        <Text style={[styles.statText, { color: colors.textMuted }]} numberOfLines={1}>
-          Odo: <Text style={{ color: colors.text }}>{formatKm(vehicle.odoKm)}</Text>
-        </Text>
-        <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
-        <Text style={[styles.statText, { color: colors.textMuted }]} numberOfLines={1}>
-          Next svc:{" "}
+      <View style={styles.metricsRow}>
+        <View style={styles.metricColLeft}>
+          <Text style={[styles.metricLabel, { color: colors.textMuted }]}>ODO</Text>
+          <Text style={[styles.metricValueMono, { color: colors.text }]} numberOfLines={1}>
+            {formatKm(vehicle.odoKm)}
+          </Text>
+        </View>
+
+        <View style={styles.metricColRight}>
+          <Text style={[styles.metricLabel, { color: colors.textMuted }]}>NEXT SERVICE</Text>
           <Text
-            style={{
-              color: schedule.needsPurchaseDate
-                ? colors.textMuted
-                : isOverdue
-                  ? colors.expiryText
-                  : colors.text,
-            }}
+            style={[
+              styles.metricValue,
+              {
+                color: schedule.needsPurchaseDate
+                  ? colors.textMuted
+                  : isOverdue
+                    ? colors.expiryText
+                    : colors.text,
+              },
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
           >
             {summary.shortLabel}
           </Text>
-        </Text>
+        </View>
       </View>
 
-      {insuranceStatus || pucStatus || warrantyStatus ? (
+      {docPills.length > 0 ? (
         <Pressable
           hitSlop={6}
           onPress={(e) => {
@@ -162,51 +177,28 @@ export function VehicleCard({
           }}
           style={styles.docsRow}
         >
-          {insuranceStatus ? (
-            <Text style={[styles.docText, { color: colors.textMuted }]} numberOfLines={1}>
-              Insurance:{" "}
+          {docPills.map((pill) => (
+            <View
+              key={pill.key}
+              style={[
+                styles.docPill,
+                {
+                  backgroundColor: pill.urgent ? colors.expiryOverlayBg : colors.surfaceElevated,
+                  borderColor: pill.urgent ? colors.expiryOverlayBorder : colors.border,
+                },
+              ]}
+            >
               <Text
-                style={{
-                  color: insuranceStatus.urgent ? colors.expiryText : colors.textMuted,
-                  fontFamily: insuranceStatus.urgent ? fonts.monoMedium : fonts.mono,
-                }}
+                style={[
+                  styles.docPillText,
+                  { color: pill.urgent ? colors.expiryText : colors.text },
+                ]}
+                numberOfLines={1}
               >
-                {insuranceStatus.text}
+                {pill.label} · {pill.text}
               </Text>
-            </Text>
-          ) : null}
-          {insuranceStatus && (pucStatus || warrantyStatus) ? (
-            <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
-          ) : null}
-          {pucStatus ? (
-            <Text style={[styles.docText, { color: colors.textMuted }]} numberOfLines={1}>
-              PUC:{" "}
-              <Text
-                style={{
-                  color: pucStatus.urgent ? colors.expiryText : colors.textMuted,
-                  fontFamily: pucStatus.urgent ? fonts.monoMedium : fonts.mono,
-                }}
-              >
-                {pucStatus.text}
-              </Text>
-            </Text>
-          ) : null}
-          {pucStatus && warrantyStatus ? (
-            <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
-          ) : null}
-          {warrantyStatus ? (
-            <Text style={[styles.docText, { color: colors.textMuted }]} numberOfLines={1}>
-              Warranty:{" "}
-              <Text
-                style={{
-                  color: warrantyStatus.urgent ? colors.expiryText : colors.textMuted,
-                  fontFamily: warrantyStatus.urgent ? fonts.monoMedium : fonts.mono,
-                }}
-              >
-                {warrantyStatus.text}
-              </Text>
-            </Text>
-          ) : null}
+            </View>
+          ))}
         </Pressable>
       ) : null}
     </Pressable>
@@ -216,7 +208,7 @@ export function VehicleCard({
 const styles = StyleSheet.create({
   row: {
     paddingVertical: 14,
-    gap: 8,
+    gap: 10,
   },
   topRow: {
     flexDirection: "row",
@@ -257,27 +249,42 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans,
   },
   progressTrack: {
-    height: 2.5,
-    borderRadius: 1.25,
+    height: 4,
+    borderRadius: 2,
     overflow: "hidden",
   },
   progressFill: {
     height: "100%",
-    borderRadius: 1.25,
+    borderRadius: 2,
   },
-  statsRow: {
+  metricsRow: {
     flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 6,
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 12,
   },
-  statText: {
-    fontSize: 10.5,
-    fontFamily: fonts.mono,
+  metricColLeft: {
+    gap: 2,
+  },
+  metricColRight: {
+    flex: 1,
+    alignItems: "flex-end",
+    gap: 2,
+  },
+  metricLabel: {
+    fontSize: 10,
+    fontFamily: fonts.sansSemiBold,
+    letterSpacing: 0.5,
+  },
+  metricValueMono: {
+    fontSize: 13.5,
+    fontFamily: fonts.monoMedium,
     ...tabularNums,
   },
-  statDot: {
-    fontSize: 10.5,
+  metricValue: {
+    fontSize: 13,
+    fontFamily: fonts.sansSemiBold,
+    textAlign: "right",
   },
   docsRow: {
     flexDirection: "row",
@@ -285,9 +292,15 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 6,
   },
-  docText: {
-    fontSize: 9.8,
-    fontFamily: fonts.mono,
+  docPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  docPillText: {
+    fontSize: 11,
+    fontFamily: fonts.sansMedium,
     ...tabularNums,
   },
 });
