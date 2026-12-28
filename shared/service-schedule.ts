@@ -274,6 +274,22 @@ export function shouldAdvanceOdometer(
   );
 }
 
+const SHORT_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/**
+ * Formats an ISO YYYY-MM-DD date as "15 Mar 2027" with zero timezone drift.
+ */
+export function formatShortDateLabel(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!m) return isoDate;
+  const monthIdx = Number(m[2]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return isoDate;
+  return `${Number(m[3])} ${SHORT_MONTHS[monthIdx]} ${m[1]}`;
+}
+
 /**
  * Formats compact km number using grouping (pure, locale-independent fallback friendly).
  */
@@ -596,15 +612,15 @@ export function buildServiceSchedule(
       tone = "warning";
       if (nextService.daysUntilDue <= DUE_SOON_DAYS && nextService.remainingKm > dueSoonKmThreshold) {
         label = `Due in ${nextService.daysUntilDue}d (${nextService.dueDate})`;
-        shortLabel = `Due in ${nextService.daysUntilDue}d`;
+        shortLabel = `Due in ${nextService.daysUntilDue}d (${formatShortDateLabel(nextService.dueDate)})`;
       } else {
-        label = `Due in ${fmtKm(nextService.remainingKm)}`;
-        shortLabel = `Due in ${fmtKm(nextService.remainingKm)}`;
+        label = `Due in ${fmtKm(nextService.remainingKm)} or ${formatShortDateLabel(nextService.dueDate)}`;
+        shortLabel = `Due in ${fmtKm(nextService.remainingKm)} or ${formatShortDateLabel(nextService.dueDate)}`;
       }
     } else {
       tone = "success";
-      label = `${fmtKm(nextService.targetKm)} · ${nextService.dueDate}`;
-      shortLabel = fmtKm(nextService.targetKm);
+      label = `${fmtKm(nextService.targetKm)} or ${formatShortDateLabel(nextService.dueDate)}`;
+      shortLabel = `${fmtKm(nextService.targetKm)} or ${formatShortDateLabel(nextService.dueDate)}`;
     }
   }
 

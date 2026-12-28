@@ -20,7 +20,7 @@ import { SiteHeader } from "@/components/site-header";
 import { AuthModal } from "@/components/auth-modal";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
 import type { Vehicle, VehicleDocument } from "@shared/schema";
-import { buildServiceSchedule } from "@shared/service-schedule";
+import { buildServiceSchedule, formatShortDateLabel } from "@shared/service-schedule";
 
 function km(n: number) {
   return `${n.toLocaleString("en-IN")} km`;
@@ -118,7 +118,13 @@ export default function Home() {
     .sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime());
 
   function docLabel(type: string) {
-    return type === "insurance" ? "Insurance" : type === "puc" ? "PUC" : type;
+    return type === "insurance"
+      ? "Insurance"
+      : type === "puc"
+        ? "PUC"
+        : type === "warranty"
+          ? "Warranty"
+          : type;
   }
 
   function docUrgencyText(doc: VehicleDocument) {
@@ -312,7 +318,10 @@ export default function Home() {
                     <div className="flex items-center justify-between text-[11.5px] text-muted-foreground pg-num">
                       <span>Odo: <span className="text-foreground">{km(v.odoKm)}</span></span>
                       {!sched.needsPurchaseDate && (
-                        <span>Next: <span className="text-foreground">{km(sched.summary.targetKm)}</span></span>
+                        <span>
+                          Next: <span className="text-foreground">{km(sched.summary.targetKm)}</span>
+                          {sched.summary.dueDate ? ` or ${formatShortDateLabel(sched.summary.dueDate)}` : ""}
+                        </span>
                       )}
                     </div>
                   </Link>
@@ -375,7 +384,7 @@ export default function Home() {
                         <div className="pg-num text-[11.5px] text-foreground">
                           {sched.needsPurchaseDate
                             ? km(v.odoKm)
-                            : `${km(v.odoKm)} / ${km(sched.summary.targetKm)}`}
+                            : `${km(v.odoKm)} / ${km(sched.summary.targetKm)}${sched.summary.dueDate ? ` · ${formatShortDateLabel(sched.summary.dueDate)}` : ""}`}
                         </div>
                         {!sched.needsPurchaseDate && (
                           <div className="mt-2 h-[2.5px] w-full overflow-hidden rounded-full bg-[#E8E1D3]">

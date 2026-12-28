@@ -43,7 +43,7 @@ import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, getDocExpiryStatus } from "@/utils/format";
-import { buildServiceSchedule } from "@shared/service-schedule";
+import { buildServiceSchedule, formatShortDateLabel } from "@shared/service-schedule";
 
 type TabKey = "services" | "schedule" | "fuel" | "notes" | "docs";
 
@@ -316,6 +316,15 @@ export default function VehicleDetailScreen() {
                     ? serviceSummary.shortLabel
                     : formatKm(serviceSummary.targetKm)}
               </Text>
+              {!schedule.needsPurchaseDate && serviceSummary.dueDate ? (
+                <Text style={[styles.metricSub, { color: colors.headerSub }]}>
+                  {serviceSummary.isOverdue
+                    ? `Due ${formatShortDateLabel(serviceSummary.dueDate)} · ${formatKm(serviceSummary.targetKm)}`
+                    : `or ${formatShortDateLabel(serviceSummary.dueDate)}${
+                        serviceSummary.daysUntilDue !== null ? ` (${serviceSummary.daysUntilDue}d)` : ""
+                      }`}
+                </Text>
+              ) : null}
             </Pressable>
           </View>
 
@@ -369,7 +378,7 @@ export default function VehicleDetailScreen() {
               </Text>
               {urgentDocs.map(({ doc, status }) => (
                 <Text key={doc.id} style={[styles.alertCardItem, { color: colors.text }]}>
-                  • {doc.type === "puc" ? "PUC" : "Insurance"}
+                  • {doc.type === "puc" ? "PUC" : doc.type === "warranty" ? "Warranty" : "Insurance"}
                   {doc.label ? ` (${doc.label})` : ""}: {status.label}
                 </Text>
               ))}
@@ -552,6 +561,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.mono,
     marginTop: 2,
     ...tabularNums,
+  },
+  metricSub: {
+    fontSize: 10.5,
+    fontFamily: fonts.mono,
+    ...tabularNums,
+    marginTop: 2,
   },
   progressTrack: {
     height: 3,

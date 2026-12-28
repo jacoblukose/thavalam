@@ -4,6 +4,7 @@ import {
   buildServiceSchedule,
   computeSyncedVehicleFields,
   diffDaysIso,
+  formatShortDateLabel,
   isPeriodicServiceTitle,
   parseScheduleOverrides,
   parseToIsoDate,
@@ -217,7 +218,9 @@ describe("shared/service-schedule", () => {
       now,
     );
     expect(byKm.nextService?.status).toBe("due_soon");
-    expect(byKm.summary.label).toBe("Due in 500 km");
+    expect(byKm.summary.label).toBe("Due in 500 km or 1 Jun 2027");
+    expect(formatShortDateLabel("2027-03-15")).toBe("15 Mar 2027");
+    expect(formatShortDateLabel("invalid")).toBe("invalid");
   });
 
   it("syncs vehicle fields from service records and checks shouldAdvanceOdometer", () => {

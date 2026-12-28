@@ -102,7 +102,7 @@ type FuelDraft = {
 };
 
 type DocumentDraft = {
-  type: "insurance" | "puc";
+  type: "insurance" | "puc" | "warranty";
   label: string;
   expiryDate: string;
   notes: string;
