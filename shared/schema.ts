@@ -25,12 +25,14 @@ export const vehicles = pgTable("vehicles", {
   nickname: text("nickname").notNull(),
   model: text("model").notNull(),
   year: text("year").notNull(),
+  purchaseDate: text("purchase_date"), // ISO YYYY-MM-DD ownership start date
   odoKm: integer("odo_km").notNull().default(0),
   lastServiceKm: integer("last_service_km").notNull().default(0),
   lastServiceDate: text("last_service_date"), // ISO date string
   serviceIntervalKm: integer("service_interval_km").notNull().default(10000),
   serviceIntervalMonths: integer("service_interval_months").notNull().default(6),
   nextServiceKm: integer("next_service_km").notNull().default(0),
+  serviceScheduleOverrides: text("service_schedule_overrides"), // JSON array of ServiceScheduleOverride
   health: integer("health").notNull().default(100),
   location: text("location").notNull().default(""),
   tags: text("tags").array().notNull().default(sql`ARRAY[]::text[]`),
@@ -44,6 +46,8 @@ export const insertVehicleSchema = createInsertSchema(vehicles, {
   nickname: z.string().min(1).max(100),
   model: z.string().min(1).max(100),
   year: z.string().min(1).max(10),
+  purchaseDate: z.string().max(20).nullable().optional(),
+  serviceScheduleOverrides: z.string().max(16000).nullable().optional(),
   location: z.string().max(200).optional().default(""),
   status: z.enum(["owned", "sold", "scrapped"]).optional().default("owned"),
   fuelType: z.enum(["petrol", "diesel", "electric", "cng", "hybrid"]).optional().default("petrol"),

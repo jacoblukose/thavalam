@@ -1,4 +1,5 @@
 import type { FuelLog, FuelType, Vehicle } from "@/api/types";
+import { buildServiceSchedule } from "@shared/service-schedule";
 
 export const VALID_CURRENCIES = [
   "INR",
@@ -185,15 +186,6 @@ export function getDocExpiryStatus(expiryDate: string, warningDays = 30): Expiry
 }
 
 export function getServiceSummary(vehicle: Vehicle): { label: string; tone: ExpiryTone } {
-  const nextKm = vehicle.nextServiceKm > 0
-    ? vehicle.nextServiceKm
-    : vehicle.lastServiceKm + vehicle.serviceIntervalKm;
-  const remainingKm = nextKm - vehicle.odoKm;
-  if (remainingKm <= 0) {
-    return { label: `Service overdue (${Math.abs(remainingKm).toLocaleString()} km)`, tone: "danger" };
-  }
-  if (remainingKm <= 1000) {
-    return { label: `Due in ${remainingKm.toLocaleString()} km`, tone: "warning" };
-  }
-  return { label: `Next service at ${nextKm.toLocaleString()} km`, tone: "success" };
+  const { summary } = buildServiceSchedule(vehicle);
+  return { label: summary.label, tone: summary.tone };
 }

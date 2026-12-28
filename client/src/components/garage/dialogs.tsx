@@ -59,6 +59,7 @@ import {
 } from "@/lib/receipt-scan";
 import { ReceiptAutoFillBanner } from "./scan-dialog";
 import type { ServiceRecord, Vehicle, VehicleDocument } from "@shared/schema";
+import { computeSyncedVehicleFields } from "@shared/service-schedule";
 
 export const DOC_TYPES = [
   { value: "insurance", label: "Insurance" },
@@ -81,6 +82,7 @@ export function AddVehicleDialog({
     nickname: "",
     model: "",
     year: "",
+    purchaseDate: "",
     odoKm: "",
     lastServiceKm: "",
     lastServiceDate: "",
@@ -101,6 +103,7 @@ export function AddVehicleDialog({
         nickname: "",
         model: "",
         year: "",
+        purchaseDate: "",
         odoKm: "",
         lastServiceKm: "",
         lastServiceDate: "",
@@ -116,19 +119,33 @@ export function AddVehicleDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const odoKm = parseInt(form.odoKm) || 0;
     const lastKm = parseInt(form.lastServiceKm) || 0;
     const intervalKm = parseInt(form.serviceIntervalKm) || 10000;
     const intervalMonths = parseInt(form.serviceIntervalMonths) || 6;
+    const synced = computeSyncedVehicleFields(
+      {
+        year: form.year,
+        purchaseDate: form.purchaseDate || null,
+        odoKm,
+        lastServiceKm: lastKm,
+        lastServiceDate: form.lastServiceDate || null,
+        serviceIntervalKm: intervalKm,
+        serviceIntervalMonths: intervalMonths,
+      },
+      [],
+    );
     mutation.mutate({
       nickname: form.nickname,
       model: form.model,
       year: form.year,
-      odoKm: parseInt(form.odoKm) || 0,
+      purchaseDate: form.purchaseDate || null,
+      odoKm,
       lastServiceKm: lastKm,
       lastServiceDate: form.lastServiceDate || null,
       serviceIntervalKm: intervalKm,
       serviceIntervalMonths: intervalMonths,
-      nextServiceKm: lastKm + intervalKm,
+      nextServiceKm: synced.nextServiceKm,
       location: form.location,
       tags: form.tags
         .split(",")
@@ -184,6 +201,16 @@ export function AddVehicleDialog({
                 required
               />
             </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="purchaseDate">Ownership / purchase date (optional)</Label>
+            <Input
+              id="purchaseDate"
+              type="date"
+              value={form.purchaseDate}
+              onChange={(e) => update("purchaseDate", e.target.value)}
+              className="rounded-xl pg-num"
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">
@@ -329,6 +356,7 @@ export function EditVehicleDialog({
     nickname: vehicle.nickname,
     model: vehicle.model,
     year: vehicle.year,
+    purchaseDate: vehicle.purchaseDate ?? "",
     odoKm: String(vehicle.odoKm),
     lastServiceKm: String(vehicle.lastServiceKm),
     lastServiceDate: vehicle.lastServiceDate ?? "",
@@ -347,6 +375,7 @@ export function EditVehicleDialog({
         nickname: vehicle.nickname,
         model: vehicle.model,
         year: vehicle.year,
+        purchaseDate: vehicle.purchaseDate ?? "",
         odoKm: String(vehicle.odoKm),
         lastServiceKm: String(vehicle.lastServiceKm),
         lastServiceDate: vehicle.lastServiceDate ?? "",
@@ -372,19 +401,34 @@ export function EditVehicleDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const odoKm = parseInt(form.odoKm) || 0;
     const lastKm = parseInt(form.lastServiceKm) || 0;
     const intervalKm = parseInt(form.serviceIntervalKm) || 10000;
     const intervalMonths = parseInt(form.serviceIntervalMonths) || 6;
+    const synced = computeSyncedVehicleFields(
+      {
+        year: form.year,
+        purchaseDate: form.purchaseDate || null,
+        odoKm,
+        lastServiceKm: lastKm,
+        lastServiceDate: form.lastServiceDate || null,
+        serviceIntervalKm: intervalKm,
+        serviceIntervalMonths: intervalMonths,
+        serviceScheduleOverrides: vehicle.serviceScheduleOverrides,
+      },
+      [],
+    );
     mutation.mutate({
       nickname: form.nickname,
       model: form.model,
       year: form.year,
-      odoKm: parseInt(form.odoKm) || 0,
+      purchaseDate: form.purchaseDate || null,
+      odoKm,
       lastServiceKm: lastKm,
       lastServiceDate: form.lastServiceDate || null,
       serviceIntervalKm: intervalKm,
       serviceIntervalMonths: intervalMonths,
-      nextServiceKm: lastKm + intervalKm,
+      nextServiceKm: synced.nextServiceKm,
       location: form.location,
       tags: form.tags
         .split(",")
@@ -437,6 +481,16 @@ export function EditVehicleDialog({
                 required
               />
             </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="edit-purchaseDate">Ownership / purchase date (optional)</Label>
+            <Input
+              id="edit-purchaseDate"
+              type="date"
+              value={form.purchaseDate}
+              onChange={(e) => update("purchaseDate", e.target.value)}
+              className="rounded-xl pg-num"
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">

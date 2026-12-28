@@ -1,0 +1,241 @@
+import { describe, expect, it } from "vitest";
+import {
+  addMonthsClamped,
+  buildServiceSchedule,
+  computeSyncedVehicleFields,
+  diffDaysIso,
+  parseScheduleOverrides,
+  parseToIsoDate,
+  resolveOwnershipAnchor,
+  serializeScheduleOverrides,
+  shouldAdvanceOdometer,
+} from "../shared/service-schedule";
+
+describe("shared/service-schedule", () => {
+  it("clamps month additions at end of month including leap years", () => {
+    expect(addMonthsClamped("2024-01-31", 1)).toBe("2024-02-29");
+    expect(addMonthsClamped("2023-01-31", 1)).toBe("2023-02-28");
+    expect(addMonthsClamped("2024-06-15", 12)).toBe("2025-06-15");
+    expect(addMonthsClamped("2024-11-30", 3)).toBe("2025-02-28");
+  });
+
+  it("parses ISO and human dates accurately and computes day differences", () => {
+    expect(parseToIsoDate("2026-08-21")).toBe("2026-08-21");
+    expect(parseToIsoDate("21 Aug 2026")).toBe("2026-08-21");
+    expect(parseToIsoDate("2026-02-31")).toBeNull();
+    expect(parseToIsoDate("invalid")).toBeNull();
+    expect(parseToIsoDate("")).toBeNull();
+    expect(diffDaysIso("2026-12-01", "2026-12-10")).toBe(9);
+    expect(diffDaysIso("2026-12-10", "2026-12-01")).toBe(-9);
+  });
+
+  it("anchors ownership from purchaseDate, falling back to year-01-01 then today", () => {
+    expect(resolveOwnershipAnchor({ year: "2018", purchaseDate: "2018-06-15" }, "2026-12-28")).toEqual({
+      anchorDate: "2018-06-15",
+      anchorSource: "purchaseDate",
+    });
+    expect(resolveOwnershipAnchor({ year: "2018", purchaseDate: null }, "2026-12-28")).toEqual({
+      anchorDate: "2018-01-01",
+      anchorSource: "year",
+    });
+    expect(resolveOwnershipAnchor({ year: "N/A", purchaseDate: null }, "2026-12-28")).toEqual({
+      anchorDate: "2026-12-28",
+      anchorSource: "today",
+    });
+  });
+
+  it("detects overdue by date, km, or both from ownership start", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+
+    // Date overdue only
+    const dateOverdue = buildServiceSchedule(
+      {
+        year: "2025",
+        purchaseDate: "2025-10-01",
+        odoKm: 3200,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(dateOverdue.nextService?.status).toBe("overdue");
+    expect(dateOverdue.nextService?.overdueReason).toBe("date");
+    expect(dateOverdue.summary.tone).toBe("danger");
+    expect(dateOverdue.summary.label).toContain("Overdue by");
+
+    // Km overdue only
+    const kmOverdue = buildServiceSchedule(
+      {
+        year: "2026",
+        purchaseDate: "2026-10-01",
+        odoKm: 11200,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(kmOverdue.nextService?.status).toBe("overdue");
+    expect(kmOverdue.nextService?.overdueReason).toBe("km");
+    expect(kmOverdue.summary.label).toBe("Overdue by 1,200 km");
+
+    // Both overdue
+    const bothOverdue = buildServiceSchedule(
+      {
+        year: "2025",
+        purchaseDate: "2025-10-01",
+        odoKm: 12500,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(bothOverdue.nextService?.overdueReason).toBe("both");
+    expect(bothOverdue.summary.shortLabel).toContain("Overdue");
+  });
+
+  it("handles old vehicles without flagging prior historical slots as overdue when lastServiceKm is known", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const result = buildServiceSchedule(
+      {
+        year: "2018",
+        purchaseDate: "2018-06-15",
+        odoKm: 18500,
+        lastServiceKm: 16000,
+        lastServiceDate: "2026-06-10",
+        serviceIntervalKm: 4000,
+        serviceIntervalMonths: 6,
+      },
+      [{ id: "s1", title: "16k Service", date: "2026-06-10", odometerKm: 16000 }],
+      now,
+    );
+
+    const priorSlots = result.slots.filter((s) => s.status === "prior");
+    expect(priorSlots.length).toBeGreaterThan(0);
+    expect(result.slots.find((s) => s.targetKm === 16000)?.status).toBe("completed");
+    expect(result.nextService?.targetKm).toBe(20000);
+    expect(result.nextService?.status).toBe("overdue"); // due 2026-12-15 (13 days ago)
+    expect(result.progressPct).toBeGreaterThan(0);
+    expect(result.progressPct).toBeLessThanOrEqual(100);
+  });
+
+  it("applies custom schedule overrides, skips slots, and supports extra milestones", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const overrides = serializeScheduleOverrides([
+      { id: "slot-1", skipped: true },
+      { id: "slot-2", label: "Major 24k Post-Warranty", targetKm: 24000, dueDate: "2027-06-15", notes: "Synthetic oil" },
+      { id: "custom-belt", label: "Drive belt check", targetKm: 22000, dueDate: "2027-03-01", isExtra: true },
+    ]);
+
+    const result = buildServiceSchedule(
+      {
+        year: "2026",
+        purchaseDate: "2026-01-15",
+        odoKm: 12000,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+        serviceScheduleOverrides: overrides,
+      },
+      [],
+      now,
+    );
+
+    expect(result.slots.find((s) => s.id === "slot-1")?.status).toBe("skipped");
+    expect(result.nextService?.id).toBe("custom-belt");
+    expect(result.nextService?.label).toBe("Drive belt check");
+    expect(result.nextService?.isExtra).toBe(true);
+    expect(result.nextService?.status).toBe("upcoming");
+    expect(result.slots.find((s) => s.id === "slot-2")?.label).toBe("Major 24k Post-Warranty");
+    expect(result.slots.find((s) => s.id === "slot-2")?.isCustom).toBe(true);
+  });
+
+  it("reports due_soon status by km or date and handles bad override JSON safely", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    expect(parseScheduleOverrides("{not-json")).toEqual([]);
+    expect(parseScheduleOverrides([null, { id: "" }, { id: "slot-1", targetKm: -5, dueDate: "bad" }])).toEqual([
+      { id: "slot-1" },
+    ]);
+
+    const byDate = buildServiceSchedule(
+      {
+        year: "2026",
+        purchaseDate: "2026-01-10",
+        odoKm: 2000,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(byDate.nextService?.status).toBe("due_soon");
+    expect(byDate.summary.tone).toBe("warning");
+    expect(byDate.summary.label).toContain("Due in");
+
+    const byKm = buildServiceSchedule(
+      {
+        year: "2026",
+        purchaseDate: "2026-06-01",
+        odoKm: 9500,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(byKm.nextService?.status).toBe("due_soon");
+    expect(byKm.summary.label).toBe("Due in 500 km");
+  });
+
+  it("syncs vehicle fields from service records and checks shouldAdvanceOdometer", () => {
+    expect(shouldAdvanceOdometer(1000, 1500)).toBe(true);
+    expect(shouldAdvanceOdometer(1500, 1500)).toBe(false);
+    expect(shouldAdvanceOdometer(1500, 1200)).toBe(false);
+    expect(shouldAdvanceOdometer(null, 200)).toBe(true);
+
+    const synced = computeSyncedVehicleFields(
+      {
+        year: "2025",
+        purchaseDate: "2025-01-01",
+        odoKm: 8000,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [{ id: "s1", title: "10k", date: "2026-01-10", odometerKm: 10200 }],
+      new Date("2026-06-01T10:00:00Z"),
+    );
+    expect(synced.odoKm).toBe(10200);
+    expect(synced.lastServiceKm).toBe(10200);
+    expect(synced.lastServiceDate).toBe("2026-01-10");
+    expect(synced.nextServiceKm).toBe(20200);
+  });
+
+  it("sorts multiple service records chronologically and respects explicit override matching", () => {
+    const res = buildServiceSchedule(
+      {
+        year: "2024",
+        purchaseDate: "2024-01-15",
+        odoKm: 21000,
+        lastServiceKm: 20000,
+        lastServiceDate: "2025-12-01",
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+        serviceScheduleOverrides: [
+          { id: "slot-4", label: "Custom 40k", targetKm: 40000, dueDate: "2027-12-01", notes: "Valves" },
+        ],
+      },
+      [
+        { id: "s2", title: "20k", date: "2025-12-01", odometerKm: 20000 },
+        { id: "s1", title: "10k", date: "2025-01-20", odometerKm: 10000 },
+      ],
+      new Date("2026-06-01T10:00:00Z"),
+    );
+    expect(res.effectiveLastServiceKm).toBe(20000);
+    expect(res.effectiveLastServiceDate).toBe("2025-12-01");
+    expect(res.slots.find((s) => s.id === "slot-1")?.status).toBe("completed");
+    expect(res.slots.find((s) => s.id === "slot-2")?.status).toBe("completed");
+    expect(res.slots.find((s) => s.id === "slot-4")?.notes).toBe("Valves");
+    expect(res.nextService?.targetKm).toBe(30000);
+  });
+});

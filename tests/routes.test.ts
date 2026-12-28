@@ -1234,10 +1234,11 @@ describe("Signed document URL and push token routes", () => {
     mockStorage.updateVehicle.mockClear();
     const app = buildApp();
 
-    // Higher service odometer advances vehicle.odoKm
+    // Higher service odometer advances vehicle.odoKm & syncs service schedule
     mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
-    mockStorage.createServiceRecord.mockResolvedValueOnce({ id: "s1", odometerKm: 15000 });
-    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 14000 });
+    mockStorage.createServiceRecord.mockResolvedValueOnce({ id: "s1", title: "15k service", date: "2026-12-28", odometerKm: 15000 });
+    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", year: "2025", odoKm: 14000, lastServiceKm: 0, serviceIntervalKm: 10000, serviceIntervalMonths: 12 });
+    mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s1", title: "15k service", date: "2026-12-28", odometerKm: 15000 }]);
     mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 15000 });
     expect((await request(app, "POST", "/api/vehicles/v1/services", {
       title: "15k service",
@@ -1245,7 +1246,12 @@ describe("Signed document URL and push token routes", () => {
       odometerKm: 15000,
       workshop: "Garage",
     })).status).toBe(201);
-    expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", { odoKm: 15000 });
+    expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", {
+      odoKm: 15000,
+      lastServiceKm: 15000,
+      lastServiceDate: "2026-12-28",
+      nextServiceKm: 25000,
+    });
 
     // Lower fuel odometer does NOT overwrite vehicle.odoKm
     mockStorage.updateVehicle.mockClear();
@@ -1260,14 +1266,20 @@ describe("Signed document URL and push token routes", () => {
     })).status).toBe(201);
     expect(mockStorage.updateVehicle).not.toHaveBeenCalled();
 
-    // PATCH service record with higher odometer advances vehicle.odoKm
+    // PATCH service record with higher odometer advances vehicle.odoKm & syncs schedule
     mockStorage.updateVehicle.mockClear();
     mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
-    mockStorage.updateServiceRecord.mockResolvedValueOnce({ id: "s1", odometerKm: 16200 });
-    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 15000 });
+    mockStorage.updateServiceRecord.mockResolvedValueOnce({ id: "s1", title: "15k service", date: "2026-12-28", odometerKm: 16200 });
+    mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", year: "2025", odoKm: 15000, lastServiceKm: 15000, serviceIntervalKm: 10000, serviceIntervalMonths: 12 });
+    mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s1", title: "15k service", date: "2026-12-28", odometerKm: 16200 }]);
     mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 16200 });
     expect((await request(app, "PATCH", "/api/vehicles/v1/services/s1", { odometerKm: 16200 })).status).toBe(200);
-    expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", { odoKm: 16200 });
+    expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", {
+      odoKm: 16200,
+      lastServiceKm: 16200,
+      lastServiceDate: "2026-12-28",
+      nextServiceKm: 26200,
+    });
 
     // PATCH fuel log with higher odometer advances vehicle.odoKm
     mockStorage.updateVehicle.mockClear();
@@ -1277,5 +1289,54 @@ describe("Signed document URL and push token routes", () => {
     mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", odoKm: 17000 });
     expect((await request(app, "PATCH", "/api/vehicles/v1/fuel-logs/f1", { odoKm: 17000 })).status).toBe(200);
     expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", { odoKm: 17000 });
+
+    // PATCH vehicle with purchaseDate / serviceScheduleOverrides recomputes nextServiceKm
+    mockStorage.updateVehicle.mockClear();
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.updateVehicle.mockResolvedValueOnce({
+      id: "v1",
+      year: "2024",
+      purchaseDate: "2024-06-01",
+      odoKm: 17000,
+      lastServiceKm: 10000,
+      lastServiceDate: "2025-06-01",
+      serviceIntervalKm: 10000,
+      serviceIntervalMonths: 12,
+      nextServiceKm: 10000,
+      serviceScheduleOverrides: JSON.stringify([{ id: "slot-2", targetKm: 22000 }]),
+    });
+    mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", nextServiceKm: 22000 });
+    expect((await request(app, "PATCH", "/api/vehicles/v1", {
+      purchaseDate: "2024-06-01",
+      serviceScheduleOverrides: JSON.stringify([{ id: "slot-2", targetKm: 22000 }]),
+    })).status).toBe(200);
+    expect(mockStorage.updateVehicle).toHaveBeenLastCalledWith("v1", "user-1", {
+      nextServiceKm: 22000,
+      lastServiceKm: 10000,
+      lastServiceDate: "2025-06-01",
+    });
+
+    // DELETE service record also syncs vehicle schedule
+    mockStorage.updateVehicle.mockClear();
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.deleteServiceRecord.mockResolvedValueOnce(true);
+    mockStorage.getVehicle.mockResolvedValueOnce({
+      id: "v1",
+      year: "2025",
+      odoKm: 17000,
+      lastServiceKm: 0,
+      serviceIntervalKm: 10000,
+      serviceIntervalMonths: 12,
+    });
+    mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v1", nextServiceKm: 10000 });
+    expect((await request(app, "DELETE", "/api/vehicles/v1/services/s1")).status).toBe(204);
+    expect(mockStorage.updateVehicle).toHaveBeenCalledWith("v1", "user-1", {
+      odoKm: 17000,
+      lastServiceKm: 0,
+      lastServiceDate: null,
+      nextServiceKm: 10000,
+    });
   });
 });

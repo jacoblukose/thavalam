@@ -159,6 +159,7 @@ export function ServiceHistoryTab({
     mutationFn: (serviceId: string) => deleteServiceRecord(vehicleId, serviceId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["serviceRecords", vehicleId] });
+      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       setConfirmId(null);
     },
   });

@@ -36,14 +36,16 @@ import { VehicleFormModal } from "@/features/garage/VehicleFormModal";
 import { BuildNotesTab } from "@/features/vehicle/BuildNotesTab";
 import { DocumentsTab } from "@/features/vehicle/DocumentsTab";
 import { FuelTab } from "@/features/vehicle/FuelTab";
+import { ScheduleTab } from "@/features/vehicle/ScheduleTab";
 import { ServicesTab } from "@/features/vehicle/ServicesTab";
 import { SharingTab } from "@/features/vehicle/SharingTab";
 import { useExpiryWindow } from "@/settings/ExpiryWindowProvider";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
-import { formatKm, getDocExpiryStatus, getServiceSummary } from "@/utils/format";
+import { formatKm, getDocExpiryStatus } from "@/utils/format";
+import { buildServiceSchedule } from "@shared/service-schedule";
 
-type TabKey = "services" | "fuel" | "notes" | "docs";
+type TabKey = "services" | "schedule" | "fuel" | "notes" | "docs";
 
 export default function VehicleDetailScreen() {
   const { id, tab: initialTabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
@@ -58,7 +60,7 @@ export default function VehicleDetailScreen() {
   const currency = user?.currency || "INR";
 
   const [tab, setTab] = useState<TabKey>(
-    initialTab === "docs" || initialTab === "fuel" || initialTab === "notes"
+    initialTab === "docs" || initialTab === "fuel" || initialTab === "notes" || initialTab === "schedule"
       ? initialTab
       : "services",
   );
@@ -134,6 +136,7 @@ export default function VehicleDetailScreen() {
   const tabs = useMemo<Array<{ key: TabKey; label: string; alertCount?: number }>>(() => {
     return [
       { key: "services", label: "Services" },
+      { key: "schedule", label: "Schedule" },
       { key: "fuel", label: vehicle?.fuelType === "electric" ? "Charge" : "Fuel" },
       { key: "notes", label: "Build" },
       { key: "docs", label: "Docs", alertCount: urgentDocs.length },
@@ -190,10 +193,9 @@ export default function VehicleDetailScreen() {
     );
   }
 
-  const serviceSummary = getServiceSummary(vehicle);
-  const span = Math.max(1, vehicle.serviceIntervalKm || 5000);
-  const done = Math.max(0, vehicle.odoKm - vehicle.lastServiceKm);
-  const pct = Math.min(100, Math.max(4, Math.round((done / span) * 100)));
+  const schedule = buildServiceSchedule(vehicle, servicesQuery.data ?? []);
+  const serviceSummary = schedule.summary;
+  const pct = schedule.progressPct;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.headerBg }]}>
@@ -291,7 +293,7 @@ export default function VehicleDetailScreen() {
                   { color: serviceSummary.tone === "danger" ? "#F8B3A9" : colors.primary },
                 ]}
               >
-                {formatKm(vehicle.nextServiceKm)}
+                {serviceSummary.isOverdue ? serviceSummary.shortLabel : formatKm(serviceSummary.targetKm)}
               </Text>
             </View>
           </View>
@@ -392,6 +394,15 @@ export default function VehicleDetailScreen() {
               records={servicesQuery.data ?? []}
               isOwner={isOwner}
               currency={currency}
+            />
+          ) : null}
+
+          {tab === "schedule" ? (
+            <ScheduleTab
+              vehicleId={vehicleId}
+              vehicle={vehicle}
+              records={servicesQuery.data ?? []}
+              isOwner={isOwner}
             />
           ) : null}
 

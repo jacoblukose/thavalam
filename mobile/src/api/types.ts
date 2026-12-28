@@ -44,12 +44,14 @@ export interface InsertVehicleInput {
   nickname: string;
   model: string;
   year: string;
+  purchaseDate?: string | null;
   odoKm?: number;
   lastServiceKm?: number;
   lastServiceDate?: string | null;
   serviceIntervalKm?: number;
   serviceIntervalMonths?: number;
   nextServiceKm?: number;
+  serviceScheduleOverrides?: string | null;
   health?: number;
   location?: string;
   tags?: string[];

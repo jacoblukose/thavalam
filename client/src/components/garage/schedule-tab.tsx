@@ -1,0 +1,404 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CalendarClock, Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { updateVehicle } from "@/lib/api";
+import type { ServiceRecord, Vehicle } from "@shared/schema";
+import {
+  buildServiceSchedule,
+  parseScheduleOverrides,
+  serializeScheduleOverrides,
+  type ServiceScheduleOverride,
+  type ServiceScheduleSlot,
+} from "@shared/service-schedule";
+
+const STATUS_STYLES: Record<
+  ServiceScheduleSlot["status"],
+  { label: string; className: string }
+> = {
+  completed: {
+    label: "Completed",
+    className: "border-[#CFD9B5] bg-[#EDF1E1] text-[#55692A]",
+  },
+  prior: {
+    label: "Prior",
+    className: "border-border bg-secondary/60 text-muted-foreground",
+  },
+  overdue: {
+    label: "Overdue",
+    className: "border-[#D23026]/40 bg-[#D23026]/12 text-[#A9261E]",
+  },
+  due_soon: {
+    label: "Due soon",
+    className: "border-[#FEC868]/70 bg-[#FFF4DC] text-[#8A5A00]",
+  },
+  upcoming: {
+    label: "Upcoming",
+    className: "border-border bg-background text-muted-foreground",
+  },
+  skipped: {
+    label: "Skipped",
+    className: "border-border bg-secondary/40 text-muted-foreground line-through",
+  },
+};
+
+function km(n: number) {
+  return `${Math.round(n).toLocaleString("en-IN")} km`;
+}
+
+export function ServiceScheduleTab({
+  vehicle,
+  records,
+  isOwner,
+}: {
+  vehicle: Vehicle;
+  records: ServiceRecord[];
+  isOwner: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const schedule = useMemo(
+    () => buildServiceSchedule(vehicle, records),
+    [vehicle, records],
+  );
+
+  const [editingSlot, setEditingSlot] = useState<ServiceScheduleSlot | null>(null);
+  const [addingExtra, setAddingExtra] = useState(false);
+  const [label, setLabel] = useState("");
+  const [targetKm, setTargetKm] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [notes, setNotes] = useState("");
+  const [skipped, setSkipped] = useState(false);
+
+  const saveMut = useMutation({
+    mutationFn: (nextOverrides: ServiceScheduleOverride[]) =>
+      updateVehicle(vehicle.id, {
+        serviceScheduleOverrides: serializeScheduleOverrides(nextOverrides),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      setEditingSlot(null);
+      setAddingExtra(false);
+    },
+  });
+
+  function openEdit(slot: ServiceScheduleSlot) {
+    setAddingExtra(false);
+    setEditingSlot(slot);
+    setLabel(slot.label);
+    setTargetKm(String(slot.targetKm));
+    setDueDate(slot.dueDate);
+    setNotes(slot.notes);
+    setSkipped(slot.skipped);
+  }
+
+  function openAddExtra() {
+    setEditingSlot(null);
+    setAddingExtra(true);
+    setLabel("");
+    setTargetKm(String((schedule.nextService?.targetKm ?? vehicle.odoKm) + schedule.intervalKm));
+    setDueDate(schedule.nextService?.dueDate ?? new Date().toISOString().slice(0, 10));
+    setNotes("");
+    setSkipped(false);
+  }
+
+  function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    const current = parseScheduleOverrides(vehicle.serviceScheduleOverrides);
+    const parsedKm = Math.max(0, parseInt(targetKm, 10) || 0);
+
+    if (addingExtra) {
+      const id = `custom-${Date.now().toString(36)}`;
+      saveMut.mutate([
+        ...current,
+        {
+          id,
+          label: label.trim() || "Custom service",
+          targetKm: parsedKm,
+          dueDate: dueDate || undefined,
+          notes: notes.trim() || undefined,
+          skipped,
+          isExtra: true,
+        },
+      ]);
+      return;
+    }
+
+    if (!editingSlot) return;
+    const filtered = current.filter((ov) => ov.id !== editingSlot.id);
+    const nextEntry: ServiceScheduleOverride = {
+      id: editingSlot.id,
+      ...(editingSlot.isExtra ? { isExtra: true } : {}),
+      label: label.trim() || undefined,
+      targetKm: parsedKm,
+      dueDate: dueDate || undefined,
+      notes: notes.trim() || undefined,
+      skipped,
+    };
+    saveMut.mutate([...filtered, nextEntry]);
+  }
+
+  function handleResetSlot(slot: ServiceScheduleSlot) {
+    const current = parseScheduleOverrides(vehicle.serviceScheduleOverrides);
+    saveMut.mutate(current.filter((ov) => ov.id !== slot.id));
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/35 px-4 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-muted-foreground">
+          <CalendarClock className="size-4 text-[#55692A]" strokeWidth={1.65} />
+          <span>
+            Anchored from{" "}
+            <strong className="font-medium text-foreground pg-num">
+              {schedule.anchorDate}
+            </strong>
+            {schedule.anchorSource === "year" ? " (year fallback — set exact purchase date in Edit)" : ""}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Default every <strong className="font-medium text-foreground pg-num">{km(schedule.intervalKm)}</strong> /{" "}
+            <strong className="font-medium text-foreground pg-num">{schedule.intervalMonths} mo</strong>
+          </span>
+          {schedule.overdueCount > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-[#A9261E]">
+                {schedule.overdueCount} overdue
+              </span>
+            </>
+          )}
+        </div>
+
+        {isOwner && (
+          <Button
+            size="sm"
+            className="h-8 rounded-md bg-[#FEC868] px-3 text-xs font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] cursor-pointer"
+            onClick={openAddExtra}
+          >
+            <Plus className="mr-1 size-3.5" strokeWidth={1.8} />
+            Add milestone
+          </Button>
+        )}
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-border">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-border bg-secondary/35 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-3">Service</th>
+              <th className="px-4 py-3">Target km</th>
+              <th className="px-4 py-3">Due date</th>
+              <th className="px-4 py-3">Status</th>
+              {isOwner && <th className="px-4 py-3 text-right">Edit</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/70">
+            {schedule.slots.map((slot) => {
+              const badge = STATUS_STYLES[slot.status];
+              return (
+                <tr
+                  key={slot.id}
+                  className={
+                    slot.status === "overdue"
+                      ? "bg-[#D23026]/[0.06]"
+                      : slot.status === "skipped"
+                        ? "opacity-65"
+                        : ""
+                  }
+                >
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-foreground">{slot.label}</span>
+                      {slot.isCustom && (
+                        <span className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          {slot.isExtra ? "Custom" : "Edited"}
+                        </span>
+                      )}
+                    </div>
+                    {slot.matchedRecordTitle ? (
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        Logged: {slot.matchedRecordTitle} ({slot.matchedRecordDate} · {km(slot.matchedRecordKm ?? 0)})
+                      </div>
+                    ) : slot.notes ? (
+                      <div className="mt-0.5 text-xs text-muted-foreground">{slot.notes}</div>
+                    ) : null}
+                  </td>
+                  <td className="px-4 py-3 pg-num whitespace-nowrap text-foreground">
+                    {km(slot.targetKm)}
+                  </td>
+                  <td className="px-4 py-3 pg-num whitespace-nowrap text-muted-foreground">
+                    {slot.dueDate}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${badge.className}`}
+                    >
+                      {badge.label}
+                    </span>
+                    {slot.status === "overdue" && (
+                      <div className="mt-0.5 pg-num text-[11px] text-[#A9261E]">
+                        {slot.overdueReason === "both"
+                          ? `${km(Math.abs(slot.remainingKm))} & ${Math.abs(slot.daysUntilDue)}d past`
+                          : slot.overdueReason === "date"
+                            ? `${Math.abs(slot.daysUntilDue)}d past due`
+                            : `${km(Math.abs(slot.remainingKm))} past due`}
+                      </div>
+                    )}
+                    {slot.status === "due_soon" && (
+                      <div className="mt-0.5 pg-num text-[11px] text-muted-foreground">
+                        {slot.daysUntilDue <= 30
+                          ? `${slot.daysUntilDue}d left`
+                          : `${km(slot.remainingKm)} left`}
+                      </div>
+                    )}
+                  </td>
+                  {isOwner && (
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                        aria-label={`Edit ${slot.label}`}
+                        onClick={() => openEdit(slot)}
+                      >
+                        <Pencil className="size-3.5" strokeWidth={1.65} />
+                      </Button>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Dialog
+        open={Boolean(editingSlot) || addingExtra}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingSlot(null);
+            setAddingExtra(false);
+          }
+        }}
+      >
+        <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="rg-title text-lg font-semibold">
+              {addingExtra ? "Add service milestone" : `Edit ${editingSlot?.label ?? "service"}`}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Override the default km/date window (for example after warranty ends) without changing your repeating interval.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSave} className="grid gap-3.5 pt-1">
+            <div className="grid gap-1.5">
+              <Label htmlFor="sched-label">Label</Label>
+              <Input
+                id="sched-label"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="e.g. Major post-warranty service"
+                className="rounded-xl"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="sched-km">Target km</Label>
+                <Input
+                  id="sched-km"
+                  type="number"
+                  min={0}
+                  value={targetKm}
+                  onChange={(e) => setTargetKm(e.target.value)}
+                  className="rounded-xl pg-num"
+                  required
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="sched-date">Due date</Label>
+                <Input
+                  id="sched-date"
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="rounded-xl pg-num"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="sched-notes">Notes</Label>
+              <Input
+                id="sched-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Optional checklist or parts note"
+                className="rounded-xl"
+              />
+            </div>
+
+            {!addingExtra && (
+              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={skipped}
+                  onChange={(e) => setSkipped(e.target.checked)}
+                  className="rounded border-border"
+                />
+                Skip this interval
+              </label>
+            )}
+
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              {editingSlot?.isCustom ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 rounded-md text-xs cursor-pointer"
+                  disabled={saveMut.isPending}
+                  onClick={() => handleResetSlot(editingSlot)}
+                >
+                  {editingSlot.isExtra ? (
+                    <>
+                      <Trash2 className="mr-1.5 size-3.5" strokeWidth={1.65} />
+                      Remove
+                    </>
+                  ) : (
+                    <>
+                      <RotateCcw className="mr-1.5 size-3.5" strokeWidth={1.65} />
+                      Reset default
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <span />
+              )}
+
+              <Button
+                type="submit"
+                className="h-9 rounded-md bg-[#FEC868] px-4 text-xs font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer"
+                disabled={saveMut.isPending}
+              >
+                <Check className="mr-1.5 size-3.5" strokeWidth={1.8} />
+                Save
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
