@@ -10,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DatePickerField } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -516,13 +517,10 @@ export function ScanReceiptDialog({
                   <div className="grid grid-cols-2 gap-3">
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-svc-date">Date</Label>
-                      <Input
+                      <DatePickerField
                         id="scan-svc-date"
-                        type="date"
                         value={serviceDraft.date}
-                        onChange={(e) => setServiceDraft((p) => ({ ...p, date: e.target.value }))}
-                        className="rounded-xl"
-                        required
+                        onChange={(iso) => setServiceDraft((p) => ({ ...p, date: iso }))}
                       />
                     </div>
                     <div className="grid gap-1.5">
@@ -594,13 +592,10 @@ export function ScanReceiptDialog({
                   <div className="grid grid-cols-2 gap-3">
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-fuel-date">Date</Label>
-                      <Input
+                      <DatePickerField
                         id="scan-fuel-date"
-                        type="date"
                         value={fuelDraft.date}
-                        onChange={(e) => setFuelDraft((p) => ({ ...p, date: e.target.value }))}
-                        className="rounded-xl"
-                        required
+                        onChange={(iso) => setFuelDraft((p) => ({ ...p, date: iso }))}
                       />
                     </div>
                     <div className="grid gap-1.5">
@@ -696,13 +691,10 @@ export function ScanReceiptDialog({
                     </div>
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-doc-expiry">Expiry date</Label>
-                      <Input
+                      <DatePickerField
                         id="scan-doc-expiry"
-                        type="date"
                         value={docDraft.expiryDate}
-                        onChange={(e) => setDocDraft((p) => ({ ...p, expiryDate: e.target.value }))}
-                        className="rounded-xl"
-                        required
+                        onChange={(iso) => setDocDraft((p) => ({ ...p, expiryDate: iso }))}
                       />
                     </div>
                   </div>

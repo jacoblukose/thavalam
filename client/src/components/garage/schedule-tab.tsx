@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DatePickerField } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -208,12 +209,11 @@ export function ServiceScheduleTab({
             }}
             className="mt-2 flex flex-wrap items-center justify-center gap-2"
           >
-            <Input
-              type="date"
+            <DatePickerField
               value={regDateInput}
-              onChange={(e) => setRegDateInput(e.target.value)}
-              className="h-10 w-44 rounded-xl pg-num"
-              required
+              onChange={setRegDateInput}
+              placeholder="Pick registration date"
+              className="w-52"
             />
             <Button
               type="submit"
@@ -409,13 +409,11 @@ export function ServiceScheduleTab({
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="sched-date">Due date</Label>
-                <Input
+                <DatePickerField
                   id="sched-date"
-                  type="date"
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="rounded-xl pg-num"
-                  required
+                  onChange={setDueDate}
+                  placeholder="Pick due date"
                 />
               </div>
             </div>

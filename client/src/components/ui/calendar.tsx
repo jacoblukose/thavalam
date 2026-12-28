@@ -36,8 +36,20 @@ function Calendar({
           defaultClassNames.button_next
         ),
         month_caption: cn(
-          "relative flex h-9 w-full items-center justify-center",
+          "relative flex h-9 w-full items-center justify-center px-10",
           defaultClassNames.month_caption
+        ),
+        dropdowns: cn(
+          "flex items-center gap-1.5",
+          defaultClassNames.dropdowns
+        ),
+        dropdown_root: cn(
+          "relative inline-flex items-center",
+          defaultClassNames.dropdown_root
+        ),
+        dropdown: cn(
+          "h-7 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 cursor-pointer",
+          defaultClassNames.dropdown
         ),
         caption_label: cn(
           "text-sm font-semibold text-foreground",
@@ -54,7 +66,7 @@ function Calendar({
           defaultClassNames.day
         ),
         today: cn(
-          "rounded-xl bg-primary/10 font-semibold text-primary",
+          "rounded-xl bg-[#EDF1E1] font-semibold text-[#55692A]",
           defaultClassNames.today
         ),
         outside: cn(

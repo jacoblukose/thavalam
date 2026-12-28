@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { upsertBuildNotes } from "@/api";
 import type { BuildNote, BuildNoteInput } from "@/api/types";
+import { DateField } from "@/components/DateField";
 import {
   Button,
   Card,
@@ -180,7 +181,7 @@ export function BuildNotesTab({
         <ErrorBanner message={error} />
         <TextField label="Key *" value={keyText} onChangeText={setKeyText} placeholder="e.g. Tires / Exhaust" />
         <TextField label="Value *" value={valueText} onChangeText={setValueText} placeholder="e.g. Metzeler Tourance" />
-        <TextField label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD (optional)" />
+        <DateField label="Date (optional)" value={date} onChangeText={setDate} />
         <TextField label={`Cost (${currency})`} value={cost} onChangeText={setCost} keyboardType="decimal-pad" placeholder="Optional" />
         <TextField label="Notes" value={extraNotes} onChangeText={setExtraNotes} multiline placeholder="Optional" />
         <Button label="Save Note" onPress={() => void handleSave()} loading={saveMut.isPending} />

@@ -18,6 +18,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { DatePickerField } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -204,12 +205,12 @@ export function AddVehicleDialog({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="purchaseDate">Registration / purchase date (for schedule)</Label>
-            <Input
+            <DatePickerField
               id="purchaseDate"
-              type="date"
               value={form.purchaseDate}
-              onChange={(e) => update("purchaseDate", e.target.value)}
-              className="rounded-xl pg-num"
+              onChange={(iso) => update("purchaseDate", iso)}
+              placeholder="Pick purchase date"
+              clearable
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -239,12 +240,12 @@ export function AddVehicleDialog({
           <div className="grid grid-cols-3 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="lastServiceDate">Last service</Label>
-              <Input
+              <DatePickerField
                 id="lastServiceDate"
-                type="date"
                 value={form.lastServiceDate}
-                onChange={(e) => update("lastServiceDate", e.target.value)}
-                className="rounded-xl"
+                onChange={(iso) => update("lastServiceDate", iso)}
+                placeholder="Optional"
+                clearable
               />
             </div>
             <div className="grid gap-1.5">
@@ -484,12 +485,12 @@ export function EditVehicleDialog({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="edit-purchaseDate">Registration / purchase date (for schedule)</Label>
-            <Input
+            <DatePickerField
               id="edit-purchaseDate"
-              type="date"
               value={form.purchaseDate}
-              onChange={(e) => update("purchaseDate", e.target.value)}
-              className="rounded-xl pg-num"
+              onChange={(iso) => update("purchaseDate", iso)}
+              placeholder="Pick purchase date"
+              clearable
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -519,12 +520,12 @@ export function EditVehicleDialog({
           <div className="grid grid-cols-3 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-lastServiceDate">Last service</Label>
-              <Input
+              <DatePickerField
                 id="edit-lastServiceDate"
-                type="date"
                 value={form.lastServiceDate}
-                onChange={(e) => update("lastServiceDate", e.target.value)}
-                className="rounded-xl"
+                onChange={(iso) => update("lastServiceDate", iso)}
+                placeholder="Optional"
+                clearable
               />
             </div>
             <div className="grid gap-1.5">
@@ -813,7 +814,16 @@ export function AddMaintenanceDialog({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl border border-border bg-popover p-0" align="start">
-                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    captionLayout="dropdown"
+                    startMonth={new Date(1980, 0, 1)}
+                    endMonth={new Date(new Date().getFullYear() + 10, 11, 31)}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
                 </PopoverContent>
               </Popover>
             </div>
@@ -1001,7 +1011,16 @@ export function EditMaintenanceDialog({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl border border-border bg-popover p-0" align="start">
-                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    captionLayout="dropdown"
+                    startMonth={new Date(1980, 0, 1)}
+                    endMonth={new Date(new Date().getFullYear() + 10, 11, 31)}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
                 </PopoverContent>
               </Popover>
             </div>
@@ -1241,7 +1260,16 @@ export function AddDocumentDialog({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl border border-border bg-popover p-0" align="start">
-                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    captionLayout="dropdown"
+                    startMonth={new Date(1980, 0, 1)}
+                    endMonth={new Date(new Date().getFullYear() + 10, 11, 31)}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
                 </PopoverContent>
               </Popover>
             </div>
@@ -1401,7 +1429,16 @@ export function EditDocumentDialog({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl border border-border bg-popover p-0" align="start">
-                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    captionLayout="dropdown"
+                    startMonth={new Date(1980, 0, 1)}
+                    endMonth={new Date(new Date().getFullYear() + 10, 11, 31)}
+                    onSelect={setSelectedDate}
+                    initialFocus
+                  />
                 </PopoverContent>
               </Popover>
             </div>

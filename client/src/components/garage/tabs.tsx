@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { DatePickerField } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -594,7 +595,12 @@ export function FuelTab({
   const formRow = (onSave: () => void) => (
     <tr className="bg-secondary/35">
       <td className="px-3 py-2">
-        <Input type="date" value={form.date} onChange={(e) => setForm((p) => ({ ...p, date: e.target.value }))} className="h-8 rounded-lg text-xs" />
+        <DatePickerField
+          value={form.date}
+          onChange={(iso) => setForm((p) => ({ ...p, date: iso }))}
+          compact
+          className="min-w-[130px]"
+        />
       </td>
       <td className="px-3 py-2">
         <Input type="number" step="0.01" value={form.amount} onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))} placeholder="10.0" className="h-8 rounded-lg text-xs pg-num" />
@@ -894,7 +900,14 @@ export function BuildNotesTab({
         <Input value={editForm.value} onChange={(e) => setEditForm((p) => ({ ...p, value: e.target.value }))} placeholder="Spec or brand" className="h-8 rounded-lg text-xs" />
       </td>
       <td className="px-3 py-2">
-        <Input type="date" value={editForm.date} onChange={(e) => setEditForm((p) => ({ ...p, date: e.target.value }))} className="h-8 rounded-lg text-xs" />
+        <DatePickerField
+          value={editForm.date}
+          onChange={(iso) => setEditForm((p) => ({ ...p, date: iso }))}
+          compact
+          clearable
+          placeholder="Optional"
+          className="min-w-[135px]"
+        />
       </td>
       <td className="px-3 py-2">
         <Input type="number" step="0.01" value={editForm.cost} onChange={(e) => setEditForm((p) => ({ ...p, cost: e.target.value }))} placeholder="0.00" className="h-8 rounded-lg text-xs pg-num" />
