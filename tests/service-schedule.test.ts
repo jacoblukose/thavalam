@@ -120,29 +120,36 @@ describe("shared/service-schedule", () => {
     expect(bothOverdue.summary.shortLabel).toContain("Overdue");
   });
 
-  it("handles old vehicles without flagging prior historical slots as overdue when lastServiceKm is known", () => {
+  it("keeps fixed schedule milestones anchored to purchaseDate even when a bill is logged at a different km/date", () => {
     const now = new Date("2026-12-28T10:00:00Z");
     const result = buildServiceSchedule(
       {
-        year: "2018",
-        purchaseDate: "2018-06-15",
-        odoKm: 18500,
-        lastServiceKm: 16000,
-        lastServiceDate: "2026-06-10",
-        serviceIntervalKm: 4000,
-        serviceIntervalMonths: 6,
+        year: "2022",
+        purchaseDate: "2022-03-15",
+        odoKm: 68000,
+        lastServiceKm: 62286,
+        lastServiceDate: "2026-03-09",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
       },
-      [{ id: "s1", title: "16k Service", date: "2026-06-10", odometerKm: 16000 }],
+      [{ id: "s4", title: "Paid Service", date: "09 Mar 2026", odometerKm: 62286 }],
       now,
     );
 
     const priorSlots = result.slots.filter((s) => s.status === "prior");
-    expect(priorSlots.length).toBeGreaterThan(0);
-    expect(result.slots.find((s) => s.targetKm === 16000)?.status).toBe("completed");
-    expect(result.nextService?.targetKm).toBe(20000);
-    expect(result.nextService?.status).toBe("overdue"); // due 2026-12-15 (13 days ago)
-    expect(result.progressPct).toBeGreaterThan(0);
-    expect(result.progressPct).toBeLessThanOrEqual(100);
+    expect(priorSlots.length).toBe(3); // 15k, 30k, 45k
+    const slot4 = result.slots.find((s) => s.id === "slot-4");
+    expect(slot4?.targetKm).toBe(60000); // fixed milestone, NOT snapped to 62,286
+    expect(slot4?.dueDate).toBe("2026-03-15"); // fixed anniversary, NOT snapped to Mar 9
+    expect(slot4?.status).toBe("completed");
+    expect(slot4?.matchedRecordKm).toBe(62286);
+    expect(slot4?.matchedRecordDate).toBe("09 Mar 2026");
+
+    expect(result.nextService?.id).toBe("slot-5");
+    expect(result.nextService?.targetKm).toBe(75000); // clean fixed target, NOT 77,286
+    expect(result.nextService?.dueDate).toBe("2027-03-15"); // clean anniversary
+    expect(result.nextService?.status).toBe("upcoming");
+    expect(result.progressPct).toBe(53); // (68k - 60k) / (75k - 60k)
   });
 
   it("applies custom schedule overrides, skips slots, and supports extra milestones", () => {
@@ -232,7 +239,7 @@ describe("shared/service-schedule", () => {
     expect(synced.odoKm).toBe(10200);
     expect(synced.lastServiceKm).toBe(10200);
     expect(synced.lastServiceDate).toBe("2026-01-10");
-    expect(synced.nextServiceKm).toBe(20200);
+    expect(synced.nextServiceKm).toBe(20000); // stays on fixed 20,000 km milestone, NOT 20,200
   });
 
   it("sorts multiple service records chronologically and respects explicit override matching", () => {
@@ -297,7 +304,7 @@ describe("shared/service-schedule", () => {
     expect(schedule.effectiveLastServiceKm).toBe(10000);
     expect(schedule.effectiveLastServiceDate).toBe("2026-01-15");
     expect(schedule.nextService?.targetKm).toBe(20000);
-    expect(schedule.nextService?.dueDate).toBe("2027-01-15");
+    expect(schedule.nextService?.dueDate).toBe("2026-01-15"); // fixed Year 2 anniversary
     expect(schedule.slots.find((s) => s.matchedRecordId === "m1")).toBeUndefined();
 
     const synced = computeSyncedVehicleFields(vehicle, records, now);
@@ -369,8 +376,9 @@ describe("shared/service-schedule", () => {
     expect(res.slots.find((s) => s.matchedRecordId === "y1")?.status).toBe("completed");
     expect(res.slots.find((s) => s.matchedRecordId === "y2")?.status).toBe("completed");
     expect(res.slots.find((s) => s.matchedRecordId === "y3")?.status).toBe("completed");
-    expect(res.nextService?.targetKm).toBe(24000);
-    expect(res.nextService?.dueDate).toBe("2026-07-04");
+    expect(res.nextService?.id).toBe("slot-4");
+    expect(res.nextService?.targetKm).toBe(60000);
+    expect(res.nextService?.dueDate).toBe("2026-07-01");
     expect(res.nextService?.status).toBe("overdue");
     expect(res.nextService?.overdueReason).toBe("date");
   });
