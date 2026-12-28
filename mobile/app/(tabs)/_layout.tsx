@@ -13,12 +13,11 @@ type TabBarProps = Parameters<
   NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
 >[0];
 
-const PILL_BG = "#FCFBF8";
+const BAR_BG = "#FCFBF8";
 const INACTIVE_INK = "#8B7E6F";
-const PILL_HEIGHT = 68;
-const DOME_SIZE = 68;
-const DOME_TOP = -16;
-const FAB_SIZE = 48;
+const BAR_CONTENT_HEIGHT = 60;
+const DOME_SIZE = 112;
+const DOME_TOP = -8;
 
 const TAB_META: Record<
   string,
@@ -30,7 +29,7 @@ const TAB_META: Record<
   profile: { label: "Profile", icon: "profile" },
 };
 
-function FloatingTabBar({
+function BottomTabBar({
   state,
   descriptors,
   emitter,
@@ -39,22 +38,20 @@ function FloatingTabBar({
   hasUnread,
 }: TabBarProps & { hasUnread: boolean }) {
   const { colors } = useTheme();
-  const bottomOffset = Math.max(insets.bottom, 10) + 6;
+  const safeBottom = Math.max(insets.bottom, 8);
 
   return (
     <View
-      pointerEvents="box-none"
-      style={[styles.outer, { paddingBottom: bottomOffset }]}
+      style={[
+        styles.bar,
+        {
+          backgroundColor: BAR_BG,
+          borderTopColor: colors.border,
+          paddingBottom: safeBottom,
+        },
+      ]}
     >
-      <View
-        style={[
-          styles.pill,
-          {
-            backgroundColor: PILL_BG,
-            borderColor: colors.border,
-          },
-        ]}
-      >
+      <View style={styles.row}>
         {state.routes.map((route, index) => {
           const meta = TAB_META[route.name];
           if (!meta) return null;
@@ -63,6 +60,7 @@ function FloatingTabBar({
           const isScan = route.name === "scan";
           const options = descriptors[route.key]?.options;
           const label = options?.title ?? meta.label;
+          const tint = isFocused ? colors.sageText : INACTIVE_INK;
 
           const onPress = () => {
             const event = emitter.emit({
@@ -83,85 +81,48 @@ function FloatingTabBar({
             });
           };
 
-          if (isScan) {
-            return (
-              <View key={route.key} style={styles.tabSlot}>
-                {/* Seamless upward curved dome behind the elevated circular Scan button */}
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.domeRing,
-                    {
-                      backgroundColor: PILL_BG,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                />
-                {/* Masks the pill's horizontal top border inside the dome chord */}
-                <View
-                  pointerEvents="none"
-                  style={[styles.domeMask, { backgroundColor: PILL_BG }]}
-                />
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={isFocused ? { selected: true } : {}}
-                  accessibilityLabel={options?.tabBarAccessibilityLabel ?? "Scan receipt"}
-                  onPress={onPress}
-                  onLongPress={onLongPress}
-                  style={({ pressed }) => [
-                    styles.scanPressable,
-                    { transform: [{ scale: pressed ? 0.94 : 1 }] },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.scanFab,
-                      {
-                        backgroundColor: colors.primary,
-                        borderColor: isFocused ? colors.primaryText : "transparent",
-                      },
-                    ]}
-                  >
-                    <TabIcon
-                      name="scan"
-                      color={colors.primaryText}
-                      focused
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.label,
-                      styles.scanLabel,
-                      {
-                        color: isFocused ? colors.sageText : colors.text,
-                        fontFamily: isFocused ? fonts.sansSemiBold : fonts.sansMedium,
-                      },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              </View>
-            );
-          }
-
-          const tint = isFocused ? colors.sageText : INACTIVE_INK;
           return (
             <Pressable
               key={route.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options?.tabBarAccessibilityLabel ?? label}
+              accessibilityLabel={
+                options?.tabBarAccessibilityLabel ?? (isScan ? "Scan receipt" : label)
+              }
               onPress={onPress}
               onLongPress={onLongPress}
               style={({ pressed }) => [
                 styles.tabSlot,
-                styles.regularPressable,
-                { opacity: pressed ? 0.72 : 1 },
+                { opacity: pressed ? 0.65 : 1 },
               ]}
             >
-              <View style={styles.regularIconWrap}>
+              {isScan ? (
+                <>
+                  {/* Gentle shallow curved bump above Scan */}
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.domeArc,
+                      {
+                        backgroundColor: BAR_BG,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  />
+                  {/* Covers the straight top hairline seamlessly inside the arch */}
+                  <View
+                    pointerEvents="none"
+                    style={[styles.domeMask, { backgroundColor: BAR_BG }]}
+                  />
+                </>
+              ) : null}
+
+              <View
+                style={[
+                  styles.iconWrap,
+                  isScan ? styles.scanIconLift : null,
+                ]}
+              >
                 <TabIcon
                   name={meta.icon}
                   color={tint}
@@ -201,7 +162,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={(props) => <FloatingTabBar {...props} hasUnread={hasUnread} />}
+      tabBar={(props) => <BottomTabBar {...props} hasUnread={hasUnread} />}
     >
       <Tabs.Screen name="index" options={{ title: "Garage" }} />
       <Tabs.Screen name="scan" options={{ title: "Scan" }} />
@@ -212,89 +173,62 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  outer: {
+  bar: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    alignItems: "center",
-    paddingHorizontal: 14,
-  },
-  pill: {
-    width: "100%",
-    maxWidth: 420,
-    height: PILL_HEIGHT,
-    borderRadius: PILL_HEIGHT / 2,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "stretch",
-    paddingHorizontal: 12,
+    borderTopWidth: StyleSheet.hairlineWidth * 1.5,
     overflow: "visible",
     shadowColor: "#2B2219",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.14,
-    shadowRadius: 22,
-    elevation: 14,
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  row: {
+    flexDirection: "row",
+    height: BAR_CONTENT_HEIGHT,
+    paddingHorizontal: 8,
+    overflow: "visible",
   },
   tabSlot: {
     flex: 1,
     alignItems: "center",
     justifyContent: "flex-end",
-    paddingBottom: 10,
+    paddingBottom: 6,
     overflow: "visible",
   },
-  regularPressable: {
-    zIndex: 2,
-  },
-  regularIconWrap: {
-    height: 26,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 3,
-  },
-  domeRing: {
+  domeArc: {
     position: "absolute",
     top: DOME_TOP,
     width: DOME_SIZE,
     height: DOME_SIZE,
     borderRadius: DOME_SIZE / 2,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth * 1.5,
     zIndex: 0,
   },
   domeMask: {
     position: "absolute",
     top: -1,
-    width: 56,
-    height: 36,
+    width: 54,
+    height: 24,
     zIndex: 1,
   },
-  scanPressable: {
-    alignItems: "center",
-    justifyContent: "flex-end",
-    zIndex: 3,
-    width: "100%",
-  },
-  scanFab: {
-    position: "absolute",
-    bottom: 18,
-    width: FAB_SIZE,
-    height: FAB_SIZE,
-    borderRadius: FAB_SIZE / 2,
-    borderWidth: 1.5,
+  iconWrap: {
+    height: 26,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#473C33",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    elevation: 8,
+    marginBottom: 2,
+    zIndex: 2,
+  },
+  scanIconLift: {
+    marginBottom: 5,
   },
   label: {
     fontSize: 10.5,
     lineHeight: 13,
     letterSpacing: 0.1,
-  },
-  scanLabel: {
-    marginTop: 3,
+    zIndex: 2,
   },
 });

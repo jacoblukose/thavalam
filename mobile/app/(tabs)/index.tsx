@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
     marginTop: -20,
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 128,
+    paddingBottom: 112,
     gap: 14,
   },
   handle: {
