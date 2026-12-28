@@ -11,6 +11,7 @@ import {
   resolveOwnershipAnchor,
   serializeScheduleOverrides,
   shouldAdvanceOdometer,
+  sortServiceRecords,
   sortServiceRecordsDesc,
 } from "../shared/service-schedule";
 
@@ -545,6 +546,45 @@ describe("shared/service-schedule", () => {
       "same-high-old",
       "same-low",
       "old",
+    ]);
+  });
+
+  it("supports alternate sort modes: added_desc, odo_desc, and cost_desc", () => {
+    const sample = [
+      { id: "old-added-last", date: "2022-07-21", odometerKm: 15018, amount: 4000, createdAt: "2026-12-28T10:45:00Z" },
+      { id: "recent-added-first", date: "2026-03-09", odometerKm: 62286, amount: 12000, createdAt: "2026-03-22T11:51:00Z" },
+      { id: "mid-big-bill", date: "2024-04-22", odometerKm: 48603, amount: 25000, createdAt: "2026-12-28T10:30:00Z" },
+      { id: "mid-tie-odo", date: "2026-03-09", odometerKm: 62286, amount: 12000, createdAt: "2026-03-22T11:52:00Z" },
+      { id: "no-ts", date: "2023-08-17", odometerKm: 38421, amount: null, createdAt: null },
+    ];
+
+    expect(sortServiceRecords(sample).map((r) => r.id)).toEqual([
+      "mid-tie-odo",
+      "recent-added-first",
+      "mid-big-bill",
+      "no-ts",
+      "old-added-last",
+    ]);
+    expect(sortServiceRecords(sample, "added_desc").map((r) => r.id)).toEqual([
+      "old-added-last",
+      "mid-big-bill",
+      "mid-tie-odo",
+      "recent-added-first",
+      "no-ts",
+    ]);
+    expect(sortServiceRecords(sample, "odo_desc").map((r) => r.id)).toEqual([
+      "mid-tie-odo",
+      "recent-added-first",
+      "mid-big-bill",
+      "no-ts",
+      "old-added-last",
+    ]);
+    expect(sortServiceRecords(sample, "cost_desc").map((r) => r.id)).toEqual([
+      "mid-big-bill",
+      "mid-tie-odo",
+      "recent-added-first",
+      "old-added-last",
+      "no-ts",
     ]);
   });
 });

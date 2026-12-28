@@ -52,7 +52,11 @@ import {
   EditDocumentDialog,
   ServiceFilePreviewDialog,
 } from "./dialogs";
-import { sortServiceRecordsDesc } from "@shared/service-schedule";
+import {
+  SERVICE_LOG_SORT_OPTIONS,
+  sortServiceRecords,
+  type ServiceLogSortMode,
+} from "@shared/service-schedule";
 
 export function formatMoney(n: number, currency = "INR") {
   try {
@@ -159,7 +163,8 @@ export function ServiceHistoryTab({
   const queryClient = useQueryClient();
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [previewRecord, setPreviewRecord] = useState<ServiceRecord | null>(null);
-  const sortedRecords = sortServiceRecordsDesc(records);
+  const [sortMode, setSortMode] = useState<ServiceLogSortMode>("date_desc");
+  const sortedRecords = sortServiceRecords(records, sortMode);
   const deleteMut = useMutation({
     mutationFn: (serviceId: string) => deleteServiceRecord(vehicleId, serviceId),
     onSuccess: () => {
@@ -185,7 +190,27 @@ export function ServiceHistoryTab({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {records.length > 1 && (
+        <div className="flex items-center justify-end gap-2">
+          <span className="text-xs text-muted-foreground">Sort by</span>
+          <Select
+            value={sortMode}
+            onValueChange={(v) => setSortMode(v as ServiceLogSortMode)}
+          >
+            <SelectTrigger className="h-8 w-[140px] rounded-xl text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SERVICE_LOG_SORT_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
           <thead>

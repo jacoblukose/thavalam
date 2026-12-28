@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -25,7 +25,12 @@ import {
   triggerSuccessHaptic,
 } from "@/components/ui";
 import { previewFileAsync } from "../../../modules/quick-look";
-import { isPeriodicServiceTitle, sortServiceRecordsDesc } from "@shared/service-schedule";
+import {
+  isPeriodicServiceTitle,
+  SERVICE_LOG_SORT_OPTIONS,
+  sortServiceRecords,
+  type ServiceLogSortMode,
+} from "@shared/service-schedule";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, formatMajorMoney, todayIsoDate } from "@/utils/format";
@@ -71,8 +76,12 @@ export function ServicesTab({
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
+  const [sortMode, setSortMode] = useState<ServiceLogSortMode>("date_desc");
 
-  const sortedRecords = useMemo(() => sortServiceRecordsDesc(records), [records]);
+  const sortedRecords = useMemo(
+    () => sortServiceRecords(records, sortMode),
+    [records, sortMode],
+  );
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["services", vehicleId] });
@@ -316,6 +325,41 @@ export function ServicesTab({
         </View>
       ) : null}
 
+      {records.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.sortRow}
+        >
+          <Text style={[styles.sortLabel, { color: colors.textMuted }]}>Sort:</Text>
+          {SERVICE_LOG_SORT_OPTIONS.map((opt) => {
+            const active = sortMode === opt.value;
+            return (
+              <Pressable
+                key={opt.value}
+                onPress={() => setSortMode(opt.value)}
+                style={[
+                  styles.sortChip,
+                  {
+                    backgroundColor: active ? colors.primary : colors.surfaceElevated,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.sortChipText,
+                    { color: active ? colors.primaryText : colors.text },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
       {sortedRecords.length === 0 ? (
         <EmptyState
           illustration="service"
@@ -483,6 +527,15 @@ export function ServicesTab({
 const styles = StyleSheet.create({
   container: { gap: 12 },
   topActions: { flexDirection: "row", gap: 8 },
+  sortRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 2 },
+  sortLabel: { fontSize: 12, fontFamily: fonts.sansMedium, marginRight: 2 },
+  sortChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  sortChipText: { fontSize: 12, fontFamily: fonts.sansMedium },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   titleWrap: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
   title: { fontSize: 16, fontFamily: fonts.sansSemiBold, flexShrink: 1 },

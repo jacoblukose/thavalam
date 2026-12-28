@@ -732,21 +732,72 @@ export function computeSyncedVehicleFields(
   };
 }
 
+export type ServiceLogSortMode =
+  | "date_desc"
+  | "added_desc"
+  | "odo_desc"
+  | "cost_desc";
+
+export const SERVICE_LOG_SORT_OPTIONS: ReadonlyArray<{
+  value: ServiceLogSortMode;
+  label: string;
+}> = [
+  { value: "date_desc", label: "Invoice date" },
+  { value: "added_desc", label: "Date added" },
+  { value: "odo_desc", label: "Odometer" },
+  { value: "cost_desc", label: "Cost" },
+];
+
+type SortableServiceRecord = {
+  date: string;
+  odometerKm: number;
+  amount?: number | null;
+  createdAt?: string | Date | null;
+};
+
+function compareByInvoiceDateDesc(a: SortableServiceRecord, b: SortableServiceRecord): number {
+  const da = parseToIsoDate(a.date) ?? "";
+  const db = parseToIsoDate(b.date) ?? "";
+  if (da !== db) return db.localeCompare(da);
+  const odoDiff = (b.odometerKm || 0) - (a.odometerKm || 0);
+  if (odoDiff !== 0) return odoDiff;
+  const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+  const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+  return tb - ta;
+}
+
 /**
- * Sorts service records newest-first by service date (ISO or human format),
+ * Sorts service records using the chosen mode (defaulting to newest invoice date first).
+ */
+export function sortServiceRecords<T extends SortableServiceRecord>(
+  records: T[],
+  mode: ServiceLogSortMode = "date_desc",
+): T[] {
+  return [...records].sort((a, b) => {
+    if (mode === "added_desc") {
+      const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (ta !== tb) return tb - ta;
+      return compareByInvoiceDateDesc(a, b);
+    }
+    if (mode === "odo_desc") {
+      const odoDiff = (b.odometerKm || 0) - (a.odometerKm || 0);
+      if (odoDiff !== 0) return odoDiff;
+      return compareByInvoiceDateDesc(a, b);
+    }
+    if (mode === "cost_desc") {
+      const costDiff = (b.amount || 0) - (a.amount || 0);
+      if (costDiff !== 0) return costDiff;
+      return compareByInvoiceDateDesc(a, b);
+    }
+    return compareByInvoiceDateDesc(a, b);
+  });
+}
+
+/**
+ * Sorts service records newest-first by service/invoice date (ISO or human format),
  * breaking ties by higher odometer reading, then newer createdAt timestamp.
  */
-export function sortServiceRecordsDesc<
-  T extends { date: string; odometerKm: number; createdAt?: string | Date | null },
->(records: T[]): T[] {
-  return [...records].sort((a, b) => {
-    const da = parseToIsoDate(a.date) ?? "";
-    const db = parseToIsoDate(b.date) ?? "";
-    if (da !== db) return db.localeCompare(da);
-    const odoDiff = (b.odometerKm || 0) - (a.odometerKm || 0);
-    if (odoDiff !== 0) return odoDiff;
-    const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    return tb - ta;
-  });
+export function sortServiceRecordsDesc<T extends SortableServiceRecord>(records: T[]): T[] {
+  return sortServiceRecords(records, "date_desc");
 }
