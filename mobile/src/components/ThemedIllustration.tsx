@@ -55,7 +55,7 @@ export function ThemedIllustration({
   resizeMode?: "contain" | "cover";
   borderRadius?: number;
 }) {
-  const { isDark } = useTheme();
+  const { colors, isDark } = useTheme();
   const source = isDark ? ASSETS[name].dark : ASSETS[name].light;
 
   return (
@@ -64,7 +64,7 @@ export function ThemedIllustration({
         styles.wrap,
         {
           borderRadius,
-          backgroundColor: isDark ? "#0F1115" : "#FFFFFF",
+          backgroundColor: colors.background,
         },
         style,
       ]}

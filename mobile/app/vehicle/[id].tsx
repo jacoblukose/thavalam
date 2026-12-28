@@ -308,18 +308,15 @@ export default function VehicleDetailScreen() {
             />
           </View>
 
-          <View style={styles.statusMetaRow}>
-            <Text style={[styles.statusMetaText, { color: colors.headerSub }]}>
-              {serviceSummary.label}
-            </Text>
-            {isOwner && (sharesQuery.data?.length ?? 0) > 0 ? (
+          {isOwner && (sharesQuery.data?.length ?? 0) > 0 ? (
+            <View style={styles.statusMetaRow}>
               <Pressable onPress={() => setShareOpen(true)} hitSlop={6}>
                 <Text style={[styles.statusMetaText, { color: colors.primary }]}>
                   Shared ({sharesQuery.data!.length})
                 </Text>
               </Pressable>
-            ) : null}
-          </View>
+            </View>
+          ) : null}
         </View>
 
         {/* Rising Warm Linen Beige Sheet */}
