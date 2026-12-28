@@ -1,5 +1,5 @@
-import React from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Tabs } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchNotifications } from "@/api";
@@ -15,7 +15,11 @@ type TabBarProps = Parameters<
 
 const BAR_BG = "#FCFBF8";
 const INACTIVE_INK = "#8B7E6F";
+const SCAN_HIGHLIGHT_BG = "rgba(254, 200, 104, 0.34)";
 const BAR_CONTENT_HEIGHT = 60;
+const ROW_PADDING_X = 8;
+const BUMP_WIDTH = 120;
+const BUMP_HEIGHT = 16;
 const BUMP_SOURCE = require("../../assets/tab-bump.png");
 
 const TAB_META: Record<
@@ -38,6 +42,47 @@ function BottomTabBar({
 }: TabBarProps & { hasUnread: boolean }) {
   const { colors } = useTheme();
   const safeBottom = Math.max(insets.bottom, 8);
+  const visibleRoutes = state.routes.filter((r) => Boolean(TAB_META[r.name]));
+  const defaultScanIndex = Math.max(
+    0,
+    visibleRoutes.findIndex((r) => r.name === "scan"),
+  );
+
+  // Default bump stays on Scan initially; once any tab is selected or navigated to, the bump moves to it exclusively.
+  const [bumpIndex, setBumpIndex] = useState<number>(defaultScanIndex);
+  const [rowWidth, setRowWidth] = useState<number>(0);
+  const bumpX = useRef(new Animated.Value(0)).current;
+  const hasPositionedRef = useRef(false);
+  const prevStateIndexRef = useRef(state.index);
+
+  useEffect(() => {
+    if (prevStateIndexRef.current !== state.index) {
+      prevStateIndexRef.current = state.index;
+      const activeRoute = state.routes[state.index];
+      const nextVisible = visibleRoutes.findIndex((r) => r.key === activeRoute?.key);
+      if (nextVisible >= 0) setBumpIndex(nextVisible);
+    }
+  }, [state.index, state.routes, visibleRoutes]);
+
+  useEffect(() => {
+    if (rowWidth <= 0 || visibleRoutes.length === 0) return;
+    const innerWidth = Math.max(0, rowWidth - ROW_PADDING_X * 2);
+    const slotWidth = innerWidth / visibleRoutes.length;
+    const targetX = ROW_PADDING_X + slotWidth * (bumpIndex + 0.5) - BUMP_WIDTH / 2;
+
+    if (!hasPositionedRef.current) {
+      hasPositionedRef.current = true;
+      bumpX.setValue(targetX);
+    } else {
+      Animated.spring(bumpX, {
+        toValue: targetX,
+        damping: 20,
+        stiffness: 220,
+        mass: 0.85,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [bumpIndex, bumpX, rowWidth, visibleRoutes.length]);
 
   return (
     <View
@@ -49,24 +94,41 @@ function BottomTabBar({
         },
       ]}
     >
-      {/* Continuous top hairline (gracefully replaced over Scan by the smooth wave bump) */}
+      {/* Continuous top hairline (gracefully replaced above the bumped tab by the smooth rounded wave) */}
       <View
         pointerEvents="none"
         style={[styles.topHairline, { backgroundColor: colors.border }]}
       />
 
-      <View style={styles.row}>
-        {state.routes.map((route, index) => {
-          const meta = TAB_META[route.name];
-          if (!meta) return null;
+      {/* Single smooth rounded bump that glides from Scan (default) to whichever tab is selected */}
+      {rowWidth > 0 ? (
+        <Animated.Image
+          source={BUMP_SOURCE}
+          pointerEvents="none"
+          resizeMode="stretch"
+          style={[
+            styles.bumpWave,
+            { transform: [{ translateX: bumpX }] },
+          ]}
+        />
+      ) : null}
 
-          const isFocused = state.index === index;
+      <View
+        style={styles.row}
+        onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}
+      >
+        {visibleRoutes.map((route, visibleIndex) => {
+          const meta = TAB_META[route.name];
+          const routeIndex = state.routes.findIndex((r) => r.key === route.key);
+          const isFocused = state.index === routeIndex;
           const isScan = route.name === "scan";
+          const isBumped = bumpIndex === visibleIndex;
           const options = descriptors[route.key]?.options;
           const label = options?.title ?? meta.label;
           const tint = isFocused ? colors.sageText : INACTIVE_INK;
 
           const onPress = () => {
+            setBumpIndex(visibleIndex);
             const event = emitter.emit({
               type: "tabPress",
               target: route.key,
@@ -100,19 +162,11 @@ function BottomTabBar({
                 { opacity: pressed ? 0.65 : 1 },
               ]}
             >
-              {isScan ? (
-                <Image
-                  source={BUMP_SOURCE}
-                  pointerEvents="none"
-                  resizeMode="stretch"
-                  style={styles.bumpWave}
-                />
-              ) : null}
-
               <View
                 style={[
                   styles.iconWrap,
-                  isScan ? styles.scanIconLift : null,
+                  isScan ? styles.scanHighlight : null,
+                  isBumped ? styles.iconLift : null,
                 ]}
               >
                 <TabIcon
@@ -185,11 +239,20 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth * 2,
     zIndex: 0,
   },
+  bumpWave: {
+    position: "absolute",
+    top: -14.33,
+    left: 0,
+    width: BUMP_WIDTH,
+    height: BUMP_HEIGHT,
+    zIndex: 1,
+  },
   row: {
     flexDirection: "row",
     height: BAR_CONTENT_HEIGHT,
-    paddingHorizontal: 8,
+    paddingHorizontal: ROW_PADDING_X,
     overflow: "visible",
+    zIndex: 2,
   },
   tabSlot: {
     flex: 1,
@@ -198,27 +261,23 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
     overflow: "visible",
   },
-  bumpWave: {
-    position: "absolute",
-    top: -10.5,
-    width: 120,
-    height: 12,
-    zIndex: 1,
-  },
   iconWrap: {
+    width: 38,
     height: 26,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 2,
-    zIndex: 2,
   },
-  scanIconLift: {
-    marginBottom: 4,
+  scanHighlight: {
+    backgroundColor: SCAN_HIGHLIGHT_BG,
+  },
+  iconLift: {
+    marginBottom: 5,
   },
   label: {
     fontSize: 10.5,
     lineHeight: 13,
     letterSpacing: 0.1,
-    zIndex: 2,
   },
 });

@@ -76,7 +76,7 @@ export function VehicleCard({
             ) : null}
           </View>
           <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
-            {vehicle.model} · {vehicle.year}
+            {vehicle.model}
           </Text>
         </View>
 

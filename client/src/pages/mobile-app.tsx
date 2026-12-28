@@ -165,6 +165,7 @@ function km(n: number) {
 
 export default function MobileAppPage() {
   const [screen, setScreen] = useState<PhoneScreen>("garage");
+  const [bumpTab, setBumpTab] = useState<"garage" | "scan" | "alerts" | "profile">("scan");
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [miniTab, setMiniTab] = useState<VehicleMiniTab>("service");
   const [alerts, setAlerts] = useState(INITIAL_ALERTS);
@@ -569,7 +570,7 @@ export default function MobileAppPage() {
                                       {v.nickname}
                                     </div>
                                     <div className="truncate text-[10.5px]" style={{ color: P.inkSec }}>
-                                      {v.model} · {v.year}
+                                      {v.model}
                                     </div>
                                   </div>
                                   <div className="text-right">
@@ -1094,99 +1095,83 @@ export default function MobileAppPage() {
                 </AnimatePresence>
               </div>
 
-              {/* Full-width docked bottom tab bar with gentle Scan bump */}
+              {/* Full-width docked bottom tab bar with rounded sliding bump (default on Scan) */}
               <div
-                className="relative z-20 shrink-0 border-t px-2 pb-2 pt-0 shadow-[0_-2px_10px_rgba(43,34,25,0.05)]"
+                className="relative z-20 shrink-0 border-t px-2 pb-2 pt-0 shadow-[0_-2px_10px_rgba(43,34,25,0.04)]"
                 style={{ backgroundColor: "#FCFBF8", borderColor: P.line }}
               >
                 <div className="flex h-[56px] items-stretch">
-                  <button
-                    type="button"
-                    onClick={() => setScreen("garage")}
-                    className="relative z-10 flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-[10px] transition-opacity hover:opacity-75 cursor-pointer"
-                    style={{
-                      color: screen === "garage" || screen === "vehicle" ? P.sageText : P.inkMute,
-                      fontWeight: screen === "garage" || screen === "vehicle" ? 600 : 500,
-                    }}
-                  >
-                    <span className="grid h-6 place-items-center">
-                      <Home className="size-[19px]" strokeWidth={1.5} />
-                    </span>
-                    <span className="leading-[13px]">Garage</span>
-                  </button>
+                  {(
+                    [
+                      { key: "garage", label: "Garage", icon: Home },
+                      { key: "scan", label: "Scan", icon: ScanLine },
+                      { key: "alerts", label: "Alerts", icon: Bell },
+                      { key: "profile", label: "Profile", icon: User },
+                    ] as const
+                  ).map((tab) => {
+                    const IconComp = tab.icon;
+                    const isActive =
+                      tab.key === "garage"
+                        ? screen === "garage" || screen === "vehicle"
+                        : screen === tab.key;
+                    const isScan = tab.key === "scan";
+                    const isBumped = bumpTab === tab.key;
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSavedNotice(false);
-                      setScreen("scan");
-                    }}
-                    aria-label="Scan receipt"
-                    className="relative flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-[10px] transition-opacity hover:opacity-75 cursor-pointer"
-                    style={{
-                      color: screen === "scan" ? P.sageText : P.inkMute,
-                      fontWeight: screen === "scan" ? 600 : 500,
-                    }}
-                  >
-                    {/* Smooth tangent-continuous cosine bump merging into top hairline */}
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 120 12"
-                      className="pointer-events-none absolute -top-[11px] left-1/2 h-[12px] w-[120px] -translate-x-1/2"
-                      preserveAspectRatio="none"
-                    >
-                      <path
-                        d="M0 10.67 C24 10.67 36 2.67 60 2.67 C84 2.67 96 10.67 120 10.67 L120 12 L0 12 Z"
-                        fill="#FCFBF8"
-                      />
-                      <path
-                        d="M0 10.67 C24 10.67 36 2.67 60 2.67 C84 2.67 96 10.67 120 10.67"
-                        fill="none"
-                        stroke={P.line}
-                        strokeWidth="1"
-                      />
-                    </svg>
-                    <span className="relative z-10 mb-[2px] grid h-6 place-items-center">
-                      <ScanLine className="size-[19px]" strokeWidth={1.5} />
-                    </span>
-                    <span className="relative z-10 leading-[13px]">Scan</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setScreen("alerts")}
-                    className="relative z-10 flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-[10px] transition-opacity hover:opacity-75 cursor-pointer"
-                    style={{
-                      color: screen === "alerts" ? P.sageText : P.inkMute,
-                      fontWeight: screen === "alerts" ? 600 : 500,
-                    }}
-                  >
-                    <span className="relative grid h-6 place-items-center">
-                      <Bell className="size-[19px]" strokeWidth={1.5} />
-                      {alerts.length > 0 && (
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => {
+                          setBumpTab(tab.key);
+                          if (tab.key === "scan") setSavedNotice(false);
+                          setScreen(tab.key);
+                        }}
+                        aria-label={isScan ? "Scan receipt" : tab.label}
+                        className="relative flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-[10px] transition-opacity hover:opacity-75 cursor-pointer"
+                        style={{
+                          color: isActive ? P.sageText : P.inkMute,
+                          fontWeight: isActive ? 600 : 500,
+                        }}
+                      >
+                        {isBumped && (
+                          <motion.svg
+                            layoutId="phoneTabBump"
+                            transition={{ type: "spring", stiffness: 280, damping: 24 }}
+                            aria-hidden="true"
+                            viewBox="0 0 120 16"
+                            className="pointer-events-none absolute -top-[15px] left-1/2 h-[16px] w-[120px] -translate-x-1/2"
+                            preserveAspectRatio="none"
+                          >
+                            <path
+                              d="M0 14.33 C22 14.33 34 3.0 60 3.0 C86 3.0 98 14.33 120 14.33 L120 16 L0 16 Z"
+                              fill="#FCFBF8"
+                            />
+                            <path
+                              d="M0 14.33 C22 14.33 34 3.0 60 3.0 C86 3.0 98 14.33 120 14.33"
+                              fill="none"
+                              stroke={P.line}
+                              strokeWidth="1"
+                            />
+                          </motion.svg>
+                        )}
                         <span
-                          className="absolute right-0 top-0.5 size-1.5 rounded-full"
-                          style={{ backgroundColor: P.expiryText }}
-                        />
-                      )}
-                    </span>
-                    <span className="leading-[13px]">Alerts</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setScreen("profile")}
-                    className="relative z-10 flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-[10px] transition-opacity hover:opacity-75 cursor-pointer"
-                    style={{
-                      color: screen === "profile" ? P.sageText : P.inkMute,
-                      fontWeight: screen === "profile" ? 600 : 500,
-                    }}
-                  >
-                    <span className="grid h-6 place-items-center">
-                      <User className="size-[19px]" strokeWidth={1.5} />
-                    </span>
-                    <span className="leading-[13px]">Profile</span>
-                  </button>
+                          className={`relative z-10 grid h-[26px] w-[38px] place-items-center rounded-full transition-all ${
+                            isBumped ? "mb-[3px]" : ""
+                          }`}
+                          style={isScan ? { backgroundColor: "rgba(254, 200, 104, 0.34)" } : undefined}
+                        >
+                          <IconComp className="size-[19px]" strokeWidth={1.5} />
+                          {tab.key === "alerts" && alerts.length > 0 && (
+                            <span
+                              className="absolute right-1.5 top-0.5 size-1.5 rounded-full"
+                              style={{ backgroundColor: P.expiryText }}
+                            />
+                          )}
+                        </span>
+                        <span className="relative z-10 leading-[13px]">{tab.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="mx-auto mt-1 h-1 w-28 rounded-full bg-[#473C33]/20" />
               </div>
