@@ -11,6 +11,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { updateVehicle } from "@/lib/api";
 import type { ServiceRecord, Vehicle } from "@shared/schema";
 import {
@@ -77,6 +84,8 @@ export function ServiceScheduleTab({
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
   const [skipped, setSkipped] = useState(false);
+  // "__auto__" -> undefined (auto-match), "__none__" -> null (unlinked), else record ID
+  const [linkedChoice, setLinkedChoice] = useState<string>("__auto__");
 
   const saveMut = useMutation({
     mutationFn: (nextOverrides: ServiceScheduleOverride[]) =>
@@ -98,6 +107,13 @@ export function ServiceScheduleTab({
     setDueDate(slot.dueDate);
     setNotes(slot.notes);
     setSkipped(slot.skipped);
+    setLinkedChoice(
+      slot.linkedRecordOverride === null
+        ? "__none__"
+        : typeof slot.linkedRecordOverride === "string"
+          ? slot.linkedRecordOverride
+          : "__auto__",
+    );
   }
 
   function openAddExtra() {
@@ -108,12 +124,19 @@ export function ServiceScheduleTab({
     setDueDate(schedule.nextService?.dueDate ?? new Date().toISOString().slice(0, 10));
     setNotes("");
     setSkipped(false);
+    setLinkedChoice("__auto__");
   }
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
     const current = parseScheduleOverrides(vehicle.serviceScheduleOverrides);
     const parsedKm = Math.max(0, parseInt(targetKm, 10) || 0);
+    const linkedRecordId =
+      linkedChoice === "__auto__"
+        ? undefined
+        : linkedChoice === "__none__"
+          ? null
+          : linkedChoice;
 
     if (addingExtra) {
       const id = `custom-${Date.now().toString(36)}`;
@@ -127,6 +150,7 @@ export function ServiceScheduleTab({
           notes: notes.trim() || undefined,
           skipped,
           isExtra: true,
+          ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
         },
       ]);
       return;
@@ -142,6 +166,7 @@ export function ServiceScheduleTab({
       dueDate: dueDate || undefined,
       notes: notes.trim() || undefined,
       skipped,
+      ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
     };
     saveMut.mutate([...filtered, nextEntry]);
   }
@@ -349,6 +374,27 @@ export function ServiceScheduleTab({
                 className="rounded-xl"
               />
             </div>
+
+            {records.length > 0 && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="sched-link">Linked service record</Label>
+                <Select value={linkedChoice} onValueChange={setLinkedChoice}>
+                  <SelectTrigger id="sched-link" className="rounded-xl text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__auto__">Auto-match by odometer</SelectItem>
+                    <SelectItem value="__none__">None (leave unmatched)</SelectItem>
+                    {records.map((r) => (
+                      <SelectItem key={r.id} value={r.id}>
+                        {r.title} · {r.date} · {km(r.odometerKm)}
+                        {r.resetsInterval === false ? " (Misc)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {!addingExtra && (
               <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">

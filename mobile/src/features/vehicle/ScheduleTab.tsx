@@ -55,6 +55,8 @@ export function ScheduleTab({
   const [dueDate, setDueDate] = useState(todayIsoDate());
   const [notes, setNotes] = useState("");
   const [skipMode, setSkipMode] = useState<"active" | "skipped">("active");
+  // "__auto__" -> undefined (auto-match), "__none__" -> null (unlinked), else record ID
+  const [linkedChoice, setLinkedChoice] = useState<string>("__auto__");
   const [error, setError] = useState<string | null>(null);
 
   const saveMut = useMutation({
@@ -83,6 +85,13 @@ export function ScheduleTab({
     setDueDate(slot.dueDate);
     setNotes(slot.notes);
     setSkipMode(slot.skipped ? "skipped" : "active");
+    setLinkedChoice(
+      slot.linkedRecordOverride === null
+        ? "__none__"
+        : typeof slot.linkedRecordOverride === "string"
+          ? slot.linkedRecordOverride
+          : "__auto__",
+    );
   };
 
   const openAddExtra = () => {
@@ -94,6 +103,7 @@ export function ScheduleTab({
     setDueDate(schedule.nextService?.dueDate ?? todayIsoDate());
     setNotes("");
     setSkipMode("active");
+    setLinkedChoice("__auto__");
   };
 
   const handleSave = () => {
@@ -104,6 +114,12 @@ export function ScheduleTab({
     setError(null);
     const current = parseScheduleOverrides(vehicle.serviceScheduleOverrides);
     const parsedKm = Math.max(0, parseInt(targetKm, 10) || 0);
+    const linkedRecordId =
+      linkedChoice === "__auto__"
+        ? undefined
+        : linkedChoice === "__none__"
+          ? null
+          : linkedChoice;
 
     if (addingExtra) {
       saveMut.mutate([
@@ -116,6 +132,7 @@ export function ScheduleTab({
           notes: notes.trim() || undefined,
           skipped: skipMode === "skipped",
           isExtra: true,
+          ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
         },
       ]);
       return;
@@ -133,6 +150,7 @@ export function ScheduleTab({
         dueDate: dueDate || undefined,
         notes: notes.trim() || undefined,
         skipped: skipMode === "skipped",
+        ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
       },
     ]);
   };
@@ -295,6 +313,67 @@ export function ScheduleTab({
           onChangeText={setNotes}
           placeholder="Optional checklist or parts note"
         />
+        {records.length > 0 ? (
+          <View style={styles.linkSection}>
+            <Text style={[styles.linkLabel, { color: colors.textMuted }]}>
+              Linked service record
+            </Text>
+            <View style={styles.linkList}>
+              {[
+                { id: "__auto__", title: "Auto-match by odometer", meta: "Default ±60% interval window" },
+                { id: "__none__", title: "None (leave unmatched)", meta: "Do not auto-link any bill" },
+                ...records.map((r) => ({
+                  id: r.id,
+                  title: `${r.title}${r.resetsInterval === false ? " (Misc)" : ""}`,
+                  meta: `${r.date} · ${formatKm(r.odometerKm)}`,
+                })),
+              ].map((opt) => {
+                const selected = linkedChoice === opt.id;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => {
+                      triggerLightHaptic();
+                      setLinkedChoice(opt.id);
+                    }}
+                    style={[
+                      styles.linkOption,
+                      {
+                        borderColor: selected ? colors.sageText : colors.border,
+                        backgroundColor: selected ? colors.sageSoft : colors.background,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.radioOuter,
+                        { borderColor: selected ? colors.sageText : colors.borderStrong },
+                      ]}
+                    >
+                      {selected ? (
+                        <View style={[styles.radioInner, { backgroundColor: colors.sageText }]} />
+                      ) : null}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.linkOptTitle,
+                          { color: selected ? colors.sageText : colors.text },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {opt.title}
+                      </Text>
+                      <Text style={[styles.linkOptMeta, { color: colors.textMuted }]}>
+                        {opt.meta}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
         {!addingExtra ? (
           <ChipSelector
             label="Interval status"
@@ -377,5 +456,46 @@ const styles = StyleSheet.create({
   noteText: {
     fontSize: 11,
     fontFamily: fonts.sans,
+  },
+  linkSection: {
+    gap: 6,
+  },
+  linkLabel: {
+    fontSize: 12,
+    fontFamily: fonts.sansMedium,
+  },
+  linkList: {
+    gap: 6,
+  },
+  linkOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth * 1.4,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  radioOuter: {
+    width: 16,
+    height: 16,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioInner: {
+    width: 8,
+    height: 8,
+    borderRadius: 999,
+  },
+  linkOptTitle: {
+    fontSize: 12.5,
+    fontFamily: fonts.sansMedium,
+  },
+  linkOptMeta: {
+    fontSize: 10.5,
+    fontFamily: fonts.mono,
+    ...tabularNums,
   },
 });

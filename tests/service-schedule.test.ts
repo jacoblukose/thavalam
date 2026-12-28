@@ -283,4 +283,43 @@ describe("shared/service-schedule", () => {
     expect(synced.lastServiceDate).toBe("2026-01-15");
     expect(synced.nextServiceKm).toBe(20000);
   });
+
+  it("supports explicit linkedRecordId force-link and explicit null unlink overrides", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const parsed = parseScheduleOverrides([
+      { id: "slot-4", linkedRecordId: null },
+      { id: "slot-6", linkedRecordId: "  rec-90k  " },
+    ]);
+    expect(parsed).toEqual([
+      { id: "slot-4", linkedRecordId: null },
+      { id: "slot-6", linkedRecordId: "rec-90k" },
+    ]);
+
+    const res = buildServiceSchedule(
+      {
+        year: "2022",
+        purchaseDate: "2022-01-01",
+        odoKm: 68000,
+        lastServiceKm: 62286,
+        lastServiceDate: "2026-03-10",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+        serviceScheduleOverrides: [
+          { id: "slot-4", linkedRecordId: null },
+          { id: "slot-6", linkedRecordId: "rec-90k" },
+        ],
+      },
+      [
+        { id: "rec-90k", title: "Paid Service 90k km/6th year", date: "09 Mar 2026", odometerKm: 62286, resetsInterval: true },
+        { id: "rec-align", title: "Wheel Alignment", date: "09 Mar 2026", odometerKm: 62286, resetsInterval: false },
+      ],
+      now,
+    );
+
+    expect(res.slots.find((s) => s.id === "slot-4")?.matchedRecordId).toBeNull();
+    expect(res.slots.find((s) => s.id === "slot-4")?.isCustom).toBe(true);
+    expect(res.slots.find((s) => s.id === "slot-6")?.status).toBe("completed");
+    expect(res.slots.find((s) => s.id === "slot-6")?.matchedRecordId).toBe("rec-90k");
+    expect(res.slots.find((s) => s.id === "slot-6")?.isCustom).toBe(true);
+  });
 });
