@@ -16,7 +16,7 @@ type TabBarProps = Parameters<
 const BAR_BG = "#FCFBF8";
 const INACTIVE_INK = "#8B7E6F";
 const SCAN_HIGHLIGHT_BG = "rgba(254, 200, 104, 0.34)";
-const BAR_CONTENT_HEIGHT = 60;
+const BAR_CONTENT_HEIGHT = 54;
 const ROW_PADDING_X = 8;
 const BUMP_WIDTH = 120;
 const BUMP_HEIGHT = 16;
@@ -41,7 +41,7 @@ function BottomTabBar({
   hasUnread,
 }: TabBarProps & { hasUnread: boolean }) {
   const { colors } = useTheme();
-  const safeBottom = Math.max(insets.bottom, 8);
+  const safeBottom = Math.max(insets.bottom - 12, 6);
   const visibleRoutes = state.routes.filter((r) => Boolean(TAB_META[r.name]));
   const defaultScanIndex = Math.max(
     0,
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "flex-end",
-    paddingBottom: 6,
+    paddingBottom: 3,
     overflow: "visible",
   },
   iconWrap: {

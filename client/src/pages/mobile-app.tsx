@@ -12,10 +12,10 @@ import {
   ChevronRight,
   FileText,
   Fuel,
-  Home,
   ScanLine,
   ShieldCheck,
   User,
+  Warehouse,
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -443,15 +443,15 @@ export default function MobileAppPage() {
                         style={{ backgroundColor: P.headerBg, color: P.headerInk }}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <Logo className="size-4.5 text-white" />
-                            <div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <Logo className="size-5.5 text-white" />
                               <div className="text-[16px] font-medium leading-tight tracking-tight">
                                 Pocket Garage
                               </div>
-                              <div className="pg-num text-[9.5px]" style={{ color: P.headerSub }}>
-                                {vehicles.length} rides · {km(totalKm)} total
-                              </div>
+                            </div>
+                            <div className="pg-num mt-0.5 text-[9.5px]" style={{ color: P.headerSub }}>
+                              {vehicles.length} rides · {km(totalKm)} total
                             </div>
                           </div>
                           <button
@@ -1097,13 +1097,13 @@ export default function MobileAppPage() {
 
               {/* Full-width docked bottom tab bar with rounded sliding bump (default on Scan) */}
               <div
-                className="relative z-20 shrink-0 border-t px-2 pb-2 pt-0 shadow-[0_-2px_10px_rgba(43,34,25,0.04)]"
+                className="relative z-20 shrink-0 border-t px-2 pb-1.5 pt-0 shadow-[0_-2px_10px_rgba(43,34,25,0.04)]"
                 style={{ backgroundColor: "#FCFBF8", borderColor: P.line }}
               >
-                <div className="flex h-[56px] items-stretch">
+                <div className="flex h-[52px] items-stretch">
                   {(
                     [
-                      { key: "garage", label: "Garage", icon: Home },
+                      { key: "garage", label: "Garage", icon: Warehouse },
                       { key: "scan", label: "Scan", icon: ScanLine },
                       { key: "alerts", label: "Alerts", icon: Bell },
                       { key: "profile", label: "Profile", icon: User },

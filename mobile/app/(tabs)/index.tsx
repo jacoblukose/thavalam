@@ -85,11 +85,13 @@ export default function GarageScreen() {
         <View style={[styles.headerBand, { paddingTop: insets.top + 12 }]}>
           <View style={styles.topRow}>
             <View style={styles.brandGroup}>
-              <LogoMark size={20} color={colors.headerInk} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.brandName, { color: colors.headerInk }]} numberOfLines={1}>
-                  Pocket Garage
-                </Text>
+                <View style={styles.brandTitleRow}>
+                  <LogoMark size={24} color={colors.headerInk} />
+                  <Text style={[styles.brandName, { color: colors.headerInk }]} numberOfLines={1}>
+                    Pocket Garage
+                  </Text>
+                </View>
                 <Text style={[styles.brandSub, { color: colors.headerSub }]} numberOfLines={1}>
                   {vehicles.length} {vehicles.length === 1 ? "ride" : "rides"} · {formatKm(totalKm)} total
                 </Text>
@@ -227,8 +229,12 @@ const styles = StyleSheet.create({
   brandGroup: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
     flex: 1,
+  },
+  brandTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   brandName: {
     fontSize: 19,
