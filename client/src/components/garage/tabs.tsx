@@ -495,7 +495,10 @@ export function FuelTab({
   };
   const [form, setForm] = useState<FuelFormRow>(emptyForm);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["fuelLogs", vehicleId] });
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["fuelLogs", vehicleId] });
+    void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+  };
   const createMut = useMutation({
     mutationFn: (data: Parameters<typeof createFuelLog>[1]) => createFuelLog(vehicleId, data),
     onSuccess: () => {

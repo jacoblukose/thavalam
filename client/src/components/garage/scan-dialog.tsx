@@ -31,6 +31,7 @@ import {
   createFuelLog,
   createServiceRecord,
   parseReceiptEntry,
+  updateVehicle,
 } from "@/lib/api";
 import {
   buildAutoFillSummary,
@@ -41,6 +42,7 @@ import {
   type ParseCategory,
   type ParsedDocumentFields,
   type ParsedFuelFields,
+  type ParsedOdometerFields,
   type ParsedServiceFields,
 } from "@/lib/receipt-scan";
 import type { Vehicle } from "@shared/schema";
@@ -50,6 +52,7 @@ const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
   { value: "fuel", label: "Fuel" },
   { value: "insurance", label: "Insurance" },
   { value: "pollution", label: "PUC" },
+  { value: "odometer", label: "Odometer" },
 ];
 
 export function ReceiptAutoFillBanner({ info }: { info: AutoFillSummary | null }) {
@@ -102,6 +105,11 @@ type DocumentDraft = {
   notes: string;
 };
 
+type OdometerDraft = {
+  odoKm: string;
+  notes: string;
+};
+
 export function ScanReceiptDialog({
   open,
   onOpenChange,
@@ -150,6 +158,10 @@ export function ScanReceiptDialog({
     type: "insurance",
     label: "",
     expiryDate: todayIsoDate(),
+    notes: "",
+  });
+  const [odometerDraft, setOdometerDraft] = useState<OdometerDraft>({
+    odoKm: "",
     notes: "",
   });
 
@@ -206,6 +218,12 @@ export function ScanReceiptDialog({
           station: f.station ?? "",
           notes: f.notes ?? "",
         });
+      } else if (category === "odometer") {
+        const f = result.fields as ParsedOdometerFields;
+        setOdometerDraft({
+          odoKm: f.odoKm != null ? String(f.odoKm) : "",
+          notes: f.notes ?? "",
+        });
       } else {
         const f = result.fields as ParsedDocumentFields;
         setDocDraft({
@@ -230,6 +248,16 @@ export function ScanReceiptDialog({
     mutationFn: async () => {
       if (!activeVehicle) throw new Error("Choose a vehicle first.");
 
+      if (category === "odometer") {
+        const nextOdo = parseInt(odometerDraft.odoKm.replace(/,/g, "").trim(), 10);
+        if (!Number.isFinite(nextOdo) || nextOdo <= 0) {
+          throw new Error("Enter a valid odometer reading in km.");
+        }
+        await updateVehicle(activeVehicle.id, { odoKm: nextOdo });
+        await queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+        return { vehicleId: activeVehicle.id, tab: "history" as const };
+      }
+
       if (category === "service") {
         await createServiceRecord(activeVehicle.id, {
           title: serviceDraft.title.trim() || "Workshop Service",
@@ -242,7 +270,10 @@ export function ScanReceiptDialog({
             .map((s) => s.trim())
             .filter(Boolean),
         });
-        await queryClient.invalidateQueries({ queryKey: ["serviceRecords", activeVehicle.id] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["serviceRecords", activeVehicle.id] }),
+          queryClient.invalidateQueries({ queryKey: ["vehicles"] }),
+        ]);
         return { vehicleId: activeVehicle.id, tab: "history" as const };
       }
 
@@ -257,7 +288,10 @@ export function ScanReceiptDialog({
           station: fuelDraft.station.trim() || null,
           notes: fuelDraft.notes.trim() || null,
         });
-        await queryClient.invalidateQueries({ queryKey: ["fuelLogs", activeVehicle.id] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["fuelLogs", activeVehicle.id] }),
+          queryClient.invalidateQueries({ queryKey: ["vehicles"] }),
+        ]);
         return { vehicleId: activeVehicle.id, tab: "fuel" as const };
       }
 
@@ -296,7 +330,7 @@ export function ScanReceiptDialog({
             Scan receipt or document
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Upload a service bill, fuel slip, insurance policy, or PUC certificate to auto-fill the entry.
+            Upload a service bill, fuel slip, insurance policy, PUC certificate, or odometer photo to auto-fill the entry.
           </DialogDescription>
         </DialogHeader>
 
@@ -662,6 +696,40 @@ export function ScanReceiptDialog({
                 </>
               )}
 
+              {category === "odometer" && (
+                <>
+                  <div className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    Current odometer:{" "}
+                    <span className="pg-num font-medium text-foreground">
+                      {(activeVehicle?.odoKm ?? 0).toLocaleString("en-IN")} km
+                    </span>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="scan-odo-km">Detected odometer (km)</Label>
+                    <Input
+                      id="scan-odo-km"
+                      type="number"
+                      min={1}
+                      value={odometerDraft.odoKm}
+                      onChange={(e) => setOdometerDraft((p) => ({ ...p, odoKm: e.target.value }))}
+                      placeholder="e.g. 15420"
+                      className="rounded-xl"
+                      required
+                    />
+                  </div>
+                  {odometerDraft.odoKm &&
+                    parseInt(odometerDraft.odoKm, 10) > 0 &&
+                    parseInt(odometerDraft.odoKm, 10) < (activeVehicle?.odoKm ?? 0) && (
+                      <p className="text-xs text-destructive">
+                        This reading is lower than your current odometer ({(activeVehicle?.odoKm ?? 0).toLocaleString("en-IN")} km). Double-check before saving.
+                      </p>
+                    )}
+                  {odometerDraft.notes && (
+                    <p className="text-xs text-muted-foreground">{odometerDraft.notes}</p>
+                  )}
+                </>
+              )}
+
               <Button
                 type="submit"
                 className="mt-1 h-11 w-full rounded-full bg-primary text-primary-foreground cursor-pointer"
@@ -672,7 +740,9 @@ export function ScanReceiptDialog({
                 ) : (
                   <Check className="mr-2 size-4" strokeWidth={2} />
                 )}
-                Save to {activeVehicle?.nickname ?? "vehicle"}
+                {category === "odometer"
+                  ? `Update odometer${activeVehicle ? ` · ${activeVehicle.nickname}` : ""}`
+                  : `Save to ${activeVehicle?.nickname ?? "vehicle"}`}
               </Button>
             </form>
           )}

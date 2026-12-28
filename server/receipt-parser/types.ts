@@ -1,10 +1,11 @@
-export type ParseCategory = "fuel" | "service" | "insurance" | "pollution";
+export type ParseCategory = "fuel" | "service" | "insurance" | "pollution" | "odometer";
 
 export const SUPPORTED_PARSE_CATEGORIES: readonly ParseCategory[] = [
   "fuel",
   "service",
   "insurance",
   "pollution",
+  "odometer",
 ];
 
 export const RECEIPT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB max upload (images compressed on-device first)
@@ -40,11 +41,17 @@ export interface ParsedDocumentFields {
   notes: string | null;      // insurer/test-center summary, coverage, pass status, etc.
 }
 
+export interface ParsedOdometerFields {
+  odoKm: number | null; // integer km read from main odometer
+  notes: string | null;
+}
+
 export interface ParseFieldsByCategory {
   fuel: ParsedFuelFields;
   service: ParsedServiceFields;
   insurance: ParsedDocumentFields;
   pollution: ParsedDocumentFields;
+  odometer: ParsedOdometerFields;
 }
 
 export interface ParseEntryResult<C extends ParseCategory = ParseCategory> {

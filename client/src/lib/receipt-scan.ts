@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 
-export type ParseCategory = "fuel" | "service" | "insurance" | "pollution";
+export type ParseCategory = "fuel" | "service" | "insurance" | "pollution" | "odometer";
 
 export const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
 const SKIP_COMPRESSION_BYTES = 2 * 1024 * 1024;
@@ -39,11 +39,17 @@ export interface ParsedDocumentFields {
   notes: string | null;
 }
 
+export interface ParsedOdometerFields {
+  odoKm: number | null;
+  notes: string | null;
+}
+
 export interface ParseFieldsByCategory {
   fuel: ParsedFuelFields;
   service: ParsedServiceFields;
   insurance: ParsedDocumentFields;
   pollution: ParsedDocumentFields;
+  odometer: ParsedOdometerFields;
 }
 
 export interface ParseEntryResult<C extends ParseCategory = ParseCategory> {
@@ -203,6 +209,10 @@ export function buildAutoFillSummary<C extends ParseCategory>(
     if (f.odoKm != null) fields.push("odometer");
     if (f.fullTank != null) fields.push("tank status");
     if (f.station) fields.push("station");
+    if (f.notes) fields.push("notes");
+  } else if (result.category === "odometer") {
+    const f = result.fields as ParsedOdometerFields;
+    if (f.odoKm != null) fields.push("odometer");
     if (f.notes) fields.push("notes");
   } else {
     const f = result.fields as ParsedDocumentFields;

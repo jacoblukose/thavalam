@@ -67,7 +67,11 @@ export function FuelTab({
   const [scanning, setScanning] = useState(false);
   const [autoFillInfo, setAutoFillInfo] = useState<AutoFillSummary | null>(null);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["fuelLogs", vehicleId] });
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["fuelLogs", vehicleId] });
+    void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+    void queryClient.invalidateQueries({ queryKey: ["vehicle", vehicleId] });
+  };
 
   const saveMut = useMutation({
     mutationFn: async () => {

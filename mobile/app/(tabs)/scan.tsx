@@ -9,6 +9,7 @@ import {
   createServiceRecord,
   fetchVehicles,
   parseReceiptEntry,
+  updateVehicle,
 } from "@/api";
 import type {
   DocumentType,
@@ -16,6 +17,7 @@ import type {
   ParseEntryResult,
   ParsedDocumentFields,
   ParsedFuelFields,
+  ParsedOdometerFields,
   ParsedServiceFields,
   UploadFileAsset,
 } from "@/api/types";
@@ -28,6 +30,7 @@ import {
   ChipSelector,
   EmptyState,
   ErrorBanner,
+  TextField,
   triggerLightHaptic,
   triggerSuccessHaptic,
 } from "@/components/ui";
@@ -45,6 +48,7 @@ const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
   { value: "fuel", label: "Fuel" },
   { value: "insurance", label: "Insurance" },
   { value: "pollution", label: "PUC" },
+  { value: "odometer", label: "Odometer" },
 ];
 
 export default function ScanScreen() {
@@ -61,7 +65,8 @@ export default function ScanScreen() {
   const [error, setError] = useState<string | null>(null);
   const [pickedFile, setPickedFile] = useState<UploadFileAsset | null>(null);
   const [parsed, setParsed] = useState<ParseEntryResult | null>(null);
-  const [savedTab, setSavedTab] = useState<"services" | "fuel" | "docs" | null>(null);
+  const [odoInput, setOdoInput] = useState("");
+  const [savedTab, setSavedTab] = useState<"services" | "fuel" | "docs" | "odometer" | null>(null);
 
   const scanLineAnim = useRef(new Animated.Value(0)).current;
 
@@ -120,6 +125,10 @@ export default function ScanScreen() {
       setScanning(true);
       const result = await parseReceiptEntry(category, asset);
       setParsed(result);
+      if (result.category === "odometer") {
+        const f = result.fields as ParsedOdometerFields;
+        setOdoInput(f.odoKm != null ? String(f.odoKm) : "");
+      }
       triggerSuccessHaptic();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read receipt. Try a clearer photo.");
@@ -131,6 +140,18 @@ export default function ScanScreen() {
   const saveMut = useMutation({
     mutationFn: async () => {
       if (!activeVehicle || !parsed) throw new Error("Pick a vehicle and scan a receipt first.");
+      if (parsed.category === "odometer") {
+        const nextOdo = parseInt(odoInput.replace(/,/g, "").trim(), 10);
+        if (!Number.isFinite(nextOdo) || nextOdo <= 0) {
+          throw new Error("Enter a valid odometer reading in km.");
+        }
+        await updateVehicle(activeVehicle.id, { odoKm: nextOdo });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["vehicles"] }),
+          queryClient.invalidateQueries({ queryKey: ["vehicle", activeVehicle.id] }),
+        ]);
+        return "odometer" as const;
+      }
       if (parsed.category === "service") {
         const f = parsed.fields as ParsedServiceFields;
         await createServiceRecord(activeVehicle.id, {
@@ -141,7 +162,11 @@ export default function ScanScreen() {
           workshop: f.workshop || "",
           items: f.items || [],
         });
-        await queryClient.invalidateQueries({ queryKey: ["services", activeVehicle.id] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["services", activeVehicle.id] }),
+          queryClient.invalidateQueries({ queryKey: ["vehicles"] }),
+          queryClient.invalidateQueries({ queryKey: ["vehicle", activeVehicle.id] }),
+        ]);
         return "services" as const;
       }
       if (parsed.category === "fuel") {
@@ -155,7 +180,11 @@ export default function ScanScreen() {
           station: f.station || null,
           notes: f.notes || null,
         });
-        await queryClient.invalidateQueries({ queryKey: ["fuelLogs", activeVehicle.id] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["fuelLogs", activeVehicle.id] }),
+          queryClient.invalidateQueries({ queryKey: ["vehicles"] }),
+          queryClient.invalidateQueries({ queryKey: ["vehicle", activeVehicle.id] }),
+        ]);
         return "fuel" as const;
       }
       const f = parsed.fields as ParsedDocumentFields;
@@ -290,17 +319,20 @@ export default function ScanScreen() {
             <Text style={[styles.successBadge, { color: colors.success }]}>Saved to {activeVehicle.nickname}</Text>
           </View>
           <Text style={[styles.resultNote, { color: colors.textMuted }]}>
-            Your entry has been logged and your garage history is up to date.
+            {savedTab === "odometer"
+              ? "Your vehicle odometer has been updated."
+              : "Your entry has been logged and your garage history is up to date."}
           </Text>
           <Button
             label={`Open ${activeVehicle.nickname}`}
             onPress={() => {
               setParsed(null);
               setPickedFile(null);
+              const nextTab = savedTab === "odometer" ? "services" : savedTab;
               setSavedTab(null);
               router.push({
                 pathname: "/vehicle/[id]",
-                params: { id: activeVehicle.id, tab: savedTab },
+                params: { id: activeVehicle.id, tab: nextTab },
               });
             }}
           />
@@ -386,6 +418,38 @@ export default function ScanScreen() {
             );
           })() : null}
 
+          {parsed.category === "odometer" ? (() => {
+            const f = parsed.fields as ParsedOdometerFields;
+            const parsedNum = parseInt(odoInput.replace(/,/g, "").trim(), 10);
+            const currentOdo = activeVehicle?.odoKm ?? 0;
+            const isLower = Number.isFinite(parsedNum) && parsedNum > 0 && parsedNum < currentOdo;
+            return (
+              <View style={styles.rows}>
+                <SummaryRow
+                  label="Current odometer"
+                  value={formatKm(currentOdo)}
+                  colors={colors}
+                  mono
+                />
+                <TextField
+                  label="Detected odometer (km)"
+                  keyboardType="number-pad"
+                  value={odoInput}
+                  onChangeText={setOdoInput}
+                  placeholder="e.g. 15420"
+                />
+                {f.notes ? (
+                  <Text style={[styles.warnings, { color: colors.textMuted }]}>{f.notes}</Text>
+                ) : null}
+                {isLower ? (
+                  <Text style={[styles.warnings, { color: colors.expiryText }]}>
+                    This reading is lower than your current odometer ({formatKm(currentOdo)}). Double-check before saving.
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })() : null}
+
           {parsed.warnings.length > 0 ? (
             <Text style={[styles.warnings, { color: colors.textMuted }]}>
               Note: {parsed.warnings.join(" · ")}
@@ -393,7 +457,13 @@ export default function ScanScreen() {
           ) : null}
 
           <Button
-            label={activeVehicle ? `Save to ${activeVehicle.nickname}` : "Save entry"}
+            label={
+              parsed.category === "odometer"
+                ? `Update odometer${activeVehicle ? ` · ${activeVehicle.nickname}` : ""}`
+                : activeVehicle
+                  ? `Save to ${activeVehicle.nickname}`
+                  : "Save entry"
+            }
             loading={saveMut.isPending}
             onPress={() => saveMut.mutate()}
             style={{ marginTop: 4 }}

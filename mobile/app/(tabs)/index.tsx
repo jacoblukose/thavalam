@@ -171,13 +171,19 @@ export default function GarageScreen() {
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionEyebrow, { color: colors.textMuted }]}>VEHICLES</Text>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add vehicle"
               onPress={() => {
                 triggerLightHaptic();
                 setModalOpen(true);
               }}
-              hitSlop={8}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.addBtn,
+                { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 },
+              ]}
             >
-              <Text style={[styles.addLink, { color: colors.sageText }]}>+ Add</Text>
+              <Text style={[styles.addLink, { color: colors.primaryText }]}>+ Add</Text>
             </Pressable>
           </View>
 
@@ -338,9 +344,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.mono,
     letterSpacing: 0.7,
   },
+  addBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   addLink: {
-    fontSize: 12.5,
-    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    fontFamily: fonts.sansSemiBold,
   },
   list: {
     borderTopWidth: StyleSheet.hairlineWidth,

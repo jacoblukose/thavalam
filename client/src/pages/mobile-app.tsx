@@ -506,12 +506,15 @@ export default function MobileAppPage() {
                           </button>
                         )}
 
-                        <div className="mb-1 flex items-center justify-between">
+                        <div className="mb-1.5 flex items-center justify-between">
                           <span className="font-mono text-[9px] uppercase tracking-[0.08em]" style={{ color: P.inkMute }}>
                             Vehicles
                           </span>
-                          <span className="text-[11px] font-medium" style={{ color: P.sageText }}>
-                            Tap to inspect
+                          <span
+                            className="rounded-[7px] px-2.5 py-1 text-[10.5px] font-semibold"
+                            style={{ backgroundColor: P.honey, color: P.ink }}
+                          >
+                            + Add
                           </span>
                         </div>
 
