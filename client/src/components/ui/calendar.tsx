@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
@@ -24,15 +24,15 @@ function Calendar({
         months: cn("flex flex-col gap-2", defaultClassNames.months),
         month: cn("flex flex-col gap-3", defaultClassNames.month),
         nav: cn(
-          "absolute inset-x-0 top-0 flex w-full items-center justify-between",
+          "pointer-events-none absolute inset-x-0 top-0 flex w-full items-center justify-between",
           defaultClassNames.nav
         ),
         button_previous: cn(
-          "inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-background/40 text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground",
+          "pointer-events-auto inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-background/40 text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground cursor-pointer",
           defaultClassNames.button_previous
         ),
         button_next: cn(
-          "inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-background/40 text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground",
+          "pointer-events-auto inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-background/40 text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground cursor-pointer",
           defaultClassNames.button_next
         ),
         month_caption: cn(
@@ -48,11 +48,11 @@ function Calendar({
           defaultClassNames.dropdown_root
         ),
         dropdown: cn(
-          "h-7 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 cursor-pointer",
+          "absolute inset-0 z-10 h-full w-full opacity-0 cursor-pointer",
           defaultClassNames.dropdown
         ),
         caption_label: cn(
-          "text-sm font-semibold text-foreground",
+          "inline-flex h-8 select-none items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-secondary/60",
           defaultClassNames.caption_label
         ),
         weekdays: cn("flex", defaultClassNames.weekdays),
@@ -90,8 +90,13 @@ function Calendar({
           />
         ),
         Chevron: ({ className, orientation, ...props }) => {
-          const Icon = orientation === "left" ? ChevronLeftIcon : ChevronRightIcon
-          return <Icon className={cn("size-4", className)} {...props} />
+          const Icon =
+            orientation === "left"
+              ? ChevronLeftIcon
+              : orientation === "right"
+                ? ChevronRightIcon
+                : ChevronDownIcon
+          return <Icon className={cn(orientation === "down" ? "size-3.5 text-muted-foreground" : "size-4", className)} {...props} />
         },
         DayButton: CalendarDayButton,
       }}
