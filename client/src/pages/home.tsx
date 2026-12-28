@@ -139,11 +139,7 @@ export default function Home() {
             </nav>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              {user && (
-                <div className="text-white [&_button]:text-white [&_button:hover]:bg-white/15">
-                  <NotificationBell />
-                </div>
-              )}
+              {user && <NotificationBell />}
               {user ? (
                 <>
                   <Link href="/garage">
