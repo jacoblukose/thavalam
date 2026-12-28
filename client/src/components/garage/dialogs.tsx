@@ -163,7 +163,7 @@ export function AddVehicleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Add vehicle</DialogTitle>
         </DialogHeader>
@@ -179,7 +179,7 @@ export function AddVehicleDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="model">Model</Label>
               <Input
@@ -213,7 +213,7 @@ export function AddVehicleDialog({
               clearable
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="odoKm">Odometer (km)</Label>
               <Input
@@ -237,7 +237,7 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label htmlFor="lastServiceDate">Last service</Label>
               <DatePickerField
@@ -269,7 +269,7 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="location">City</Label>
               <Input
@@ -291,7 +291,7 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="fuelType">Fuel type</Label>
               <Select value={form.fuelType} onValueChange={(v) => update("fuelType", v)}>
@@ -446,7 +446,7 @@ export function EditVehicleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit vehicle</DialogTitle>
         </DialogHeader>
@@ -461,7 +461,7 @@ export function EditVehicleDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-model">Model</Label>
               <Input
@@ -493,7 +493,7 @@ export function EditVehicleDialog({
               clearable
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-odoKm">Odometer (km)</Label>
               <Input
@@ -517,7 +517,7 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-lastServiceDate">Last service</Label>
               <DatePickerField
@@ -549,7 +549,7 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-location">City</Label>
               <Input
@@ -569,7 +569,7 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-fuelType">Fuel</Label>
               <Select value={form.fuelType} onValueChange={(v) => update("fuelType", v)}>
@@ -752,7 +752,7 @@ export function AddMaintenanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Log maintenance</DialogTitle>
         </DialogHeader>
@@ -797,7 +797,7 @@ export function AddMaintenanceDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Date</Label>
               <Popover>
@@ -839,7 +839,7 @@ export function AddMaintenanceDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="svc-odo">Odometer (km)</Label>
               <Input
@@ -981,7 +981,7 @@ export function EditMaintenanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit maintenance</DialogTitle>
         </DialogHeader>
@@ -996,7 +996,7 @@ export function EditMaintenanceDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Date</Label>
               <Popover>
@@ -1035,7 +1035,7 @@ export function EditMaintenanceDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="edit-svc-odo">Odometer (km)</Label>
               <Input
@@ -1181,7 +1181,7 @@ export function AddDocumentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Add document</DialogTitle>
         </DialogHeader>
@@ -1215,7 +1215,7 @@ export function AddDocumentDialog({
           </div>
           {scanError && <p className="text-xs text-destructive">{scanError}</p>}
           <ReceiptAutoFillBanner info={autoFillInfo} />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Type</Label>
               <Select value={form.type} onValueChange={(v) => setForm((p) => ({ ...p, type: v }))}>
@@ -1243,7 +1243,7 @@ export function AddDocumentDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Expiry date</Label>
               <Popover>
@@ -1386,12 +1386,12 @@ export function EditDocumentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="rg-title text-xl font-semibold">Edit document</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4 pt-2">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Type</Label>
               <Select value={form.type} onValueChange={(v) => setForm((p) => ({ ...p, type: v }))}>
@@ -1418,7 +1418,7 @@ export function EditDocumentDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>Expiry date</Label>
               <Popover>

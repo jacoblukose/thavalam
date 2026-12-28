@@ -514,7 +514,7 @@ export function ScanReceiptDialog({
                       required
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-svc-date">Date</Label>
                       <DatePickerField
@@ -534,7 +534,7 @@ export function ScanReceiptDialog({
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-svc-odo">Odometer (km)</Label>
                       <Input
@@ -589,7 +589,7 @@ export function ScanReceiptDialog({
 
               {category === "fuel" && (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-fuel-date">Date</Label>
                       <DatePickerField
@@ -611,7 +611,7 @@ export function ScanReceiptDialog({
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-fuel-cost">Cost ({currency})</Label>
                       <Input
@@ -636,7 +636,7 @@ export function ScanReceiptDialog({
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-fuel-full">Tank fill</Label>
                       <Select
@@ -678,7 +678,7 @@ export function ScanReceiptDialog({
 
               {(category === "insurance" || category === "pollution") && (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label htmlFor="scan-doc-label">Label / policy #</Label>
                       <Input

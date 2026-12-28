@@ -377,7 +377,7 @@ export function ServiceScheduleTab({
           }
         }}
       >
-        <DialogContent className="rounded-xl border border-border bg-background p-6 sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-5 sm:max-w-md sm:p-6">
           <DialogHeader>
             <DialogTitle className="rg-title text-lg font-semibold">
               {addingExtra ? "Add service milestone" : `Edit ${editingSlot?.label ?? "service"}`}
@@ -400,7 +400,7 @@ export function ServiceScheduleTab({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="sched-km">Target km</Label>
                 <Input

@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
 import { NotificationBell } from "@/components/notification-bell";
@@ -18,6 +20,7 @@ export function SiteHeader({
   onSignInClick?: () => void;
 }) {
   const [location, navigate] = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
   const { data: user } = useQuery({
     queryKey: ["currentUser"],
     queryFn: fetchCurrentUser,
@@ -30,6 +33,7 @@ export function SiteHeader({
   const isMobile = location.startsWith("/mobile");
 
   function handleSectionNav(section: HomeSection) {
+    setMenuOpen(false);
     if (isHome && onSelectSection) {
       onSelectSection(section);
       return;
@@ -50,7 +54,7 @@ export function SiteHeader({
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
+      <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-3 px-4 sm:px-8 md:gap-8">
         <button
           type="button"
           onClick={() => handleSectionNav("home")}
@@ -123,7 +127,7 @@ export function SiteHeader({
           </Link>
         </nav>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {user && <NotificationBell />}
           {user ? (
             <div className="text-white [&_button]:text-white">
@@ -132,19 +136,80 @@ export function SiteHeader({
           ) : onSignInClick ? (
             <Button
               onClick={onSignInClick}
-              className="h-8 rounded-md bg-[#FEC868] px-4 text-[12px] font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 rounded-md bg-[#FEC868] px-3.5 text-[12px] font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer whitespace-nowrap shrink-0 sm:px-4"
             >
               Sign in
             </Button>
           ) : (
             <a href="/api/auth/google">
-              <Button className="h-8 rounded-md bg-[#FEC868] px-4 text-[12px] font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer whitespace-nowrap shrink-0">
+              <Button className="h-8 rounded-md bg-[#FEC868] px-3.5 text-[12px] font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer whitespace-nowrap shrink-0 sm:px-4">
                 Sign in
               </Button>
             </a>
           )}
+          <button
+            type="button"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+            className="inline-flex size-9 items-center justify-center rounded-md text-white/90 hover:bg-white/10 hover:text-white md:hidden cursor-pointer"
+          >
+            {menuOpen ? <X className="size-5" strokeWidth={1.75} /> : <Menu className="size-5" strokeWidth={1.75} />}
+          </button>
         </div>
       </div>
+
+      {menuOpen && (
+        <nav className="border-t border-white/15 bg-[#5F7536] px-4 py-3 md:hidden">
+          <div className="flex flex-col gap-1 text-[14px] text-[#E9EEDB]">
+            <button
+              type="button"
+              onClick={() => handleSectionNav("home")}
+              className={`rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                activeHomeTab === "home" ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              Home
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionNav("features")}
+              className={`rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                activeHomeTab === "features" ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              Features
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionNav("how-it-works")}
+              className={`rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                activeHomeTab === "how-it-works" ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              How it works
+            </button>
+            <Link
+              href="/garage"
+              onClick={() => setMenuOpen(false)}
+              className={`rounded-lg px-3 py-2.5 transition-colors ${
+                isGarage ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              Garage
+            </Link>
+            <Link
+              href="/mobile"
+              onClick={() => setMenuOpen(false)}
+              className={`rounded-lg px-3 py-2.5 transition-colors ${
+                isMobile ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              Mobile app
+            </Link>
+          </div>
+        </nav>
+      )}
     </header>
   );
 }

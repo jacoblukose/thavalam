@@ -194,7 +194,7 @@ export default function Garage() {
       : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground">
       <SiteHeader />
 
       {/* Full-bleed Sage Header Band */}
@@ -305,9 +305,9 @@ export default function Garage() {
             </Button>
           </div>
         ) : (
-          <div className="mt-8 grid gap-8 lg:grid-cols-[280px_1fr] lg:items-start">
+          <div className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-[280px_1fr] lg:items-start">
             {/* Left Sidebar — vehicle switcher */}
-            <aside className="space-y-4">
+            <aside className="min-w-0 space-y-4">
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <Search
@@ -394,7 +394,7 @@ export default function Garage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="rounded-xl border border-border bg-background p-6 sm:p-8"
+                className="min-w-0 rounded-xl border border-border bg-background p-4 sm:p-8"
               >
                 {/* Header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -499,8 +499,8 @@ export default function Garage() {
 
                   return (
                     <>
-                      <div className="mt-7 grid gap-6 border-y border-border/70 py-6 sm:grid-cols-3 sm:divide-x sm:divide-border/70">
-                        <div className="sm:pr-5">
+                      <div className="mt-6 grid divide-y divide-border/70 border-y border-border/70 sm:mt-7 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-6">
+                        <div className="py-4 sm:py-0 sm:pr-5">
                           <div className="text-xs font-medium text-muted-foreground">
                             Next service
                           </div>
@@ -537,7 +537,7 @@ export default function Garage() {
                           )}
                         </div>
 
-                        <div className="sm:px-5">
+                        <div className="py-4 sm:px-5 sm:py-0">
                           <div className="text-xs font-medium text-muted-foreground">
                             Nearest renewal
                           </div>
@@ -562,7 +562,7 @@ export default function Garage() {
                           )}
                         </div>
 
-                        <div className="sm:pl-5">
+                        <div className="py-4 sm:py-0 sm:pl-5">
                           <div className="text-xs font-medium text-muted-foreground">
                             Total spend
                           </div>
@@ -593,8 +593,8 @@ export default function Garage() {
                 })()}
 
                 {/* Clean Underline Tabs */}
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8 w-full">
-                  <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b border-border/70 bg-transparent p-0 overflow-x-auto">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-7 min-w-0 w-full sm:mt-8">
+                  <TabsList className="h-auto w-full justify-start gap-5 rounded-none border-b border-border/70 bg-transparent p-0 overflow-x-auto sm:gap-6">
                     <TabsTrigger
                       value="history"
                       className="rounded-none border-b-2 border-transparent px-0 pb-3 pt-1 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none whitespace-nowrap shrink-0 cursor-pointer"

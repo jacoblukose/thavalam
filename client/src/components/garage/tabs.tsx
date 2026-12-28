@@ -670,22 +670,22 @@ export function FuelTab({
   return (
     <div className="space-y-5">
       {/* Unboxed inline summary row */}
-      <div className="grid grid-cols-3 divide-x divide-border/70 border-b border-border/70 pb-5">
-        <div className="pr-4">
-          <div className="text-xs text-muted-foreground">Avg efficiency</div>
-          <div className="pg-num mt-1 text-lg font-semibold text-foreground">
+      <div className="grid grid-cols-3 divide-x divide-border/70 border-b border-border/70 pb-4 sm:pb-5">
+        <div className="pr-2 sm:pr-4">
+          <div className="text-[11px] text-muted-foreground sm:text-xs">Avg efficiency</div>
+          <div className="pg-num mt-1 text-base font-semibold text-foreground sm:text-lg">
             {avgEfficiency ? `${avgEfficiency.toFixed(1)} ${effUnit}` : "—"}
           </div>
         </div>
-        <div className="px-4">
-          <div className="text-xs text-muted-foreground">Cost / km</div>
-          <div className="pg-num mt-1 text-lg font-semibold text-foreground">
+        <div className="px-2 sm:px-4">
+          <div className="text-[11px] text-muted-foreground sm:text-xs">Cost / km</div>
+          <div className="pg-num mt-1 text-base font-semibold text-foreground sm:text-lg">
             {costPerKm ? formatMoney(costPerKm / 100, currency) : "—"}
           </div>
         </div>
-        <div className="pl-4">
-          <div className="text-xs text-muted-foreground">Total fuel</div>
-          <div className="pg-num mt-1 text-lg font-semibold text-foreground">
+        <div className="pl-2 sm:pl-4">
+          <div className="text-[11px] text-muted-foreground sm:text-xs">Total fuel</div>
+          <div className="pg-num mt-1 text-base font-semibold text-foreground sm:text-lg">
             {formatMoney(totalCost / 100, currency)}
           </div>
         </div>
