@@ -358,7 +358,11 @@ export function ActionSheetModal({
                   onPress={() => {
                     triggerLightHaptic();
                     onClose();
-                    option.onPress();
+                    if (Platform.OS === "ios") {
+                      window.setTimeout(() => option.onPress(), 320);
+                    } else {
+                      option.onPress();
+                    }
                   }}
                   style={({ pressed }) => [
                     styles.actionRow,
