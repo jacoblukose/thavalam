@@ -58,7 +58,7 @@ export function DateField({
               },
             ]}
           >
-            <Text style={[styles.chipText, { color: colors.primary }]}>{opt.label}</Text>
+            <Text style={[styles.chipText, { color: colors.sageText }]}>{opt.label}</Text>
           </Pressable>
         ))}
         {isInvalid ? (

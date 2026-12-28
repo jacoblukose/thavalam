@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import { Icon } from "@/components/Icon";
 import { ThemedIllustration, type IllustrationName } from "@/components/ThemedIllustration";
 import { fonts } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -285,7 +286,7 @@ export function ModalSheet({
           <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.sheetTitle, { color: colors.text }]}>{title}</Text>
             <Pressable onPress={onClose} hitSlop={10}>
-              <Text style={[styles.sheetClose, { color: colors.primary }]}>Close</Text>
+              <Text style={[styles.sheetClose, { color: colors.sageText }]}>Close</Text>
             </Pressable>
           </View>
           <ScrollView
@@ -362,7 +363,7 @@ export function MoreMenuButton({
         style,
       ]}
     >
-      <Text style={[styles.moreDots, { color: colors.textMuted }]}>•••</Text>
+      <Icon name="moreHorizontal" size={20} color={colors.textMuted} />
     </Pressable>
   );
 }
@@ -403,7 +404,7 @@ export function SelectRow<T extends string>({
           <Text style={[styles.selectValue, { color: colors.textMuted }]} numberOfLines={1}>
             {current?.label ?? value}
           </Text>
-          <Text style={[styles.selectChevron, { color: colors.textMuted }]}>›</Text>
+          <Icon name="chevronRight" size={18} color={colors.textMuted} />
         </View>
       </Pressable>
 
@@ -441,7 +442,7 @@ export function SelectRow<T extends string>({
                     <Text style={[styles.optionDetail, { color: colors.textMuted }]}>{opt.detail}</Text>
                   ) : null}
                 </View>
-                {active ? <Text style={[styles.optionCheck, { color: colors.primary }]}>✓</Text> : null}
+                {active ? <Icon name="check" size={18} color={colors.sageText} /> : null}
               </Pressable>
             );
           })}
@@ -453,18 +454,18 @@ export function SelectRow<T extends string>({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 16,
     gap: 8,
   },
   button: {
-    borderRadius: 999,
-    paddingVertical: 13,
-    paddingHorizontal: 20,
+    borderRadius: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 18,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 46,
+    minHeight: 42,
   },
   buttonText: {
     fontSize: 14,

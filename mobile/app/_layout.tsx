@@ -23,14 +23,10 @@ const queryClient = new QueryClient({
 
 function RootNavigator() {
   const { user, isLoading } = useAuth();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
   const [fontsLoaded, fontError] = useFonts({
-    BricolageGrotesque_400Regular: require("../assets/fonts/BricolageGrotesque_400Regular.ttf"),
-    BricolageGrotesque_500Medium: require("../assets/fonts/BricolageGrotesque_500Medium.ttf"),
-    BricolageGrotesque_600SemiBold: require("../assets/fonts/BricolageGrotesque_600SemiBold.ttf"),
-    BricolageGrotesque_700Bold: require("../assets/fonts/BricolageGrotesque_700Bold.ttf"),
     PlusJakartaSans_400Regular: require("../assets/fonts/PlusJakartaSans_400Regular.ttf"),
     PlusJakartaSans_500Medium: require("../assets/fonts/PlusJakartaSans_500Medium.ttf"),
     PlusJakartaSans_600SemiBold: require("../assets/fonts/PlusJakartaSans_600SemiBold.ttf"),
@@ -57,12 +53,12 @@ function RootNavigator() {
       <View
         style={{
           flex: 1,
-          backgroundColor: colors.background,
+          backgroundColor: colors.headerBg,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <StatusBar style={isDark ? "light" : "dark"} />
+        <StatusBar style="light" />
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
@@ -70,18 +66,18 @@ function RootNavigator() {
 
   return (
     <>
-      <StatusBar style={isDark ? "light" : "dark"} />
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.surface },
-          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.headerBg },
+          headerTintColor: colors.headerInk,
           headerShadowVisible: false,
           headerTitleStyle: {
             fontFamily: fonts.displaySemiBold,
-            fontSize: 19,
+            fontSize: 18,
           },
           headerBackTitleStyle: {
-            fontFamily: fonts.sansMedium,
+            fontFamily: fonts.sans,
           },
           contentStyle: { backgroundColor: colors.background },
         }}

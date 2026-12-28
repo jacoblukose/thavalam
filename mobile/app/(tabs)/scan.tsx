@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createDocument,
@@ -19,6 +20,7 @@ import type {
   UploadFileAsset,
 } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { Icon } from "@/components/Icon";
 import { ThemedIllustration } from "@/components/ThemedIllustration";
 import {
   Button,
@@ -47,6 +49,7 @@ const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
 
 export default function ScanScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -204,23 +207,41 @@ export default function ScanScreen() {
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
     >
-      <View style={styles.header}>
-        <Text style={[styles.eyebrow, { color: colors.primary }]}>Quick log</Text>
-        <Text style={[styles.heading, { color: colors.text }]}>Scan receipt</Text>
-        <Text style={[styles.sub, { color: colors.textMuted }]}>
+      <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: insets.top + 14, marginHorizontal: -16, marginTop: -12, paddingHorizontal: 20, paddingBottom: 24, marginBottom: 4 }]}>
+        <Text style={[styles.eyebrow, { color: colors.primary }]}>QUICK LOG</Text>
+        <Text style={[styles.heading, { color: colors.headerInk }]}>Scan receipt</Text>
+        <Text style={[styles.sub, { color: colors.headerSub }]}>
           Auto-extract odometer, workshop, fuel volume, or expiry date from a photo or PDF.
         </Text>
       </View>
 
-      <View style={styles.artWrap}>
-        <ThemedIllustration
-          name="receipt"
-          borderRadius={20}
-          style={[
-            styles.art,
-            { transform: [{ scale: scanning ? 1.03 : 1 }] },
-          ]}
-        />
+      <View
+        style={[
+          styles.artWrap,
+          {
+            backgroundColor: colors.headerBg,
+            borderRadius: 12,
+            height: 150,
+            justifyContent: "center",
+            alignItems: "center",
+            marginTop: 4,
+          },
+        ]}
+      >
+        <View
+          style={{
+            width: 84,
+            height: 84,
+            borderRadius: 18,
+            borderWidth: 1.5,
+            borderColor: colors.primary,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "rgba(255,255,255,0.08)",
+          }}
+        >
+          <Icon name="scanLine" size={34} color={colors.primary} />
+        </View>
         {scanning ? (
           <Animated.View
             pointerEvents="none"
@@ -264,7 +285,10 @@ export default function ScanScreen() {
 
       {savedTab && activeVehicle ? (
         <Card style={styles.resultCard}>
-          <Text style={[styles.successBadge, { color: colors.success }]}>✓ Saved to {activeVehicle.nickname}</Text>
+          <View style={styles.successRow}>
+            <Icon name="check" size={14} color={colors.success} />
+            <Text style={[styles.successBadge, { color: colors.success }]}>Saved to {activeVehicle.nickname}</Text>
+          </View>
           <Text style={[styles.resultNote, { color: colors.textMuted }]}>
             Your entry has been logged and your garage history is up to date.
           </Text>
@@ -289,12 +313,15 @@ export default function ScanScreen() {
             }}
             style={styles.resetLink}
           >
-            <Text style={[styles.resetLinkText, { color: colors.primary }]}>Scan another</Text>
+            <Text style={[styles.resetLinkText, { color: colors.sageText }]}>Scan another</Text>
           </Pressable>
         </Card>
       ) : parsed ? (
         <Card style={styles.resultCard}>
-          <Text style={[styles.successBadge, { color: colors.success }]}>✓ Receipt parsed</Text>
+          <View style={styles.successRow}>
+            <Icon name="check" size={14} color={colors.success} />
+            <Text style={[styles.successBadge, { color: colors.success }]}>Receipt parsed</Text>
+          </View>
 
           {parsed.category === "service" ? (() => {
             const f = parsed.fields as ParsedServiceFields;
@@ -483,6 +510,11 @@ const styles = StyleSheet.create({
   },
   resultCard: {
     gap: 10,
+  },
+  successRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   successBadge: {
     fontSize: 13,

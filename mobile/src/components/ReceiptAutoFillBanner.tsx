@@ -14,7 +14,7 @@ export function ReceiptAutoFillBanner({ info }: { info: AutoFillSummary | null }
 
   return (
     <Card style={{ borderColor: colors.primary, backgroundColor: `${colors.primary}14` }}>
-      <Text style={{ color: colors.primary, fontSize: 13, fontWeight: "700" }}>
+      <Text style={{ color: colors.sageText, fontSize: 13, fontWeight: "600" }}>
         {info.fields.length > 0
           ? `Auto-filled: ${info.fields.join(", ")}`
           : "No fields detected — enter manually"}

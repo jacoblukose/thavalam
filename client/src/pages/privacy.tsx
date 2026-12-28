@@ -10,7 +10,7 @@ export default function Privacy() {
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer">
-            <Logo className="size-6 text-primary" />
+            <Logo className="size-6 text-[#5F7536]" />
             <span className="rg-title text-lg font-semibold tracking-tight">Pocket Garage</span>
           </Link>
           <ThemeToggle />
@@ -25,7 +25,7 @@ export default function Privacy() {
           </Button>
         </Link>
 
-        <article className="rounded-3xl border border-border bg-card p-7 sm:p-11">
+        <article className="rounded-xl border border-border bg-background p-7 sm:p-11">
           <h1 className="rg-title text-3xl font-semibold tracking-tight sm:text-4xl">
             Privacy Policy
           </h1>
@@ -58,7 +58,7 @@ export default function Privacy() {
             </section>
             <section>
               <h2 className="rg-title text-lg font-semibold text-foreground">6. Your rights</h2>
-              <p className="mt-2">You may view, export as JSON, or permanently delete all of your data at any time from your Profile page. For questions, reach us at <a href="mailto:support@pocketgarage.club" className="text-primary underline underline-offset-4">support@pocketgarage.club</a>.</p>
+              <p className="mt-2">You may view, export as JSON, or permanently delete all of your data at any time from your Profile page. For questions, reach us at <a href="mailto:support@pocketgarage.club" className="text-[#55692A] underline underline-offset-4">support@pocketgarage.club</a>.</p>
             </section>
             <section>
               <h2 className="rg-title text-lg font-semibold text-foreground">7. Governing law</h2>

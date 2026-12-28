@@ -238,7 +238,7 @@ export function FuelTab({
                 <Text style={[styles.chartTitle, { color: colors.textMuted }]}>
                   Recent efficiency ({effUnit})
                 </Text>
-                <Text style={[styles.chartLatest, { color: colors.primary }]}>
+                <Text style={[styles.chartLatest, { color: colors.sageText }]}>
                   {efficiencySeries[efficiencySeries.length - 1].value.toFixed(1)}
                 </Text>
               </View>
@@ -248,7 +248,7 @@ export function FuelTab({
                   const barHeight = Math.max(12, Math.round((pt.value / maxEff) * 64));
                   return (
                     <View key={`${pt.label}-${idx}`} style={styles.barCol}>
-                      <Text style={[styles.barValue, { color: isLatest ? colors.primary : colors.textMuted }]}>
+                      <Text style={[styles.barValue, { color: isLatest ? colors.text : colors.textMuted }]}>
                         {pt.value.toFixed(1)}
                       </Text>
                       <View
@@ -256,7 +256,7 @@ export function FuelTab({
                           styles.bar,
                           {
                             height: barHeight,
-                            backgroundColor: isLatest ? colors.primary : colors.blue,
+                            backgroundColor: isLatest ? colors.primary : "#D7DEC4",
                           },
                         ]}
                       />
@@ -303,7 +303,7 @@ export function FuelTab({
                 {log.amount} {unit}
               </Text>
               <View style={styles.rightGroup}>
-                <Text style={[styles.cost, { color: colors.primary }]}>
+                <Text style={[styles.cost, { color: colors.text }]}>
                   {formatMinorMoney(log.cost, currency)}
                 </Text>
                 {isOwner ? (

@@ -1,15 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @theme inline {
-  --radius-sm: calc(var(--radius) - 6px);
-  --radius-md: calc(var(--radius) - 3px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 6px);
 
-  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Thin, refined typography — Plus Jakarta Sans 400/500 + JetBrains Mono 400 */
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
@@ -34,6 +33,13 @@
   --color-ring: hsl(var(--ring));
   --color-teal: hsl(var(--teal));
   --color-teal-foreground: hsl(var(--teal-foreground));
+  --color-sage-band: var(--sage-band);
+  --color-sage-accent: var(--sage-accent);
+  --color-sage-soft: var(--sage-soft);
+  --color-sage-text: var(--sage-text);
+  --color-apricot: var(--apricot);
+  --color-apricot-bg: var(--apricot-bg);
+  --color-apricot-text: var(--apricot-text);
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
@@ -50,106 +56,68 @@
 }
 
 :root {
-  /* Pit Wall Chalk — Race Tuning light palette */
-  --background: 220 18% 97%;         /* #F5F7FA cool trackside white */
-  --foreground: 220 20% 10%;         /* #14181F sharp carbon ink */
+  /* Sage & Honey — Light-only warm editorial palette */
+  --background: 40 39% 96%;          /* #F9F6F0 ultra-light warm linen beige */
+  --foreground: 27 16% 24%;          /* #473C33 warm espresso ink (9.9:1 on #F9F6F0) */
 
-  --card: 0 0% 100%;                 /* #FFFFFF crisp race sheet */
-  --card-foreground: 220 20% 10%;
+  --card: 40 39% 96%;                /* #F9F6F0 flat hairline canvas */
+  --card-foreground: 27 16% 24%;
 
-  --popover: 0 0% 100%;
-  --popover-foreground: 220 20% 10%;
+  --popover: 40 39% 97%;             /* #FAF7F2 soft linen sheet */
+  --popover-foreground: 27 16% 24%;
 
-  --border: 220 14% 87%;             /* cool aluminum hairline */
-  --input: 220 14% 84%;
-  --ring: 356 82% 48%;
+  --border: 39 27% 85%;              /* #E4DDD0 fine warm hairline */
+  --input: 39 24% 77%;               /* #D2C9B8 clean outline border */
+  --ring: 81 37% 34%;                /* #5F7536 deep sage focus ring */
 
-  --primary: 356 82% 48%;            /* #DF1627 guards racing red */
-  --primary-foreground: 0 0% 100%;
+  --primary: 38 99% 70%;             /* #FEC868 honey marigold button fill */
+  --primary-foreground: 27 16% 24%;  /* #473C33 dark espresso ink on honey (7.0:1) */
 
-  --secondary: 220 16% 93%;          /* #EAEEF3 brushed alloy */
-  --secondary-foreground: 220 20% 14%;
+  --secondary: 40 33% 92%;           /* #F1ECE2 soft oat tint */
+  --secondary-foreground: 27 16% 24%;
 
-  --muted: 220 14% 93%;
-  --muted-foreground: 220 11% 40%;   /* WCAG AA >= 5.2:1 on #F5F7FA */
+  --muted: 40 33% 92%;               /* #F1ECE2 */
+  --muted-foreground: 29 13% 36%;    /* #695C50 warm taupe (6.0:1 on #F9F6F0) */
 
-  --accent: 356 68% 94%;             /* whisper of redline highlight */
-  --accent-foreground: 356 76% 36%;
+  --accent: 75 35% 91%;              /* #EDF1E1 whisper sage-linen */
+  --accent-foreground: 79 43% 29%;   /* #55692A AA-safe olive text (5.7:1) */
 
-  --teal: 214 64% 44%;               /* #286AB8 anodized steel blue data accent */
+  --teal: 79 43% 29%;                /* #55692A olive data accent */
   --teal-foreground: 0 0% 100%;
 
-  --destructive: 356 80% 44%;
+  --destructive: 24 72% 35%;         /* #9B4E19 AA-safe apricot-terracotta (5.6:1) */
   --destructive-foreground: 0 0% 100%;
 
-  --chart-1: 356 82% 48%;
-  --chart-2: 214 64% 44%;
-  --chart-3: 220 16% 32%;
-  --chart-4: 356 60% 66%;
-  --chart-5: 200 44% 52%;
+  /* Direct semantic hex tokens for bands, bars & alerts */
+  --sage-band: #5F7536;              /* Deep sage header band (5.14:1 w/ #FFFFFF) */
+  --sage-band-sub: #E9EEDB;          /* Warm white subtitle on sage */
+  --sage-band-line: rgba(255, 255, 255, 0.22);
+  --sage-accent: #ABC270;            /* Original pin sage swatch (bars & active lines) */
+  --sage-soft: #EDF1E1;              /* Whisper sage-linen row highlight */
+  --sage-soft-border: #CFD9B5;
+  --sage-text: #55692A;              /* Readable olive text on linen */
+  --apricot: #FDA769;                /* Original pin apricot swatch (due cues) */
+  --apricot-bg: #FAECE0;             /* Whisper apricot-linen alert strip */
+  --apricot-border: #EFCBA9;
+  --apricot-text: #9B4E19;           /* Readable apricot text on linen */
 
-  --sidebar: 220 16% 94%;
-  --sidebar-foreground: 220 20% 10%;
-  --sidebar-border: 220 14% 87%;
-  --sidebar-primary: 356 82% 48%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 356 54% 93%;
-  --sidebar-accent-foreground: 356 76% 36%;
-  --sidebar-ring: 356 82% 48%;
+  --chart-1: 38 99% 70%;             /* #FEC868 honey highlight */
+  --chart-2: 77 35% 60%;             /* #ABC270 sage */
+  --chart-3: 25 97% 70%;             /* #FDA769 apricot */
+  --chart-4: 81 37% 34%;             /* #5F7536 deep sage */
+  --chart-5: 27 16% 24%;             /* #473C33 espresso */
 
-  --radius: 0.875rem;
-  --paper-surface: #F5F7FA;
-}
+  --sidebar: 40 33% 92%;
+  --sidebar-foreground: 27 16% 24%;
+  --sidebar-border: 39 27% 85%;
+  --sidebar-primary: 38 99% 70%;
+  --sidebar-primary-foreground: 27 16% 24%;
+  --sidebar-accent: 75 35% 91%;
+  --sidebar-accent-foreground: 79 43% 29%;
+  --sidebar-ring: 81 37% 34%;
 
-.dark {
-  /* Carbon Asphalt — Race Tuning dark palette */
-  --background: 220 16% 7%;          /* #0F1115 carbon asphalt */
-  --foreground: 220 16% 95%;         /* #EFF2F6 platinum white */
-
-  --card: 220 15% 10%;               /* #16191F matte anodized panel */
-  --card-foreground: 220 16% 95%;
-
-  --popover: 220 15% 11%;
-  --popover-foreground: 220 16% 95%;
-
-  --border: 220 12% 19%;             /* precision gunmetal hairline */
-  --input: 220 12% 22%;
-  --ring: 356 82% 52%;
-
-  --primary: 356 80% 50%;            /* #E6192A redline racing red */
-  --primary-foreground: 0 0% 100%;
-
-  --secondary: 220 14% 15%;          /* #21252D dark titanium */
-  --secondary-foreground: 220 14% 92%;
-
-  --muted: 220 14% 15%;
-  --muted-foreground: 220 10% 65%;
-
-  --accent: 356 42% 17%;             /* subtle redline glow */
-  --accent-foreground: 220 16% 96%;
-
-  --teal: 212 76% 62%;               /* #559BF2 anodized ice blue data accent */
-  --teal-foreground: 220 20% 9%;
-
-  --destructive: 356 82% 58%;
-  --destructive-foreground: 0 0% 100%;
-
-  --chart-1: 356 80% 54%;
-  --chart-2: 212 76% 62%;
-  --chart-3: 220 14% 72%;
-  --chart-4: 356 68% 68%;
-  --chart-5: 200 62% 58%;
-
-  --sidebar: 220 18% 6%;
-  --sidebar-foreground: 220 16% 95%;
-  --sidebar-border: 220 12% 18%;
-  --sidebar-primary: 356 80% 50%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 356 38% 16%;
-  --sidebar-accent-foreground: 220 16% 96%;
-  --sidebar-ring: 356 80% 50%;
-
-  --paper-surface: #0F1115;
+  --radius: 0.625rem;
+  --paper-surface: #F9F6F0;
 }
 
 @layer base {
@@ -159,25 +127,26 @@
 
   html {
     scroll-behavior: smooth;
+    background-color: #F9F6F0;
   }
 
   html,
   body {
     min-height: 100%;
+    background-color: #F9F6F0;
+    color: #473C33;
   }
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+    font-weight: 400;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+    font-weight: 500;
     text-wrap: balance;
-  }
-
-  .dark body {
-    letter-spacing: 0.005em;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -194,6 +163,7 @@
   .rg-title {
     font-family: var(--font-display);
     letter-spacing: -0.025em;
+    font-weight: 500;
     text-wrap: balance;
   }
 
@@ -202,54 +172,48 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .pg-sage-band {
+    background-color: var(--sage-band);
+    color: #FFFFFF;
+  }
+
+  .pg-top-sheet {
+    background-color: #F9F6F0;
+    border-top-left-radius: 24px;
+    border-top-right-radius: 24px;
+  }
+
+  .pg-plate {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 4px;
+    border: 1px solid #E4DDD0;
+    background-color: #F1ECE2;
+    padding: 2px 7px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    color: #473C33;
+  }
+
+  .pg-hairline {
+    border-color: #E4DDD0;
+  }
+
   .pg-illustration {
     background-color: transparent;
   }
 
   .pg-art-light {
     mix-blend-mode: multiply;
-    filter: contrast(1.06) brightness(1.04) saturate(1.06);
+    filter: contrast(1.04) brightness(1.02);
   }
 
   .pg-art-dark {
-    mix-blend-mode: lighten;
-    filter: contrast(1.1) brightness(0.96);
+    display: none;
   }
 
-  /* Feathered edge mask so full-bleed hero artwork dissolves softly into the page wash */
-  .pg-art-hero {
-    -webkit-mask-image:
-      linear-gradient(to right, transparent 0%, black 12%, black 92%, transparent 100%),
-      linear-gradient(to bottom, transparent 0%, black 10%, black 88%, transparent 100%);
-    -webkit-mask-composite: source-in;
-    mask-image:
-      linear-gradient(to right, transparent 0%, black 12%, black 92%, transparent 100%),
-      linear-gradient(to bottom, transparent 0%, black 10%, black 88%, transparent 100%);
-    mask-composite: intersect;
-  }
-
-  /* Gentle radial feather for floating spot illustrations */
-  .pg-art-soft {
-    -webkit-mask-image: radial-gradient(ellipse 92% 90% at 50% 50%, black 66%, transparent 100%);
-    mask-image: radial-gradient(ellipse 92% 90% at 50% 50%, black 66%, transparent 100%);
-  }
-
-  /* Subtle hairline drafting dots for airy background rhythm */
-  .pg-dots {
-    background-image: radial-gradient(hsl(var(--primary) / 0.14) 1px, transparent 1px);
-    background-size: 28px 28px;
-  }
-
-  /* Crisp trackside redline + cool steel atmospheric wash */
   .pg-warm-wash {
-    background-image:
-      radial-gradient(ellipse 62% 54% at 88% 10%, hsl(var(--primary) / 0.11), transparent 68%),
-      radial-gradient(ellipse 48% 44% at 8% 92%, hsl(214 64% 48% / 0.08), transparent 68%);
-  }
-
-  .dark .pg-warm-wash {
-    background-image:
-      radial-gradient(ellipse 64% 56% at 88% 12%, hsl(var(--primary) / 0.16), transparent 68%),
-      radial-gradient(ellipse 52% 46% at 8% 92%, hsl(212 76% 56% / 0.10), transparent 68%);
+    background-color: #F9F6F0;
   }
 }

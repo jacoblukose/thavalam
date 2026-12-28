@@ -96,50 +96,59 @@ export default function Profile() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer">
-            <Logo className="size-6 text-primary" />
-            <span className="rg-title text-lg font-semibold tracking-tight">Pocket Garage</span>
-          </Link>
+      <div className="pg-sage-band pb-10">
+        <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
+          <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-8 px-5 sm:px-8">
+            <Link href="/" className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer">
+              <Logo className="size-5 text-white" />
+              <span className="rg-title text-[15px] font-medium tracking-tight">Pocket Garage</span>
+            </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-muted-foreground">
-            <Link href="/" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
-              Home
-            </Link>
-            <Link href="/garage" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
-              Garage
-            </Link>
-            <Link href="/mobile" className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground">
-              Mobile app
-            </Link>
-            <Link href="/profile" className="whitespace-nowrap shrink-0 text-foreground">
-              Profile
-            </Link>
-          </nav>
+            <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
+              <Link href="/" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
+                Home
+              </Link>
+              <Link href="/garage" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
+                Garage
+              </Link>
+              <Link href="/mobile" className="whitespace-nowrap shrink-0 transition-colors hover:text-white">
+                Mobile app
+              </Link>
+              <Link href="/profile" className="relative py-4 text-white font-medium whitespace-nowrap shrink-0">
+                Profile
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+              </Link>
+            </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <NotificationBell />
-            <ThemeToggle />
-            <UserMenu />
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="text-white [&_button]:text-white [&_button:hover]:bg-white/15">
+                <NotificationBell />
+              </div>
+              <div className="text-white [&_button]:text-white">
+                <UserMenu />
+              </div>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 sm:px-8">
+        <div className="mx-auto w-full max-w-2xl px-5 pt-7 pb-3 sm:px-8">
+          <h1 className="rg-title text-3xl font-medium tracking-tight text-white">
+            Profile &amp; settings
+          </h1>
+          <p className="mt-1.5 text-[13px] text-[#E9EEDB]">
+            Manage your driver identity, display preferences, and personal data.
+          </p>
+        </div>
+      </div>
+
+      <main className="pg-top-sheet relative -mt-6 w-full flex-1 px-5 py-8 sm:px-8">
+        <div className="mx-auto w-full max-w-2xl">
         <Link href="/garage">
-          <Button variant="ghost" className="mb-6 -ml-2 gap-1.5 rounded-full text-sm text-muted-foreground hover:text-foreground cursor-pointer">
-            <ChevronLeft className="size-4" strokeWidth={1.75} />
+          <Button variant="ghost" className="mb-5 -ml-2 gap-1.5 rounded-md text-[13px] text-muted-foreground hover:text-foreground cursor-pointer">
+            <ChevronLeft className="size-4" strokeWidth={1.5} />
             Back to garage
           </Button>
         </Link>
-
-        <h1 className="rg-title text-3xl font-semibold tracking-tight text-foreground">
-          Profile &amp; settings
-        </h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Manage your driver identity, display preferences, and personal data.
-        </p>
 
         {isLoading ? (
           <div className="mt-12 flex items-center justify-center gap-2.5 text-sm text-muted-foreground">
@@ -147,7 +156,7 @@ export default function Profile() {
             Loading profile...
           </div>
         ) : !user ? (
-          <div className="mt-10 rounded-3xl border border-border bg-card p-10 text-center">
+          <div className="mt-10 rounded-xl border border-border bg-background p-10 text-center">
             <p className="text-sm text-muted-foreground">Please sign in to view your profile.</p>
             <a href="/api/auth/google" className="mt-5 inline-block">
               <Button className="rounded-full bg-primary px-6 text-primary-foreground cursor-pointer">
@@ -158,7 +167,7 @@ export default function Profile() {
         ) : (
           <div className="mt-8 space-y-6">
             {/* Identity */}
-            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+            <section className="rounded-xl border border-border bg-background p-6 sm:p-8">
               <div className="text-xs font-medium text-muted-foreground">Driver identity</div>
 
               <div className="mt-5 flex items-center gap-4">
@@ -204,7 +213,7 @@ export default function Profile() {
             </section>
 
             {/* Preferences */}
-            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+            <section className="rounded-xl border border-border bg-background p-6 sm:p-8">
               <div className="text-xs font-medium text-muted-foreground">Preferences</div>
 
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -257,7 +266,7 @@ export default function Profile() {
             </section>
 
             {/* Data & Privacy */}
-            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+            <section className="rounded-xl border border-border bg-background p-6 sm:p-8">
               <div className="text-xs font-medium text-muted-foreground">Data &amp; privacy</div>
 
               <div className="mt-5 divide-y divide-border/70">
@@ -335,6 +344,7 @@ export default function Profile() {
             </section>
           </div>
         )}
+        </div>
       </main>
     </div>
   );
