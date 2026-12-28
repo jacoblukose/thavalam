@@ -54,6 +54,7 @@ const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
   { value: "fuel", label: "Fuel" },
   { value: "insurance", label: "Insurance" },
   { value: "pollution", label: "PUC" },
+  { value: "warranty", label: "Warranty" },
   { value: "odometer", label: "Odometer" },
 ];
 
@@ -232,7 +233,12 @@ export function ScanReceiptDialog({
       } else {
         const f = result.fields as ParsedDocumentFields;
         setDocDraft({
-          type: category === "pollution" ? "puc" : "insurance",
+          type:
+            category === "pollution"
+              ? "puc"
+              : category === "warranty"
+                ? "warranty"
+                : "insurance",
           label: f.label ?? "",
           expiryDate: f.expiryDate ?? todayIsoDate(),
           notes: f.notes ?? "",
@@ -487,7 +493,7 @@ export function ScanReceiptDialog({
                     <span className="truncate font-medium text-foreground">
                       {scannedFile.name}
                     </span>
-                    {(category === "insurance" || category === "pollution" || category === "service") && (
+                    {(category === "insurance" || category === "pollution" || category === "warranty" || category === "service") && (
                       <span className="shrink-0 text-[11px] text-[#55692A]">· attached on save</span>
                     )}
                   </div>
@@ -677,7 +683,7 @@ export function ScanReceiptDialog({
                 </>
               )}
 
-              {(category === "insurance" || category === "pollution") && (
+              {(category === "insurance" || category === "pollution" || category === "warranty") && (
                 <>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">

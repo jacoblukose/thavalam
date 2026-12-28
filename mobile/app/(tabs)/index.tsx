@@ -66,11 +66,6 @@ export default function GarageScreen() {
   }, [allDocs, vehicles, windowDays]);
 
   const refreshing = vehiclesQuery.isRefetching || docsQuery.isRefetching;
-  const initials = (user?.alias || user?.name || "PG")
-    .split(" ")
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || "")
-    .join("");
 
   const onRefresh = () => {
     void vehiclesQuery.refetch();
@@ -97,17 +92,6 @@ export default function GarageScreen() {
                 </Text>
               </View>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open profile"
-              onPress={() => router.push("/(tabs)/profile")}
-              style={({ pressed }) => [
-                styles.avatarBtn,
-                { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 },
-              ]}
-            >
-              <Text style={[styles.avatarText, { color: colors.primaryText }]}>{initials}</Text>
-            </Pressable>
           </View>
 
           <View style={[styles.kpiBand, { borderTopColor: colors.headerLine }]}>
@@ -124,15 +108,21 @@ export default function GarageScreen() {
             </View>
             <View style={[styles.kpiSep, { backgroundColor: colors.headerLine }]} />
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Change renewal alert window, currently ${windowDays} days`}
               onPress={() => {
                 triggerLightHaptic();
                 promptWindowPicker();
               }}
-              style={styles.kpiItem}
+              hitSlop={6}
+              style={({ pressed }) => [styles.kpiItem, { opacity: pressed ? 0.72 : 1 }]}
             >
-              <Text style={[styles.kpiLabel, { color: colors.headerSub }]}>
-                DUE ≤{windowDays}D
-              </Text>
+              <View style={styles.kpiFilterPill}>
+                <Text style={[styles.kpiLabel, { color: colors.headerInk }]} numberOfLines={1}>
+                  DUE ≤{windowDays}D
+                </Text>
+                <Text style={[styles.kpiFilterChevron, { color: colors.primary }]}>▾</Text>
+              </View>
               <Text
                 style={[
                   styles.kpiValue,
@@ -195,7 +185,7 @@ export default function GarageScreen() {
               onAction={() => setModalOpen(true)}
             />
           ) : (
-            <View style={[styles.list, { borderTopColor: colors.border }]}>
+            <View style={styles.list}>
               {vehicles.map((v) => (
                 <VehicleCard
                   key={v.id}
@@ -257,17 +247,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBold,
     letterSpacing: -0.3,
   },
-  avatarBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    fontSize: 12,
-    fontFamily: fonts.sansSemiBold,
-  },
   kpiBand: {
     flexDirection: "row",
     alignItems: "center",
@@ -290,6 +269,23 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: fonts.mono,
     letterSpacing: 0.6,
+  },
+  kpiFilterPill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    marginLeft: -6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+  },
+  kpiFilterChevron: {
+    fontSize: 9,
+    lineHeight: 11,
   },
   kpiValue: {
     fontSize: 20,
@@ -356,7 +352,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemiBold,
   },
   list: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
   quickLog: {
     marginTop: 8,

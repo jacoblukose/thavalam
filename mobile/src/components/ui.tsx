@@ -29,6 +29,48 @@ export function triggerLightHaptic() {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
+export function AttachmentPill({
+  label,
+  loading = false,
+  loadingLabel = "Opening...",
+  onPress,
+}: {
+  label: string;
+  loading?: boolean;
+  loadingLabel?: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        triggerLightHaptic();
+        onPress();
+      }}
+      disabled={loading}
+      style={({ pressed }) => [
+        styles.attachmentPill,
+        {
+          borderColor: colors.sageSoftBorder,
+          backgroundColor: colors.sageSoft,
+          opacity: pressed || loading ? 0.78 : 1,
+        },
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator
+          size="small"
+          color={colors.sageText}
+          style={styles.attachmentSpinner}
+        />
+      ) : null}
+      <Text style={[styles.attachmentPillText, { color: colors.sageText }]} numberOfLines={1}>
+        {loading ? loadingLabel : label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function Card({
   children,
   style,
@@ -41,7 +83,7 @@ export function Card({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.border },
+        { backgroundColor: colors.surfaceElevated, borderColor: colors.borderStrong },
         style,
       ]}
     >
@@ -72,7 +114,7 @@ export function Button({
       : variant === "danger"
         ? `${colors.danger}1A`
         : variant === "secondary"
-          ? colors.surfaceElevated
+          ? colors.background
           : "transparent";
   const fg =
     variant === "primary"
@@ -82,7 +124,7 @@ export function Button({
         : colors.text;
   const borderColor =
     variant === "secondary"
-      ? colors.border
+      ? colors.borderStrong
       : variant === "danger"
         ? `${colors.danger}4D`
         : "transparent";
@@ -122,20 +164,22 @@ export function Badge({
   tone?: "neutral" | "primary" | "success" | "warning" | "danger";
 }) {
   const { colors } = useTheme();
-  const color =
-    tone === "primary"
-      ? colors.primary
-      : tone === "success"
-        ? colors.success
-        : tone === "warning"
-          ? colors.warning
-          : tone === "danger"
-            ? colors.danger
-            : colors.textMuted;
+  const isPrimary = tone === "primary";
+  const borderColor = isPrimary
+    ? colors.primary
+    : tone === "success"
+      ? colors.success
+      : tone === "warning"
+        ? colors.warning
+        : tone === "danger"
+          ? colors.danger
+          : colors.textMuted;
+  const bg = isPrimary ? colors.primarySoft : `${borderColor}1F`;
+  const fg = isPrimary ? colors.primaryText : borderColor;
 
   return (
-    <View style={[styles.badge, { borderColor: color, backgroundColor: `${color}1F` }]}>
-      <Text style={[styles.badgeText, { color }]}>{label}</Text>
+    <View style={[styles.badge, { borderColor, backgroundColor: bg }]}>
+      <Text style={[styles.badgeText, { color: fg }]}>{label}</Text>
     </View>
   );
 }
@@ -155,8 +199,8 @@ export function TextField({
         style={[
           styles.input,
           {
-            backgroundColor: colors.surfaceElevated,
-            borderColor: colors.border,
+            backgroundColor: colors.background,
+            borderColor: colors.borderStrong,
             color: colors.text,
           },
           props.multiline ? styles.multiline : null,
@@ -195,15 +239,15 @@ export function ChipSelector<T extends string>({
               style={[
                 styles.chip,
                 {
-                  borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: active ? `${colors.primary}22` : colors.surfaceElevated,
+                  borderColor: active ? colors.primary : colors.borderStrong,
+                  backgroundColor: active ? colors.primary : colors.background,
                 },
               ]}
             >
               <Text
                 style={[
                   styles.chipText,
-                  { color: active ? colors.primary : colors.text },
+                  { color: active ? colors.primaryText : colors.text },
                 ]}
               >
                 {opt.label}
@@ -526,7 +570,7 @@ export function SelectRow<T extends string>({
                     style={[
                       styles.optionLabel,
                       {
-                        color: active ? colors.primary : colors.text,
+                        color: active ? colors.sageText : colors.text,
                         fontFamily: active ? fonts.sansSemiBold : fonts.sansMedium,
                       },
                     ]}
@@ -794,5 +838,27 @@ const styles = StyleSheet.create({
   optionCheck: {
     fontSize: 16,
     fontFamily: fonts.sansBold,
+  },
+  attachmentPill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginTop: 2,
+    maxWidth: "100%",
+  },
+  attachmentSpinner: {
+    transform: [{ scale: 0.72 }],
+    width: 14,
+    height: 14,
+  },
+  attachmentPillText: {
+    fontSize: 12,
+    fontFamily: fonts.sansMedium,
+    flexShrink: 1,
   },
 });

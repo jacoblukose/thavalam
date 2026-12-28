@@ -1197,7 +1197,12 @@ export function AddDocumentDialog({
     setScanning(true);
     try {
       const prepared = await prepareReceiptFile(rawFile);
-      const parseCat = form.type === "puc" ? "pollution" : "insurance";
+      const parseCat =
+        form.type === "puc"
+          ? "pollution"
+          : form.type === "warranty"
+            ? "warranty"
+            : "insurance";
       const result = await parseReceiptEntry(parseCat, prepared);
       const f = result.fields;
       setFile(prepared);
@@ -1250,35 +1255,33 @@ export function AddDocumentDialog({
           <DialogTitle className="rg-title text-xl font-semibold">Add document</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4 pt-2">
-          {form.type !== "warranty" && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-border bg-secondary/35 px-3.5 py-2.5">
-              <span className="text-xs text-muted-foreground">
-                {scanning ? `Scanning ${docTypeLabel(form.type).toLowerCase()}...` : "Auto-fill & attach from PDF or photo"}
-              </span>
-              <label
-                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary ${
-                  scanning ? "pointer-events-none opacity-60" : ""
-                }`}
-              >
-                {scanning ? (
-                  <Loader2 className="size-3.5 animate-spin text-[#55692A]" />
-                ) : (
-                  <ScanLine className="size-3.5 text-[#55692A]" strokeWidth={1.85} />
-                )}
-                Scan &amp; auto-fill
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  className="hidden"
-                  disabled={scanning}
-                  onChange={(e) => {
-                    void handleScanFile(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-border bg-secondary/35 px-3.5 py-2.5">
+            <span className="text-xs text-muted-foreground">
+              {scanning ? `Scanning ${docTypeLabel(form.type).toLowerCase()}...` : "Auto-fill & attach from PDF or photo"}
+            </span>
+            <label
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary ${
+                scanning ? "pointer-events-none opacity-60" : ""
+              }`}
+            >
+              {scanning ? (
+                <Loader2 className="size-3.5 animate-spin text-[#55692A]" />
+              ) : (
+                <ScanLine className="size-3.5 text-[#55692A]" strokeWidth={1.85} />
+              )}
+              Scan &amp; auto-fill
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                disabled={scanning}
+                onChange={(e) => {
+                  void handleScanFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
           {scanError && <p className="text-xs text-destructive">{scanError}</p>}
           <ReceiptAutoFillBanner info={autoFillInfo} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

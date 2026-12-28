@@ -14,6 +14,7 @@ import {
   odometerParserSpec,
   pollutionParserSpec,
   serviceParserSpec,
+  warrantyParserSpec,
 } from "../server/receipt-parser/categories";
 import { extractJsonObject } from "../server/receipt-parser/openai-compatible-provider";
 
@@ -169,6 +170,20 @@ describe("receipt-parser", () => {
     expect(missing.warnings).toContain("Odometer reading not clearly detected — please enter it manually.");
 
     expect(() => odometerParserSpec.normalize({ odometerKm: {} })).toThrow(ReceiptParseError);
+  });
+
+  it("normalizes warranty certificates with label, expiryDate, and notes", () => {
+    const res = warrantyParserSpec.normalize({
+      label: "  VW Extended Warranty #EW9981  ",
+      expiryDate: "2029-02-28",
+      notes: "2+2 yr / 100,000 km coverage",
+    });
+    expect(res.fields).toEqual({
+      label: "VW Extended Warranty #EW9981",
+      expiryDate: "2029-02-28",
+      notes: "2+2 yr / 100,000 km coverage",
+    });
+    expect(res.warnings).toEqual([]);
   });
 
   it("calls OpenAI-compatible endpoint for all categories and emits PII-free operational logs", async () => {

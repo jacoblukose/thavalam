@@ -1,10 +1,17 @@
-export type ParseCategory = "fuel" | "service" | "insurance" | "pollution" | "odometer";
+export type ParseCategory =
+  | "fuel"
+  | "service"
+  | "insurance"
+  | "pollution"
+  | "warranty"
+  | "odometer";
 
 export const SUPPORTED_PARSE_CATEGORIES: readonly ParseCategory[] = [
   "fuel",
   "service",
   "insurance",
   "pollution",
+  "warranty",
   "odometer",
 ];
 
@@ -52,6 +59,7 @@ export interface ParseFieldsByCategory {
   service: ParsedServiceFields;
   insurance: ParsedDocumentFields;
   pollution: ParsedDocumentFields;
+  warranty: ParsedDocumentFields;
   odometer: ParsedOdometerFields;
 }
 

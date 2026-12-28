@@ -17,6 +17,7 @@ import { DateField } from "@/components/DateField";
 import { ReceiptAutoFillBanner, type AutoFillSummary } from "@/components/ReceiptAutoFillBanner";
 import {
   ActionSheetModal,
+  AttachmentPill,
   Badge,
   Button,
   Card,
@@ -169,7 +170,12 @@ export function DocumentsTab({
       setRemoveExistingFile(false);
       setScanning(true);
 
-      const category = targetType === "puc" ? "pollution" : "insurance";
+      const category =
+        targetType === "puc"
+          ? "pollution"
+          : targetType === "warranty"
+            ? "warranty"
+            : "insurance";
       const parsed = await parseReceiptEntry(category, asset);
       const filled: string[] = [];
 
@@ -201,7 +207,9 @@ export function DocumentsTab({
     const title =
       targetType === "puc"
         ? "Scan PUC Certificate (max 10 MB)"
-        : "Scan Insurance Policy (max 10 MB)";
+        : targetType === "warranty"
+          ? "Scan Warranty Certificate (max 10 MB)"
+          : "Scan Insurance Policy (max 10 MB)";
     promptReceiptSource((src) => void handleScanDocument(targetType, src), title);
   };
 
@@ -362,6 +370,9 @@ export function DocumentsTab({
                     <MoreMenuButton
                       title={doc.label || docDisplayLabel(doc.type)}
                       options={[
+                        ...(doc.fileUrl
+                          ? [{ label: "View Document", onPress: () => void handleOpenFile(doc) }]
+                          : []),
                         { label: "Edit Document", onPress: () => openEdit(doc) },
                         {
                           label: "Delete Document",
@@ -379,12 +390,11 @@ export function DocumentsTab({
               </View>
               {doc.notes ? <Text style={[styles.notes, { color: colors.text }]}>{doc.notes}</Text> : null}
               {doc.fileUrl ? (
-                <Button
-                  label={doc.fileName ? `Open ${doc.fileName}` : "Open Document"}
-                  variant="secondary"
+                <AttachmentPill
+                  label={`File: ${doc.fileName || "View attachment"}`}
                   loading={openingId === doc.id}
+                  loadingLabel="Opening document..."
                   onPress={() => void handleOpenFile(doc)}
-                  style={styles.actionBtn}
                 />
               ) : null}
             </Card>
@@ -399,24 +409,17 @@ export function DocumentsTab({
       >
         <ErrorBanner message={error} />
         <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
-        {!editing && docType !== "warranty" ? (
+        {!editing ? (
           <Button
             label={
               scanning
                 ? "Reading document..."
-                : `Auto-fill from ${docType === "puc" ? "PUC" : "Insurance"} (max 10 MB)`
+                : `Auto-fill from ${docDisplayLabel(docType)} (max 10 MB)`
             }
             variant="secondary"
             loading={scanning}
             disabled={scanning}
-            onPress={() =>
-              promptReceiptSource(
-                (src) => void handleScanDocument(docType, src),
-                docType === "puc"
-                  ? "Scan PUC Certificate (max 10 MB)"
-                  : "Scan Insurance Policy (max 10 MB)",
-              )
-            }
+            onPress={() => pickScanSource(docType)}
           />
         ) : null}
         <ReceiptAutoFillBanner info={autoFillInfo} />
@@ -476,6 +479,10 @@ export function DocumentsTab({
             label: "PUC Certificate",
             onPress: () => pickScanSource("puc"),
           },
+          {
+            label: "Warranty Certificate",
+            onPress: () => pickScanSource("warranty"),
+          },
         ]}
       />
     </View>
@@ -490,7 +497,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontFamily: fonts.sansSemiBold },
   meta: { fontSize: 12, fontFamily: fonts.mono, ...tabularNums },
   notes: { fontSize: 13, fontFamily: fonts.sans },
-  actionBtn: { minHeight: 38, paddingVertical: 8, marginTop: 4 },
   attachLabel: { fontSize: 11, fontFamily: fonts.sansSemiBold, textTransform: "uppercase", letterSpacing: 0.5 },
   pickerRow: { flexDirection: "row", gap: 8 },
   pickerBtn: { flex: 1, minHeight: 40, paddingVertical: 8, paddingHorizontal: 8 },
