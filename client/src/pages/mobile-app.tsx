@@ -38,6 +38,8 @@ interface PhoneVehicle {
   nextServiceKm: number;
   fuelType: string;
   isBike: boolean;
+  insuranceDays?: number | null;
+  pucDays?: number | null;
 }
 
 const DEMO_VEHICLES: PhoneVehicle[] = [
@@ -51,6 +53,8 @@ const DEMO_VEHICLES: PhoneVehicle[] = [
     nextServiceKm: 15000,
     fuelType: "Petrol",
     isBike: true,
+    insuranceDays: 142,
+    pucDays: 9,
   },
   {
     id: "indie",
@@ -62,6 +66,8 @@ const DEMO_VEHICLES: PhoneVehicle[] = [
     nextServiceKm: 10000,
     fuelType: "Electric",
     isBike: true,
+    insuranceDays: 298,
+    pucDays: null,
   },
   {
     id: "polo",
@@ -73,6 +79,8 @@ const DEMO_VEHICLES: PhoneVehicle[] = [
     nextServiceKm: 40000,
     fuelType: "Petrol",
     isBike: false,
+    insuranceDays: 84,
+    pucDays: 52,
   },
 ];
 
@@ -203,6 +211,13 @@ export default function MobileAppPage() {
           /(bike|enfield|gt\s*650|duke|ktm|cb\d|scooter|activa|ather|indie|river|vespa|yamaha|pulsar|apache|twin)/.test(
             lower,
           );
+        const vDocs = liveDocs.filter((doc) => doc.vehicleId === v.id);
+        const latestDays = (type: string) => {
+          const matches = vDocs.filter((doc) => doc.type === type);
+          if (matches.length === 0) return null;
+          const latest = matches.reduce((a, b) => (b.expiryDate > a.expiryDate ? b : a));
+          return Math.ceil((new Date(`${latest.expiryDate}T00:00:00`).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        };
         return {
           id: v.id,
           nickname: v.nickname,
@@ -213,11 +228,13 @@ export default function MobileAppPage() {
           nextServiceKm: v.nextServiceKm,
           fuelType: v.fuelType.charAt(0).toUpperCase() + v.fuelType.slice(1),
           isBike,
+          insuranceDays: latestDays("insurance"),
+          pucDays: latestDays("puc"),
         };
       });
     }
     return DEMO_VEHICLES;
-  }, [liveVehicles]);
+  }, [liveVehicles, liveDocs]);
 
   const activeVehicle = vehicles.find((v) => v.id === selectedVehicleId) ?? vehicles[0];
   const totalKm = vehicles.reduce((sum, v) => sum + v.odoKm, 0);
@@ -534,8 +551,13 @@ export default function MobileAppPage() {
                           {vehicles.map((v) => {
                             const span = Math.max(1, v.nextServiceKm - v.lastServiceKm);
                             const pct = Math.min(100, Math.max(4, Math.round(((v.odoKm - v.lastServiceKm) / span) * 100)));
-                            const remaining = Math.max(0, v.nextServiceKm - v.odoKm);
-                            const isExpiring = remaining <= 800;
+                            const remaining = v.nextServiceKm - v.odoKm;
+                            const isOverdue = remaining <= 0;
+                            const insUrgent = v.insuranceDays != null && v.insuranceDays <= expiryWindow;
+                            const pucUrgent = v.pucDays != null && v.pucDays <= expiryWindow;
+                            const isExpiring = isOverdue || insUrgent || pucUrgent;
+                            const fmtDays = (d: number) =>
+                              d < 0 ? `Expired ${Math.abs(d)}d ago` : d === 0 ? "Expires today" : `${d}d left`;
                             return (
                               <button
                                 key={v.id}
@@ -590,18 +612,6 @@ export default function MobileAppPage() {
                                       {v.model}
                                     </div>
                                   </div>
-                                  <div className="text-right">
-                                    <div
-                                      className="pg-num text-[10px]"
-                                      style={{ color: isExpiring ? P.expiryText : P.inkMute }}
-                                    >
-                                      {remaining === 0
-                                        ? "Overdue"
-                                        : isExpiring
-                                          ? `${remaining.toLocaleString("en-IN")} km left`
-                                          : `${remaining.toLocaleString("en-IN")} km`}
-                                    </div>
-                                  </div>
                                   <ChevronRight className="size-3.5 shrink-0" style={{ color: P.inkMute }} strokeWidth={1.35} />
                                 </div>
                                 <div
@@ -613,9 +623,41 @@ export default function MobileAppPage() {
                                     style={{ width: `${pct}%`, backgroundColor: P.barNeutral }}
                                   />
                                 </div>
-                                <div className="pg-num text-[9.2px]" style={{ color: P.inkMute }}>
-                                  {km(v.odoKm)} / {km(v.nextServiceKm)}
+                                <div className="pg-num flex flex-wrap items-center gap-x-1.5 text-[9.5px]" style={{ color: P.inkMute }}>
+                                  <span>
+                                    Odo: <span style={{ color: P.ink }}>{km(v.odoKm)}</span>
+                                  </span>
+                                  <span style={{ color: P.lineStrong }}>·</span>
+                                  <span>
+                                    Next svc:{" "}
+                                    <span style={{ color: isOverdue ? P.expiryText : P.ink }}>
+                                      {isOverdue ? "Overdue" : km(v.nextServiceKm)}
+                                    </span>
+                                  </span>
                                 </div>
+                                {(v.insuranceDays != null || v.pucDays != null) && (
+                                  <div className="pg-num flex flex-wrap items-center gap-x-1.5 text-[9.2px]" style={{ color: P.inkMute }}>
+                                    {v.insuranceDays != null && (
+                                      <span>
+                                        Insurance:{" "}
+                                        <span style={{ color: insUrgent ? P.expiryText : P.inkMute, fontWeight: insUrgent ? 500 : 400 }}>
+                                          {fmtDays(v.insuranceDays)}
+                                        </span>
+                                      </span>
+                                    )}
+                                    {v.insuranceDays != null && v.pucDays != null && (
+                                      <span style={{ color: P.lineStrong }}>·</span>
+                                    )}
+                                    {v.pucDays != null && (
+                                      <span>
+                                        PUC:{" "}
+                                        <span style={{ color: pucUrgent ? P.expiryText : P.inkMute, fontWeight: pucUrgent ? 500 : 400 }}>
+                                          {fmtDays(v.pucDays)}
+                                        </span>
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </button>
                             );
                           })}

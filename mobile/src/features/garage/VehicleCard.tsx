@@ -1,21 +1,47 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { Vehicle } from "@/api/types";
+import type { Vehicle, VehicleDocument } from "@/api/types";
 import { Icon } from "@/components/Icon";
 import { VehicleIcon } from "@/components/VehicleIcon";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
-import { formatKm, getServiceSummary } from "@/utils/format";
+import { formatKm, getDocExpiryStatus, getServiceSummary } from "@/utils/format";
+
+function getLatestDocByType(
+  docs: VehicleDocument[],
+  type: "insurance" | "puc",
+): VehicleDocument | null {
+  const matches = docs.filter((d) => d.type === type);
+  if (matches.length === 0) return null;
+  return matches.reduce((latest, curr) =>
+    curr.expiryDate > latest.expiryDate ? curr : latest,
+  );
+}
+
+function shortDocStatus(doc: VehicleDocument, windowDays: number) {
+  const status = getDocExpiryStatus(doc.expiryDate, windowDays);
+  if (status.daysLeft < 0) {
+    return { text: `Expired ${Math.abs(status.daysLeft)}d ago`, urgent: true };
+  }
+  if (status.daysLeft === 0) {
+    return { text: "Expires today", urgent: true };
+  }
+  return { text: `${status.daysLeft}d left`, urgent: status.urgent };
+}
 
 export function VehicleCard({
   vehicle,
   isOwner,
+  docs = [],
+  windowDays = 30,
   urgentDocCount,
   onPress,
   onAlertPress,
 }: {
   vehicle: Vehicle;
   isOwner: boolean;
+  docs?: VehicleDocument[];
+  windowDays?: number;
   urgentDocCount: number;
   onPress: () => void;
   onAlertPress?: () => void;
@@ -25,6 +51,14 @@ export function VehicleCard({
   const span = Math.max(1, vehicle.serviceIntervalKm || 5000);
   const done = Math.max(0, vehicle.odoKm - vehicle.lastServiceKm);
   const pct = Math.min(100, Math.max(4, Math.round((done / span) * 100)));
+  const nextServiceKm = vehicle.nextServiceKm || vehicle.lastServiceKm + span;
+  const remainingKm = nextServiceKm - vehicle.odoKm;
+  const isOverdue = remainingKm <= 0;
+
+  const insuranceDoc = getLatestDocByType(docs, "insurance");
+  const pucDoc = getLatestDocByType(docs, "puc");
+  const insuranceStatus = insuranceDoc ? shortDocStatus(insuranceDoc, windowDays) : null;
+  const pucStatus = pucDoc ? shortDocStatus(pucDoc, windowDays) : null;
 
   const hasExpiry = urgentDocCount > 0 || service.tone === "danger";
 
@@ -80,35 +114,7 @@ export function VehicleCard({
           </Text>
         </View>
 
-        <View style={styles.rightCol}>
-          {urgentDocCount > 0 ? (
-            <Pressable
-              hitSlop={8}
-              onPress={(e) => {
-                e.stopPropagation();
-                if (onAlertPress) onAlertPress();
-                else onPress();
-              }}
-            >
-              <Text style={[styles.statusText, { color: colors.expiryText }]}>
-                {urgentDocCount} expiring
-              </Text>
-            </Pressable>
-          ) : (
-            <Text
-              style={[
-                styles.statusText,
-                { color: service.tone === "danger" ? colors.expiryText : colors.textMuted },
-              ]}
-              numberOfLines={1}
-            >
-              {service.label
-                .replace("Next service at ", "Svc ")
-                .replace("Service overdue ", "Overdue ")}
-            </Text>
-          )}
-          <Icon name="chevronRight" size={14} color={colors.textMuted} />
-        </View>
+        <Icon name="chevronRight" size={14} color={colors.textMuted} />
       </View>
 
       <View style={[styles.progressTrack, { backgroundColor: colors.surfaceElevated }]}>
@@ -123,9 +129,60 @@ export function VehicleCard({
         />
       </View>
 
-      <Text style={[styles.odo, { color: colors.textMuted }]}>
-        {formatKm(vehicle.odoKm)} / {formatKm(vehicle.nextServiceKm || vehicle.lastServiceKm + span)}
-      </Text>
+      <View style={styles.statsRow}>
+        <Text style={[styles.statText, { color: colors.textMuted }]} numberOfLines={1}>
+          Odo: <Text style={{ color: colors.text }}>{formatKm(vehicle.odoKm)}</Text>
+        </Text>
+        <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
+        <Text style={[styles.statText, { color: colors.textMuted }]} numberOfLines={1}>
+          Next svc:{" "}
+          <Text style={{ color: isOverdue ? colors.expiryText : colors.text }}>
+            {isOverdue ? "Overdue" : formatKm(nextServiceKm)}
+          </Text>
+        </Text>
+      </View>
+
+      {insuranceStatus || pucStatus ? (
+        <Pressable
+          hitSlop={6}
+          onPress={(e) => {
+            e.stopPropagation();
+            if (onAlertPress) onAlertPress();
+            else onPress();
+          }}
+          style={styles.docsRow}
+        >
+          {insuranceStatus ? (
+            <Text style={[styles.docText, { color: colors.textMuted }]} numberOfLines={1}>
+              Insurance:{" "}
+              <Text
+                style={{
+                  color: insuranceStatus.urgent ? colors.expiryText : colors.textMuted,
+                  fontFamily: insuranceStatus.urgent ? fonts.monoMedium : fonts.mono,
+                }}
+              >
+                {insuranceStatus.text}
+              </Text>
+            </Text>
+          ) : null}
+          {insuranceStatus && pucStatus ? (
+            <Text style={[styles.statDot, { color: colors.borderStrong }]}>·</Text>
+          ) : null}
+          {pucStatus ? (
+            <Text style={[styles.docText, { color: colors.textMuted }]} numberOfLines={1}>
+              PUC:{" "}
+              <Text
+                style={{
+                  color: pucStatus.urgent ? colors.expiryText : colors.textMuted,
+                  fontFamily: pucStatus.urgent ? fonts.monoMedium : fonts.mono,
+                }}
+              >
+                {pucStatus.text}
+              </Text>
+            </Text>
+          ) : null}
+        </Pressable>
+      ) : null}
     </Pressable>
   );
 }
@@ -133,7 +190,7 @@ export function VehicleCard({
 const styles = StyleSheet.create({
   row: {
     paddingVertical: 14,
-    gap: 9,
+    gap: 8,
   },
   topRow: {
     flexDirection: "row",
@@ -173,16 +230,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontFamily: fonts.sans,
   },
-  rightCol: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  statusText: {
-    fontSize: 10.5,
-    fontFamily: fonts.mono,
-    ...tabularNums,
-  },
   progressTrack: {
     height: 2.5,
     borderRadius: 1.25,
@@ -192,7 +239,27 @@ const styles = StyleSheet.create({
     height: "100%",
     borderRadius: 1.25,
   },
-  odo: {
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  statText: {
+    fontSize: 10.5,
+    fontFamily: fonts.mono,
+    ...tabularNums,
+  },
+  statDot: {
+    fontSize: 10.5,
+  },
+  docsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  docText: {
     fontSize: 9.8,
     fontFamily: fonts.mono,
     ...tabularNums,

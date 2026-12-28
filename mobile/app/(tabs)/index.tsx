@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createVehicle, fetchAllDocuments, fetchVehicles } from "@/api";
-import type { InsertVehicleInput } from "@/api/types";
+import type { InsertVehicleInput, VehicleDocument } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Icon } from "@/components/Icon";
 import { LogoMark } from "@/components/LogoMark";
@@ -47,17 +47,22 @@ export default function GarageScreen() {
   const vehicles = vehiclesQuery.data ?? [];
   const allDocs = docsQuery.data ?? [];
 
-  const { urgentByVehicle, totalUrgentDocs, totalKm } = useMemo(() => {
+  const { urgentByVehicle, docsByVehicle, totalUrgentDocs, totalKm } = useMemo(() => {
     const map = new Map<string, number>();
+    const docsMap = new Map<string, VehicleDocument[]>();
     let urgent = 0;
     for (const doc of allDocs) {
+      const list = docsMap.get(doc.vehicleId);
+      if (list) list.push(doc);
+      else docsMap.set(doc.vehicleId, [doc]);
+
       if (getDocExpiryStatus(doc.expiryDate, windowDays).urgent) {
         map.set(doc.vehicleId, (map.get(doc.vehicleId) ?? 0) + 1);
         urgent += 1;
       }
     }
     const km = vehicles.reduce((sum, v) => sum + (v.odoKm || 0), 0);
-    return { urgentByVehicle: map, totalUrgentDocs: urgent, totalKm: km };
+    return { urgentByVehicle: map, docsByVehicle: docsMap, totalUrgentDocs: urgent, totalKm: km };
   }, [allDocs, vehicles, windowDays]);
 
   const refreshing = vehiclesQuery.isRefetching || docsQuery.isRefetching;
@@ -190,6 +195,8 @@ export default function GarageScreen() {
                   key={v.id}
                   vehicle={v}
                   isOwner={v.userId === user?.id}
+                  docs={docsByVehicle.get(v.id) ?? []}
+                  windowDays={windowDays}
                   urgentDocCount={urgentByVehicle.get(v.id) ?? 0}
                   onPress={() => router.push({ pathname: "/vehicle/[id]", params: { id: v.id } })}
                   onAlertPress={() =>
