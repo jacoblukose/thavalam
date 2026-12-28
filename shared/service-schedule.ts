@@ -389,73 +389,14 @@ export function buildServiceSchedule(
     defaultDueDate: string | null;
   };
 
-  // Anchor future intervals accurately:
-  // - If we know a last service (km and/or date), generate completed/prior slots up to it
-  //   and step upcoming slots forward from that real service point (so low-mileage old
-  //   vehicles don't jump years ahead in km, e.g. 16k -> 20k instead of 16k -> 64k).
-  // - Otherwise, step directly from ownership start date & 0 km.
-  const futureBaseKm = hasKnownLastService ? effectiveLastServiceKm : 0;
-  const futureBaseDate = hasKnownLastService
-    ? (effectiveLastServiceDate ?? anchorDate)
-    : anchorDate;
-
-  const kmPriorCount = effectiveLastServiceKm > 0
-    ? Math.floor(effectiveLastServiceKm / intervalKm)
-    : 0;
-  const timePriorCount = effectiveLastServiceDate
-    ? Math.floor((Math.max(0, Math.round(diffDaysIso(anchorDate, effectiveLastServiceDate) / 30.4375)) + 1) / intervalMonths)
-    : 0;
-  const priorCount = hasKnownLastService
-    ? Math.max(1, kmPriorCount, timePriorCount)
-    : 0;
-
+  // Fixed manufacturer-style schedule anchored strictly to purchaseDate & 0 km:
+  // Service #1 = 1x interval, Service #2 = 2x interval, etc.
+  // Logging a service bill records actual km/date done WITHOUT shifting target km/dates.
   const rawSlots: RawSlot[] = [];
-  let nextSlotNumber = 1;
-
-  // Prior / historical milestone slots up through effectiveLastServiceKm
-  for (let p = 1; p <= Math.min(priorCount, MAX_GENERATED_SLOTS); p++) {
-    const id = `slot-${nextSlotNumber}`;
-    const defaultTargetKm = p === priorCount && effectiveLastServiceKm > 0
-      ? effectiveLastServiceKm
-      : p * intervalKm;
-    const defaultDueDate =
-      p === priorCount && effectiveLastServiceDate
-        ? effectiveLastServiceDate
-        : addMonthsClamped(anchorDate, p * intervalMonths);
-    const ov = overrideMap.get(id);
-    const isCustom = Boolean(
-      ov &&
-        (ov.label !== undefined ||
-          ov.targetKm !== undefined ||
-          ov.dueDate !== undefined ||
-          ov.notes !== undefined ||
-          ov.skipped === true ||
-          ov.completed === true ||
-          ov.linkedRecordId !== undefined),
-    );
-    rawSlots.push({
-      id,
-      index: nextSlotNumber,
-      label: ov?.label ?? `Service #${nextSlotNumber}`,
-      targetKm: ov?.targetKm ?? defaultTargetKm,
-      dueDate: ov?.dueDate ?? defaultDueDate,
-      notes: ov?.notes ?? "",
-      isCustom,
-      isExtra: false,
-      skipped: ov?.skipped === true,
-      manuallyCompleted: ov?.completed === true,
-      linkedRecordOverride: ov?.linkedRecordId,
-      defaultTargetKm,
-      defaultDueDate,
-    });
-    nextSlotNumber += 1;
-  }
-
-  // Upcoming repeating slots stepping forward from futureBaseKm & futureBaseDate
-  for (let k = 1; nextSlotNumber <= MAX_GENERATED_SLOTS; k++) {
-    const id = `slot-${nextSlotNumber}`;
-    const defaultTargetKm = futureBaseKm + k * intervalKm;
-    const defaultDueDate = addMonthsClamped(futureBaseDate, k * intervalMonths);
+  for (let n = 1; n <= MAX_GENERATED_SLOTS; n++) {
+    const id = `slot-${n}`;
+    const defaultTargetKm = n * intervalKm;
+    const defaultDueDate = addMonthsClamped(anchorDate, n * intervalMonths);
     const ov = overrideMap.get(id);
     const targetKm = ov?.targetKm ?? defaultTargetKm;
     const dueDate = ov?.dueDate ?? defaultDueDate;
@@ -471,8 +412,8 @@ export function buildServiceSchedule(
     );
     rawSlots.push({
       id,
-      index: nextSlotNumber,
-      label: ov?.label ?? `Service #${nextSlotNumber}`,
+      index: n,
+      label: ov?.label ?? `Service #${n}`,
       targetKm,
       dueDate,
       notes: ov?.notes ?? "",
@@ -484,10 +425,8 @@ export function buildServiceSchedule(
       defaultTargetKm,
       defaultDueDate,
     });
-    const doneCount = nextSlotNumber;
-    nextSlotNumber += 1;
     if (
-      doneCount >= Math.max(6, maxOverrideSlotIdx) &&
+      n >= Math.max(6, maxOverrideSlotIdx) &&
       defaultTargetKm >= horizonKm &&
       defaultDueDate >= horizonDate
     ) {
@@ -588,7 +527,7 @@ export function buildServiceSchedule(
     } else if (
       hasKnownLastService &&
       ((effectiveLastServiceKm > 0 && slot.targetKm <= effectiveLastServiceKm) ||
-        (effectiveLastServiceDate !== null && slot.dueDate <= effectiveLastServiceDate))
+        (effectiveLastServiceDate !== null && slot.dueDate < effectiveLastServiceDate))
     ) {
       status = "prior";
     } else {
@@ -624,14 +563,15 @@ export function buildServiceSchedule(
 
   const overdueCount = slots.filter((s) => s.status === "overdue").length;
 
-  // Progress from previous completed/prior slot (or effectiveLastServiceKm) to nextService.targetKm
+  // Progress across the fixed bucket leading to nextService.targetKm
   let progressPct = 100;
   if (nextService) {
     const nextIdx = slots.findIndex((s) => s.id === nextService.id);
     const prevSlot = nextIdx > 0 ? slots[nextIdx - 1] : null;
-    const baseKm = Math.max(effectiveLastServiceKm, prevSlot ? prevSlot.targetKm : 0);
-    const spanKm = Math.max(1, nextService.targetKm - (baseKm < nextService.targetKm ? baseKm : Math.max(0, nextService.targetKm - intervalKm)));
-    const startKm = baseKm < nextService.targetKm ? baseKm : Math.max(0, nextService.targetKm - intervalKm);
+    const startKm = prevSlot && prevSlot.targetKm < nextService.targetKm
+      ? prevSlot.targetKm
+      : Math.max(0, nextService.targetKm - intervalKm);
+    const spanKm = Math.max(1, nextService.targetKm - startKm);
     progressPct = Math.min(100, Math.max(4, Math.round(((odoKm - startKm) / spanKm) * 100)));
   }
 
@@ -719,4 +659,23 @@ export function computeSyncedVehicleFields(
       ? schedule.effectiveLastServiceKm + schedule.intervalKm
       : schedule.summary.targetKm,
   };
+}
+
+/**
+ * Sorts service records newest-first by service date (ISO or human format),
+ * breaking ties by higher odometer reading, then newer createdAt timestamp.
+ */
+export function sortServiceRecordsDesc<
+  T extends { date: string; odometerKm: number; createdAt?: string | Date | null },
+>(records: T[]): T[] {
+  return [...records].sort((a, b) => {
+    const da = parseToIsoDate(a.date) ?? "";
+    const db = parseToIsoDate(b.date) ?? "";
+    if (da !== db) return db.localeCompare(da);
+    const odoDiff = (b.odometerKm || 0) - (a.odometerKm || 0);
+    if (odoDiff !== 0) return odoDiff;
+    const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return tb - ta;
+  });
 }

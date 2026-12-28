@@ -97,11 +97,36 @@ export async function fetchServiceRecords(vehicleId: string): Promise<ServiceRec
   return res.json();
 }
 
-export async function createServiceRecord(vehicleId: string, record: Omit<InsertServiceRecord, "vehicleId">): Promise<ServiceRecord> {
+export type ServiceRecordMutationInput = Omit<InsertServiceRecord, "vehicleId"> & {
+  file?: File;
+  removeFile?: boolean;
+};
+
+function buildServiceFormData(data: Partial<ServiceRecordMutationInput>): FormData {
+  const formData = new FormData();
+  if (data.title !== undefined) formData.append("title", data.title);
+  if (data.date !== undefined) formData.append("date", data.date);
+  if (data.odometerKm !== undefined) formData.append("odometerKm", String(data.odometerKm));
+  if (data.amount !== undefined) formData.append("amount", String(data.amount));
+  if (data.workshop !== undefined) formData.append("workshop", data.workshop);
+  if (data.items !== undefined) formData.append("items", JSON.stringify(data.items));
+  if (data.resetsInterval !== undefined) formData.append("resetsInterval", String(data.resetsInterval));
+  if (data.removeFile) formData.append("removeFile", "true");
+  if (data.file) formData.append("file", data.file);
+  return formData;
+}
+
+export function getServiceRecordFileUrl(vehicleId: string, serviceId: string): string {
+  return `${API_BASE}/vehicles/${vehicleId}/services/${serviceId}/file`;
+}
+
+export async function createServiceRecord(vehicleId: string, record: ServiceRecordMutationInput): Promise<ServiceRecord> {
+  const useForm = Boolean(record.file);
   const res = await fetch(`${API_BASE}/vehicles/${vehicleId}/services`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(record),
+    ...(useForm
+      ? { body: buildServiceFormData(record) }
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(record) }),
   });
   if (!res.ok) throw new Error("Failed to create service record");
   return res.json();
@@ -110,12 +135,14 @@ export async function createServiceRecord(vehicleId: string, record: Omit<Insert
 export async function updateServiceRecord(
   vehicleId: string,
   serviceId: string,
-  updates: Partial<Omit<InsertServiceRecord, "vehicleId">>,
+  updates: Partial<ServiceRecordMutationInput>,
 ): Promise<ServiceRecord> {
+  const useForm = Boolean(updates.file || updates.removeFile);
   const res = await fetch(`${API_BASE}/vehicles/${vehicleId}/services/${serviceId}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(updates),
+    ...(useForm
+      ? { body: buildServiceFormData(updates) }
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(updates) }),
   });
   if (!res.ok) throw new Error("Failed to update service record");
   return res.json();

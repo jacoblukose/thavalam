@@ -1320,6 +1320,7 @@ describe("Signed document URL and push token routes", () => {
     // DELETE service record also syncs vehicle schedule
     mockStorage.updateVehicle.mockClear();
     mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.getServiceRecords.mockResolvedValueOnce([]);
     mockStorage.deleteServiceRecord.mockResolvedValueOnce(true);
     mockStorage.getVehicle.mockResolvedValueOnce({
       id: "v1",
@@ -1337,6 +1338,170 @@ describe("Signed document URL and push token routes", () => {
       lastServiceKm: 0,
       lastServiceDate: null,
       nextServiceKm: 10000,
+    });
+  });
+
+  it("supports service bill PDF uploads, file proxy, signed URLs, replace/remove, and delete cleanup", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = buildApp();
+    const httpServer = createServer(app);
+    await registerRoutes(httpServer, app);
+
+    await new Promise<void>((resolve, reject) => {
+      httpServer.listen(0, async () => {
+        try {
+          const base = `http://127.0.0.1:${(httpServer.address() as any).port}`;
+          const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
+
+          // POST multipart service record with PDF
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/services/bill.pdf");
+          mockStorage.createServiceRecord.mockResolvedValueOnce({
+            id: "s-pdf",
+            title: "15k Service",
+            date: "2026-03-09",
+            odometerKm: 15000,
+            fileUrl: "user-1/v1/services/bill.pdf",
+            fileName: "bill.pdf",
+          });
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", year: "2025", odoKm: 15000 });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+          const fd = new FormData();
+          fd.append("title", "15k Service");
+          fd.append("date", "2026-03-09");
+          fd.append("odometerKm", "15000");
+          fd.append("amount", "4500");
+          fd.append("workshop", "VW");
+          fd.append("items", JSON.stringify(["Oil", "Filter"]));
+          fd.append("resetsInterval", "true");
+          fd.append("file", new Blob([pdfBytes], { type: "application/pdf" }), "bill.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/services`, { method: "POST", body: fd })).status).toBe(201);
+          expect(mockUploadToSupabase).toHaveBeenCalled();
+
+          // POST mismatched magic bytes -> 400
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          const fdBad = new FormData();
+          fdBad.append("title", "Bad");
+          fdBad.append("date", "2026-03-09");
+          fdBad.append("odometerKm", "15000");
+          fdBad.append("workshop", "VW");
+          fdBad.append("file", new Blob([new Uint8Array([0, 1, 2, 3])], { type: "image/png" }), "bad.png");
+          expect((await fetch(`${base}/api/vehicles/v1/services`, { method: "POST", body: fdBad })).status).toBe(400);
+
+          // GET /file proxy returns strict headers
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-pdf", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          mockDownloadFromSupabase.mockResolvedValueOnce({ buffer: Buffer.from(pdfBytes), contentType: "application/pdf" });
+          const fileRes = await fetch(`${base}/api/vehicles/v1/services/s-pdf/file`);
+          expect(fileRes.status).toBe(200);
+          expect(fileRes.headers.get("x-content-type-options")).toBe("nosniff");
+          expect(fileRes.headers.get("content-disposition")).toContain("inline");
+
+          // GET /url signed URL
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-pdf", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          mockCreateSignedUrl.mockResolvedValueOnce("https://signed.example/bill.pdf");
+          const urlRes = await fetch(`${base}/api/vehicles/v1/services/s-pdf/url`);
+          expect(urlRes.status).toBe(200);
+          expect((await urlRes.json()).url).toBe("https://signed.example/bill.pdf");
+
+          // PATCH replace file + comma-separated items + numeric strings
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-pdf", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/services/bill2.pdf");
+          mockStorage.updateServiceRecord.mockResolvedValueOnce({ id: "s-pdf", fileUrl: "user-1/v1/services/bill2.pdf", fileName: "bill2.pdf" });
+          mockDeleteFromSupabase.mockResolvedValueOnce(undefined);
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", year: "2025", odoKm: 15000 });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+          const fdReplace = new FormData();
+          fdReplace.append("title", "Updated");
+          fdReplace.append("date", "2026-03-10");
+          fdReplace.append("workshop", "VW");
+          fdReplace.append("odometerKm", "15200");
+          fdReplace.append("amount", "4800");
+          fdReplace.append("items", "Oil, Filter");
+          fdReplace.append("resetsInterval", "false");
+          fdReplace.append("file", new Blob([pdfBytes], { type: "application/pdf" }), "bill2.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-pdf`, { method: "PATCH", body: fdReplace })).status).toBe(200);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/services/bill.pdf");
+
+          // PATCH removeFile deletes old file
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-pdf", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          mockStorage.updateServiceRecord.mockResolvedValueOnce({ id: "s-pdf", fileUrl: null, fileName: null });
+          mockDeleteFromSupabase.mockResolvedValueOnce(undefined);
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", year: "2025", odoKm: 15000 });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+          const fdRm = new FormData();
+          fdRm.append("removeFile", "true");
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-pdf`, { method: "PATCH", body: fdRm })).status).toBe(200);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/services/bill.pdf");
+
+          // DELETE cleans up attached bill file
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-pdf", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          mockStorage.deleteServiceRecord.mockResolvedValueOnce(true);
+          mockDeleteFromSupabase.mockResolvedValueOnce(undefined);
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", year: "2025", odoKm: 15000 });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-pdf`, { method: "DELETE" })).status).toBe(204);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/services/bill.pdf");
+
+          // 404 & 500 cases
+          mockStorage.getVehicle.mockResolvedValueOnce(undefined);
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-pdf/file`)).status).toBe(404);
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s-nofile", fileUrl: null }]);
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-nofile/file`)).status).toBe(404);
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-err", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          mockDownloadFromSupabase.mockRejectedValueOnce(new Error("boom"));
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-err/file`)).status).toBe(500);
+          mockStorage.getVehicle.mockResolvedValueOnce(undefined);
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-pdf/url`)).status).toBe(404);
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s-nofile", fileUrl: null }]);
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-nofile/url`)).status).toBe(404);
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-err", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          mockCreateSignedUrl.mockRejectedValueOnce(new Error("boom"));
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-err/url`)).status).toBe(500);
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+          const fdMissing = new FormData();
+          fdMissing.append("removeFile", "true");
+          expect((await fetch(`${base}/api/vehicles/v1/services/missing`, { method: "PATCH", body: fdMissing })).status).toBe(404);
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s-pdf", fileUrl: null }]);
+          const fdBadReplace = new FormData();
+          fdBadReplace.append("file", new Blob([new Uint8Array([0, 1, 2, 3])], { type: "image/png" }), "bad.png");
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-pdf`, { method: "PATCH", body: fdBadReplace })).status).toBe(400);
+
+          resolve();
+        } catch (err) {
+          reject(err);
+        } finally {
+          httpServer.close();
+          errSpy.mockRestore();
+        }
+      });
     });
   });
 });

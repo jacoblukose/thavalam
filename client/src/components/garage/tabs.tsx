@@ -50,7 +50,9 @@ import {
   docTypeLabel,
   DocumentPreviewDialog,
   EditDocumentDialog,
+  ServiceFilePreviewDialog,
 } from "./dialogs";
+import { sortServiceRecordsDesc } from "@shared/service-schedule";
 
 export function formatMoney(n: number, currency = "INR") {
   try {
@@ -156,6 +158,8 @@ export function ServiceHistoryTab({
 }) {
   const queryClient = useQueryClient();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [previewRecord, setPreviewRecord] = useState<ServiceRecord | null>(null);
+  const sortedRecords = sortServiceRecordsDesc(records);
   const deleteMut = useMutation({
     mutationFn: (serviceId: string) => deleteServiceRecord(vehicleId, serviceId),
     onSuccess: () => {
@@ -191,12 +195,13 @@ export function ServiceHistoryTab({
               <th className="px-4 py-3 text-right">Odometer</th>
               <th className="px-4 py-3">Workshop</th>
               <th className="px-4 py-3">Items</th>
+              <th className="px-4 py-3">Bill</th>
               <th className="px-4 py-3 text-right">Cost</th>
               <th className="w-24 px-3 py-3"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
-            {records.map((r) => (
+            {sortedRecords.map((r) => (
               <tr key={r.id} className="group transition-colors hover:bg-secondary/35">
                 <td className="pg-num whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                   {r.date}
@@ -217,6 +222,20 @@ export function ServiceHistoryTab({
                 <td className="px-4 py-3 text-xs text-muted-foreground">{r.workshop}</td>
                 <td className="max-w-[220px] truncate px-4 py-3 text-xs text-muted-foreground">
                   {r.items.length > 0 ? r.items.join(" · ") : "—"}
+                </td>
+                <td className="px-4 py-3 text-xs whitespace-nowrap">
+                  {r.fileUrl ? (
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 text-[#55692A] underline-offset-2 hover:underline cursor-pointer"
+                      onClick={() => setPreviewRecord(r)}
+                    >
+                      <FileText className="size-3.5 shrink-0" strokeWidth={1.7} />
+                      {r.fileName || "View"}
+                    </button>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </td>
                 <td className="pg-num whitespace-nowrap px-4 py-3 text-right text-xs font-medium text-foreground">
                   {r.amount === 0 ? "Free" : formatMoney(r.amount, currency)}
@@ -285,6 +304,14 @@ export function ServiceHistoryTab({
           </Button>
         )}
       </div>
+      <ServiceFilePreviewDialog
+        open={!!previewRecord}
+        onOpenChange={(o) => {
+          if (!o) setPreviewRecord(null);
+        }}
+        vehicleId={vehicleId}
+        record={previewRecord}
+      />
     </div>
   );
 }

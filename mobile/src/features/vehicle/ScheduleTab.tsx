@@ -336,8 +336,8 @@ export function ScheduleTab({
             ) : null}
 
             {slot.matchedRecordTitle ? (
-              <Text style={[styles.noteText, { color: colors.textMuted }]}>
-                Logged: {slot.matchedRecordTitle} ({slot.matchedRecordDate} · {formatKm(slot.matchedRecordKm ?? 0)})
+              <Text style={[styles.noteText, { color: colors.sageText }]}>
+                Done at {formatKm(slot.matchedRecordKm ?? 0)} · {slot.matchedRecordDate} — {slot.matchedRecordTitle}
               </Text>
             ) : slot.manuallyCompleted ? (
               <Text style={[styles.noteText, { color: colors.sageText }]}>

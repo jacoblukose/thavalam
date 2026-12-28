@@ -308,8 +308,9 @@ export function ServiceScheduleTab({
                       )}
                     </div>
                     {slot.matchedRecordTitle ? (
-                      <div className="mt-0.5 text-xs text-muted-foreground">
-                        Logged: {slot.matchedRecordTitle} ({slot.matchedRecordDate} · {km(slot.matchedRecordKm ?? 0)})
+                      <div className="mt-0.5 text-xs text-[#55692A]">
+                        Done at <span className="pg-num">{km(slot.matchedRecordKm ?? 0)}</span> ·{" "}
+                        <span className="pg-num">{slot.matchedRecordDate}</span> — {slot.matchedRecordTitle}
                       </div>
                     ) : slot.manuallyCompleted ? (
                       <div className="mt-0.5 text-xs text-[#55692A]">

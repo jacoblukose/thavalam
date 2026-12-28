@@ -275,6 +275,7 @@ export function ScanReceiptDialog({
             .map((s) => s.trim())
             .filter(Boolean),
           resetsInterval: serviceDraft.resetsInterval,
+          file: scannedFile || undefined,
         });
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["serviceRecords", activeVehicle.id] }),
@@ -486,7 +487,7 @@ export function ScanReceiptDialog({
                     <span className="truncate font-medium text-foreground">
                       {scannedFile.name}
                     </span>
-                    {(category === "insurance" || category === "pollution") && (
+                    {(category === "insurance" || category === "pollution" || category === "service") && (
                       <span className="shrink-0 text-[11px] text-[#55692A]">· attached on save</span>
                     )}
                   </div>
