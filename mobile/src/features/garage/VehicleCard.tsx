@@ -50,6 +50,7 @@ export function VehicleCard({
   const { colors } = useTheme();
   const schedule = buildServiceSchedule(vehicle);
   const { summary } = schedule;
+  const pct = schedule.progressPct;
   const isOverdue = summary.isOverdue;
 
   const insuranceDoc = getLatestDocByType(docs, "insurance");
@@ -115,6 +116,20 @@ export function VehicleCard({
         </View>
 
         <Icon name="chevronRight" size={14} color={colors.textMuted} />
+      </View>
+
+      <View style={[styles.progressTrack, { backgroundColor: colors.background }]}>
+        {!schedule.needsPurchaseDate ? (
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${pct}%`,
+                backgroundColor: isOverdue ? colors.danger : colors.sage,
+              },
+            ]}
+          />
+        ) : null}
       </View>
 
       <View style={styles.metricsRow}>
@@ -230,6 +245,15 @@ const styles = StyleSheet.create({
   meta: {
     fontSize: 11.5,
     fontFamily: fonts.sans,
+  },
+  progressTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 2,
   },
   metricsRow: {
     flexDirection: "row",
