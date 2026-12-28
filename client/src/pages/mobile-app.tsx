@@ -15,7 +15,6 @@ import {
   ScanLine,
   ShieldCheck,
   User,
-  Warehouse,
   Wrench,
   Zap,
 } from "lucide-react";
@@ -40,6 +39,23 @@ interface PhoneVehicle {
   isBike: boolean;
   insuranceDays?: number | null;
   pucDays?: number | null;
+}
+
+function SimpleHomeIcon({ className, strokeWidth = 1.5 }: { className?: string; strokeWidth?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3 10.2 12 3l9 7.2V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
 }
 
 const DEMO_VEHICLES: PhoneVehicle[] = [
@@ -1166,7 +1182,7 @@ export default function MobileAppPage() {
                 <div className="flex h-[52px] items-stretch">
                   {(
                     [
-                      { key: "garage", label: "Garage", icon: Warehouse },
+                      { key: "garage", label: "Garage", icon: SimpleHomeIcon },
                       { key: "scan", label: "Scan", icon: ScanLine },
                       { key: "alerts", label: "Alerts", icon: Bell },
                       { key: "profile", label: "Profile", icon: User },
