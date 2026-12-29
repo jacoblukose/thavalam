@@ -232,7 +232,7 @@ export default function ScanScreen() {
 
   const scanTranslateY = scanLineAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [28, 152],
+    outputRange: [12, 135],
   });
 
   if (!vehiclesQuery.isLoading && ownedVehicles.length === 0) {
@@ -614,6 +614,7 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 2,
     opacity: 0.92,
+    zIndex: 2,
   },
   selectors: {
     gap: 12,
