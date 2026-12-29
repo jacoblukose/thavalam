@@ -345,12 +345,14 @@ export function DocumentsTab({
   documents,
   vehicleId,
   expiryWindowDays,
+  isElectric = false,
   onAdd,
   onScan,
 }: {
   documents: VehicleDocument[];
   vehicleId: string;
   expiryWindowDays: number;
+  isElectric?: boolean;
   onAdd: () => void;
   onScan?: () => void;
 }) {
@@ -374,7 +376,11 @@ export function DocumentsTab({
         icon={<FileText className="size-5" strokeWidth={1.7} />}
         illustration="/illustrations/feature-docs.jpg"
         title="No documents saved"
-        description="Store insurance policies and PUC certificates with gentle expiry reminders."
+        description={
+          isElectric
+            ? "Store insurance policies and warranty certificates with gentle expiry reminders."
+            : "Store insurance policies, PUC, and warranty certificates with gentle expiry reminders."
+        }
         actionLabel="Add document"
         onAction={onAdd}
         secondaryLabel={onScan ? "Scan document" : undefined}
@@ -503,6 +509,7 @@ export function DocumentsTab({
           }}
           vehicleId={vehicleId}
           doc={editingDoc}
+          isElectric={isElectric}
         />
       )}
       <DocumentPreviewDialog

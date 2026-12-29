@@ -482,6 +482,7 @@ export default function VehicleDetailScreen() {
               vehicleId={vehicleId}
               documents={docsQuery.data ?? []}
               isOwner={isOwner}
+              isElectric={vehicle.fuelType === "electric"}
             />
           ) : null}
         </View>

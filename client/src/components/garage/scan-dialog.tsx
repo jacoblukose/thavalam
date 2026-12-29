@@ -187,7 +187,18 @@ export function ScanReceiptDialog({
   }, [open, defaultCategory, defaultVehicleId, vehicles]);
 
   const activeVehicle = vehicles.find((v) => v.id === vehicleId) ?? vehicles[0];
-  const fuelUnit = activeVehicle?.fuelType === "electric" ? "kWh" : "L";
+  const isElectric = activeVehicle?.fuelType === "electric";
+  const fuelUnit = isElectric ? "kWh" : "L";
+  const visibleCategoryOptions = isElectric
+    ? CATEGORY_OPTIONS.filter((opt) => opt.value !== "pollution")
+    : CATEGORY_OPTIONS;
+
+  useEffect(() => {
+    if (isElectric && category === "pollution") {
+      setCategory("insurance");
+      resetScanState();
+    }
+  }, [isElectric, category]);
 
   const handleFile = async (rawFile: File | null | undefined) => {
     if (!rawFile || scanning) return;
@@ -343,7 +354,9 @@ export function ScanReceiptDialog({
             Scan receipt or document
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Upload a service bill, fuel slip, insurance policy, PUC certificate, or odometer photo to auto-fill the entry.
+            {isElectric
+              ? "Upload a service bill, charging slip, insurance policy, warranty card, or odometer photo to auto-fill the entry."
+              : "Upload a service bill, fuel slip, insurance policy, PUC certificate, or odometer photo to auto-fill the entry."}
           </DialogDescription>
         </DialogHeader>
 
@@ -352,7 +365,7 @@ export function ScanReceiptDialog({
           <div className="grid gap-1.5">
             <Label className="text-xs text-muted-foreground">Entry type</Label>
             <div className="flex flex-wrap gap-1.5">
-              {CATEGORY_OPTIONS.map((opt) => {
+              {visibleCategoryOptions.map((opt) => {
                 const active = category === opt.value;
                 return (
                   <button

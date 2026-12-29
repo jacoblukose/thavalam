@@ -1169,12 +1169,15 @@ export function AddDocumentDialog({
   open,
   onOpenChange,
   vehicleId,
+  isElectric = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   vehicleId: string;
+  isElectric?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const visibleDocTypes = isElectric ? DOC_TYPES.filter((t) => t.value !== "puc") : DOC_TYPES;
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [file, setFile] = useState<File | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -1292,7 +1295,7 @@ export function AddDocumentDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {DOC_TYPES.map((t) => (
+                  {visibleDocTypes.map((t) => (
                     <SelectItem key={t.value} value={t.value}>
                       {t.label}
                     </SelectItem>
@@ -1404,13 +1407,19 @@ export function EditDocumentDialog({
   onOpenChange,
   vehicleId,
   doc,
+  isElectric = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   vehicleId: string;
   doc: VehicleDocument;
+  isElectric?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const visibleDocTypes =
+    isElectric && doc.type !== "puc"
+      ? DOC_TYPES.filter((t) => t.value !== "puc")
+      : DOC_TYPES;
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(() =>
     doc.expiryDate ? new Date(`${doc.expiryDate}T00:00:00`) : undefined,
   );
@@ -1468,7 +1477,7 @@ export function EditDocumentDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {DOC_TYPES.map((t) => (
+                  {visibleDocTypes.map((t) => (
                     <SelectItem key={t.value} value={t.value}>
                       {t.label}
                     </SelectItem>

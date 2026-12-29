@@ -601,7 +601,9 @@ export default function Garage() {
                                 None
                               </div>
                               <div className="mt-1 text-xs text-muted-foreground">
-                                Add insurance or PUC
+                                {activeVehicle.fuelType === "electric"
+                                  ? "Add insurance or warranty"
+                                  : "Add insurance, PUC, or warranty"}
                               </div>
                             </>
                           )}
@@ -713,6 +715,7 @@ export default function Garage() {
                       documents={documents}
                       vehicleId={currentActiveId!}
                       expiryWindowDays={expiryWindowDays}
+                      isElectric={activeVehicle.fuelType === "electric"}
                       onAdd={() => setShowAddDocument(true)}
                       onScan={() => setScanDialog({ open: true, category: "insurance" })}
                     />
@@ -780,6 +783,7 @@ export default function Garage() {
             open={showAddDocument}
             onOpenChange={setShowAddDocument}
             vehicleId={currentActiveId}
+            isElectric={activeVehicle?.fuelType === "electric"}
           />
           {activeVehicle && (
             <>
