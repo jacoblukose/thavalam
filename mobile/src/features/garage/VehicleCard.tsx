@@ -125,7 +125,12 @@ export function VehicleCard({
               styles.progressFill,
               {
                 width: `${pct}%`,
-                backgroundColor: isOverdue ? colors.danger : colors.sage,
+                backgroundColor:
+                  summary.tone === "danger"
+                    ? colors.danger
+                    : summary.tone === "warning"
+                      ? colors.apricot
+                      : colors.sage,
               },
             ]}
           />

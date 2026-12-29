@@ -580,11 +580,28 @@ export default function Garage() {
                         <div className="mt-5">
                           <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
                             <span>Service interval progress</span>
-                            <span className="pg-num">{Math.round(schedule.progressPct)}%</span>
+                            <span className="pg-num">
+                              {Math.round(schedule.progressPct)}%
+                              {schedule.progressDriver === "time" && schedule.summary.daysUntilDue !== null
+                                ? schedule.summary.daysUntilDue >= 0
+                                  ? ` · time (${schedule.summary.daysUntilDue}d left)`
+                                  : ` · time (${Math.abs(schedule.summary.daysUntilDue)}d overdue)`
+                                : schedule.progressDriver === "km"
+                                  ? schedule.summary.remainingKm >= 0
+                                    ? ` · distance (${schedule.summary.remainingKm.toLocaleString("en-IN")} km left)`
+                                    : ` · distance (${Math.abs(schedule.summary.remainingKm).toLocaleString("en-IN")} km overdue)`
+                                  : ""}
+                            </span>
                           </div>
                           <Progress
                             value={schedule.progressPct}
-                            className="h-2 bg-secondary [&>div]:bg-primary"
+                            className={`h-2 bg-secondary ${
+                              schedule.summary.tone === "danger"
+                                ? "[&>div]:bg-[#A9261E]"
+                                : schedule.summary.tone === "warning"
+                                  ? "[&>div]:bg-[#FDA769]"
+                                  : "[&>div]:bg-[#ABC270]"
+                            }`}
                           />
                         </div>
                       )}

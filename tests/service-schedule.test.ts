@@ -159,7 +159,10 @@ describe("shared/service-schedule", () => {
     expect(result.summary.dueDate).toBe("2027-03-09");
     expect(result.summary.label).toBe("77,286 km or 9 Mar 2027");
     expect(result.summary.tone).toBe("success");
-    expect(result.progressPct).toBe(38); // (68k - 62,286) / 15,000
+    expect(result.kmProgressPct).toBe(38); // (68k - 62,286) / 15,000
+    expect(result.timeProgressPct).toBe(81); // 294 / 365 days
+    expect(result.progressDriver).toBe("time");
+    expect(result.progressPct).toBe(81); // max(km, time)
   });
 
   it("computes Next Service reminder from last service even when extra services push booklet slots years ahead (Taigun case)", () => {
@@ -200,7 +203,10 @@ describe("shared/service-schedule", () => {
     expect(result.summary.label).toBe("77,286 km or 10 Mar 2027");
     expect(result.summary.remainingKm).toBe(9286);
     expect(result.summary.isOverdue).toBe(false);
-    expect(result.progressPct).toBe(38);
+    expect(result.kmProgressPct).toBe(38);
+    expect(result.timeProgressPct).toBe(80);
+    expect(result.progressDriver).toBe("time");
+    expect(result.progressPct).toBe(80);
   });
 
   it("handles reminder overdue and due_soon states from last periodic service, and date-only lastService", () => {
@@ -259,7 +265,30 @@ describe("shared/service-schedule", () => {
     expect(dateOnly.summary.targetKm).toBe(30000);
     expect(dateOnly.summary.dueDate).toBe("2027-06-01");
     expect(dateOnly.summary.tone).toBe("success");
-    expect(dateOnly.progressPct).toBe(20);
+    expect(dateOnly.kmProgressPct).toBe(20);
+    expect(dateOnly.timeProgressPct).toBe(58);
+    expect(dateOnly.progressDriver).toBe("time");
+    expect(dateOnly.progressPct).toBe(58);
+
+    // Heavy driver: km outpaces elapsed time so progressDriver is "km"
+    const heavyDriver = buildServiceSchedule(
+      {
+        year: "2024",
+        purchaseDate: "2024-01-01",
+        odoKm: 29000,
+        lastServiceKm: 15000,
+        lastServiceDate: "2026-09-01",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(heavyDriver.kmProgressPct).toBe(93);
+    expect(heavyDriver.timeProgressPct).toBe(32);
+    expect(heavyDriver.progressDriver).toBe("km");
+    expect(heavyDriver.progressPct).toBe(93);
+    expect(heavyDriver.summary.tone).toBe("warning");
   });
 
   it("applies custom schedule overrides, skips slots, and supports extra milestones", () => {

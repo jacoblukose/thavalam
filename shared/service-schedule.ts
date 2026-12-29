@@ -113,6 +113,9 @@ export interface ServiceScheduleResult {
   nextService: ServiceScheduleSlot | null;
   overdueCount: number;
   progressPct: number;
+  kmProgressPct: number;
+  timeProgressPct: number;
+  progressDriver: "km" | "time" | null;
   summary: {
     label: string;
     shortLabel: string;
@@ -363,6 +366,9 @@ export function buildServiceSchedule(
       nextService: null,
       overdueCount: 0,
       progressPct: 0,
+      kmProgressPct: 0,
+      timeProgressPct: 0,
+      progressDriver: null,
       summary: {
         label: "Set registration / purchase date",
         shortLabel: "Set reg. date",
@@ -630,20 +636,49 @@ export function buildServiceSchedule(
   }
 
   let progressPct = 100;
-  if (hasKnownLastService && effectiveLastServiceKm > 0 && reminder) {
-    const spanKm = Math.max(1, reminder.targetKm - effectiveLastServiceKm);
-    progressPct = Math.min(
-      100,
-      Math.max(4, Math.round(((odoKm - effectiveLastServiceKm) / spanKm) * 100)),
-    );
-  } else if (nextService) {
-    const nextIdx = slots.findIndex((s) => s.id === nextService.id);
+  let kmProgressPct = 100;
+  let timeProgressPct = 0;
+  let progressDriver: "km" | "time" | null = null;
+
+  if (reminder) {
+    const nextIdx = nextService ? slots.findIndex((s) => s.id === nextService.id) : -1;
     const prevSlot = nextIdx > 0 ? slots[nextIdx - 1] : null;
-    const startKm = prevSlot && prevSlot.targetKm < nextService.targetKm
-      ? prevSlot.targetKm
-      : Math.max(0, nextService.targetKm - intervalKm);
-    const spanKm = Math.max(1, nextService.targetKm - startKm);
-    progressPct = Math.min(100, Math.max(4, Math.round(((odoKm - startKm) / spanKm) * 100)));
+
+    let startKm = 0;
+    let endKm = reminder.targetKm;
+    if (hasKnownLastService && effectiveLastServiceKm > 0) {
+      startKm = effectiveLastServiceKm;
+    } else if (nextService) {
+      startKm =
+        prevSlot && prevSlot.targetKm < nextService.targetKm
+          ? prevSlot.targetKm
+          : Math.max(0, nextService.targetKm - intervalKm);
+      endKm = nextService.targetKm;
+    }
+    const kmRatio = Math.min(1, Math.max(0, (odoKm - startKm) / Math.max(1, endKm - startKm)));
+    kmProgressPct = Math.round(kmRatio * 100);
+
+    let startDate: string | null = null;
+    if (hasKnownLastService && effectiveLastServiceDate !== null) {
+      startDate = effectiveLastServiceDate;
+    } else if (nextService) {
+      startDate =
+        prevSlot && prevSlot.dueDate < nextService.dueDate
+          ? prevSlot.dueDate
+          : anchorDate;
+    }
+
+    let timeRatio: number | null = null;
+    if (startDate && reminder.dueDate) {
+      const totalDays = Math.max(1, diffDaysIso(startDate, reminder.dueDate));
+      const elapsedDays = diffDaysIso(startDate, todayIso);
+      timeRatio = Math.min(1, Math.max(0, elapsedDays / totalDays));
+      timeProgressPct = Math.round(timeRatio * 100);
+    }
+
+    const useTime = timeRatio !== null && timeRatio > kmRatio;
+    progressDriver = useTime ? "time" : "km";
+    progressPct = Math.max(4, Math.round(Math.max(kmRatio, timeRatio ?? 0) * 100));
   }
 
   let label = "Schedule up to date";
@@ -691,6 +726,9 @@ export function buildServiceSchedule(
     nextService,
     overdueCount,
     progressPct,
+    kmProgressPct,
+    timeProgressPct,
+    progressDriver,
     summary: {
       label,
       shortLabel,

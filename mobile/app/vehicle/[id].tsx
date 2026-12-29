@@ -329,16 +329,36 @@ export default function VehicleDetailScreen() {
           </View>
 
           {!schedule.needsPurchaseDate ? (
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${pct}%`,
-                    backgroundColor: serviceSummary.tone === "danger" ? "#F8B3A9" : colors.primary,
-                  },
-                ]}
-              />
+            <View style={{ gap: 5 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ fontSize: 10, fontFamily: fonts.mono, color: colors.headerSub, letterSpacing: 0.4 }}>
+                  INTERVAL USED
+                </Text>
+                <Text style={{ fontSize: 10.5, fontFamily: fonts.monoMedium, color: colors.headerInk, ...tabularNums }}>
+                  {Math.round(pct)}%
+                  {schedule.progressDriver === "time"
+                    ? " · time"
+                    : schedule.progressDriver === "km"
+                      ? " · distance"
+                      : ""}
+                </Text>
+              </View>
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${pct}%`,
+                      backgroundColor:
+                        serviceSummary.tone === "danger"
+                          ? "#F8B3A9"
+                          : serviceSummary.tone === "warning"
+                            ? colors.apricot
+                            : colors.primary,
+                    },
+                  ]}
+                />
+              </View>
             </View>
           ) : null}
 
