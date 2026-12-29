@@ -17,6 +17,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
 import { SiteHeader } from "@/components/site-header";
+import { canViewMobileApp } from "@/lib/mobile-access";
 import { AuthModal } from "@/components/auth-modal";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
 import type { Vehicle, VehicleDocument } from "@shared/schema";
@@ -568,9 +569,11 @@ export default function Home() {
             <Link href="/garage" className="transition-colors hover:text-foreground">
               Garage
             </Link>
-            <Link href="/mobile" className="transition-colors hover:text-foreground">
-              Mobile app
-            </Link>
+            {canViewMobileApp(user?.email) && (
+              <Link href="/mobile" className="transition-colors hover:text-foreground">
+                Mobile app
+              </Link>
+            )}
             <Link href="/privacy" className="transition-colors hover:text-foreground">
               Privacy
             </Link>

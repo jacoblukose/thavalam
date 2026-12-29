@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
 import { SiteHeader } from "@/components/site-header";
 import { fetchAllDocuments, fetchCurrentUser, fetchVehicles } from "@/lib/api";
+import { canViewMobileApp } from "@/lib/mobile-access";
+import NotFound from "@/pages/not-found";
 
 type PhoneScreen = "garage" | "vehicle" | "scan" | "alerts" | "profile";
 type VehicleMiniTab = "service" | "fuel" | "docs";
@@ -188,6 +190,33 @@ function km(n: number) {
 }
 
 export default function MobileAppPage() {
+  const { data: user, isLoading } = useQuery({
+    queryKey: ["currentUser"],
+    queryFn: fetchCurrentUser,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-background text-foreground">
+        <SiteHeader />
+      </div>
+    );
+  }
+
+  if (!canViewMobileApp(user?.email)) {
+    return <NotFound />;
+  }
+
+  return <MobileAppDemo user={user ?? null} />;
+}
+
+function MobileAppDemo({
+  user,
+}: {
+  user: Awaited<ReturnType<typeof fetchCurrentUser>>;
+}) {
   const [screen, setScreen] = useState<PhoneScreen>("garage");
   const [bumpTab, setBumpTab] = useState<"garage" | "scan" | "alerts" | "profile">("scan");
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
@@ -196,13 +225,6 @@ export default function MobileAppPage() {
   const [scanState, setScanState] = useState<"idle" | "scanning" | "done">("idle");
   const [savedNotice, setSavedNotice] = useState(false);
   const [expiryWindow, setExpiryWindow] = useState<number>(30);
-
-  const { data: user } = useQuery({
-    queryKey: ["currentUser"],
-    queryFn: fetchCurrentUser,
-    retry: false,
-    staleTime: 5 * 60 * 1000,
-  });
 
   const { data: liveVehicles = [] } = useQuery({
     queryKey: ["vehicles"],

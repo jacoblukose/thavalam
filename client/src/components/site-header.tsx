@@ -7,6 +7,7 @@ import { Logo } from "@/components/logo";
 import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { fetchCurrentUser } from "@/lib/api";
+import { canViewMobileApp } from "@/lib/mobile-access";
 
 export type HomeSection = "home" | "features" | "how-it-works";
 
@@ -31,6 +32,7 @@ export function SiteHeader({
   const isHome = location === "/";
   const isGarage = location.startsWith("/garage");
   const isMobile = location.startsWith("/mobile");
+  const showMobileApp = canViewMobileApp(user?.email);
 
   function handleSectionNav(section: HomeSection) {
     setMenuOpen(false);
@@ -114,17 +116,19 @@ export function SiteHeader({
               <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
             )}
           </Link>
-          <Link
-            href="/mobile"
-            className={`relative py-4 whitespace-nowrap shrink-0 transition-colors ${
-              isMobile ? "text-white font-medium" : "hover:text-white"
-            }`}
-          >
-            Mobile app
-            {isMobile && (
-              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
-            )}
-          </Link>
+          {showMobileApp && (
+            <Link
+              href="/mobile"
+              className={`relative py-4 whitespace-nowrap shrink-0 transition-colors ${
+                isMobile ? "text-white font-medium" : "hover:text-white"
+              }`}
+            >
+              Mobile app
+              {isMobile && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+              )}
+            </Link>
+          )}
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -198,15 +202,17 @@ export function SiteHeader({
             >
               Garage
             </Link>
-            <Link
-              href="/mobile"
-              onClick={() => setMenuOpen(false)}
-              className={`rounded-lg px-3 py-2.5 transition-colors ${
-                isMobile ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              Mobile app
-            </Link>
+            {showMobileApp && (
+              <Link
+                href="/mobile"
+                onClick={() => setMenuOpen(false)}
+                className={`rounded-lg px-3 py-2.5 transition-colors ${
+                  isMobile ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                Mobile app
+              </Link>
+            )}
           </div>
         </nav>
       )}
