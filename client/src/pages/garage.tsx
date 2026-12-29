@@ -524,11 +524,11 @@ export default function Garage() {
                                   overdue ? "text-destructive" : "text-foreground"
                                 }`}
                               >
-                                {overdue ? "Overdue" : km(Math.max(0, sp.remainingKm))}
+                                {overdue ? "Overdue" : km(sp.targetKm)}
                               </div>
                               <div className="pg-num mt-1 text-xs text-muted-foreground">
                                 Due at {km(sp.targetKm)}
-                                {sp.dueDate ? ` · ${sp.dueDate}` : ""}
+                                {sp.dueDate ? ` or ${sp.dueDate}` : ""}
                                 {sp.daysUntilDue !== null
                                   ? ` (${sp.daysUntilDue > 0 ? `${sp.daysUntilDue}d left` : sp.daysUntilDue === 0 ? "today" : `${Math.abs(sp.daysUntilDue)}d overdue`})`
                                   : ""}
