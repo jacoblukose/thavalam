@@ -708,4 +708,87 @@ describe("shared/service-schedule", () => {
       "no-ts",
     ]);
   });
+
+  it("shows neutral Log last service state for older vehicles with no history and clamps manual slot km ticks", () => {
+    const now = new Date("2026-12-29T10:00:00Z");
+
+    // WagonR case: 16-year-old car, 42,462 km, no service records, legacy columns cleared
+    const noHistory = buildServiceSchedule(
+      {
+        year: "2010",
+        purchaseDate: "2010-07-17",
+        odoKm: 42462,
+        lastServiceKm: 0,
+        lastServiceDate: null,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(noHistory.needsPurchaseDate).toBe(false);
+    expect(noHistory.needsLastService).toBe(true);
+    expect(noHistory.overdueCount).toBe(0);
+    expect(noHistory.progressPct).toBe(0);
+    expect(noHistory.progressDriver).toBeNull();
+    expect(noHistory.summary.tone).toBe("neutral");
+    expect(noHistory.summary.label).toBe("Log last service");
+    expect(noHistory.summary.shortLabel).toBe("Log service");
+    expect(noHistory.summary.isOverdue).toBe(false);
+    expect(noHistory.summary.targetKm).toBe(0);
+
+    const syncedNoHistory = computeSyncedVehicleFields(
+      {
+        year: "2010",
+        purchaseDate: "2010-07-17",
+        odoKm: 42462,
+        lastServiceKm: 0,
+        lastServiceDate: null,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(syncedNoHistory.nextServiceKm).toBe(10000);
+
+    // Manually completing Service #15 (150k booklet slot) on a 42,462 km car
+    // uses the slot's due date without jumping the km reminder to 160,000 km.
+    const manualLowMileage = buildServiceSchedule(
+      {
+        year: "2010",
+        purchaseDate: "2010-07-17",
+        odoKm: 42462,
+        lastServiceKm: 0,
+        lastServiceDate: null,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+        serviceScheduleOverrides: [{ id: "slot-15", completed: true }],
+      },
+      [],
+      now,
+    );
+    expect(manualLowMileage.needsLastService).toBe(false);
+    expect(manualLowMileage.summary.dueDate).toBe("2026-07-17");
+    expect(manualLowMileage.summary.targetKm).toBe(52462);
+    expect(manualLowMileage.summary.isOverdue).toBe(true);
+    expect(manualLowMileage.progressDriver).toBe("time");
+
+    // Brand-new vehicle at odoKm 0 ticking slot-1 still advances from slot targetKm
+    const zeroOdoManual = buildServiceSchedule(
+      {
+        year: "2026",
+        purchaseDate: "2026-01-15",
+        odoKm: 0,
+        lastServiceKm: 0,
+        lastServiceDate: null,
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+        serviceScheduleOverrides: [{ id: "slot-1", completed: true }],
+      },
+      [],
+      now,
+    );
+    expect(zeroOdoManual.summary.targetKm).toBe(20000);
+  });
 });

@@ -120,7 +120,7 @@ export function VehicleCard({
       </View>
 
       <View style={[styles.progressTrack, { backgroundColor: colors.background }]}>
-        {!schedule.needsPurchaseDate ? (
+        {!schedule.needsPurchaseDate && !schedule.needsLastService ? (
           <View
             style={[
               styles.progressFill,
@@ -152,11 +152,12 @@ export function VehicleCard({
             style={[
               styles.metricValue,
               {
-                color: schedule.needsPurchaseDate
-                  ? colors.textMuted
-                  : isOverdue
-                    ? colors.expiryText
-                    : colors.text,
+                color:
+                  schedule.needsPurchaseDate || schedule.needsLastService
+                    ? colors.textMuted
+                    : isOverdue
+                      ? colors.expiryText
+                      : colors.text,
               },
             ]}
             numberOfLines={1}

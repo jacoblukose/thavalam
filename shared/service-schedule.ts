@@ -103,6 +103,7 @@ export interface ServiceScheduleSlot {
 
 export interface ServiceScheduleResult {
   needsPurchaseDate: boolean;
+  needsLastService: boolean;
   anchorDate: string | null; // ISO YYYY-MM-DD, null when purchaseDate is missing
   anchorSource: "purchaseDate" | "missing";
   intervalKm: number;
@@ -363,6 +364,7 @@ export function buildServiceSchedule(
   if (!anchorDate) {
     return {
       needsPurchaseDate: true,
+      needsLastService: false,
       anchorDate: null,
       anchorSource,
       intervalKm,
@@ -541,6 +543,21 @@ export function buildServiceSchedule(
 
   const dueSoonKmThreshold = Math.min(1000, Math.max(250, Math.round(intervalKm * 0.15)));
 
+  // If the user manually marked a milestone done (without a bill), older unlogged
+  // slots earlier than that milestone are historical ("prior"), not overdue.
+  let latestManualSlotDate: string | null = null;
+  for (const slot of rawSlots) {
+    if (
+      slot.manuallyCompleted &&
+      !matchedBySlotId.has(slot.id) &&
+      typeof slot.linkedRecordOverride !== "string"
+    ) {
+      if (latestManualSlotDate === null || slot.dueDate > latestManualSlotDate) {
+        latestManualSlotDate = slot.dueDate;
+      }
+    }
+  }
+
   const slots: ServiceScheduleSlot[] = rawSlots.map((slot, idx) => {
     const matched = matchedBySlotId.get(slot.id) ?? null;
     const remainingKm = slot.targetKm - odoKm;
@@ -554,9 +571,10 @@ export function buildServiceSchedule(
     } else if (slot.skipped) {
       status = "skipped";
     } else if (
-      hasKnownLastService &&
-      ((effectiveLastServiceKm > 0 && slot.targetKm <= effectiveLastServiceKm) ||
-        (effectiveLastServiceDate !== null && slot.dueDate < effectiveLastServiceDate))
+      (hasKnownLastService &&
+        ((effectiveLastServiceKm > 0 && slot.targetKm <= effectiveLastServiceKm) ||
+          (effectiveLastServiceDate !== null && slot.dueDate < effectiveLastServiceDate))) ||
+      (latestManualSlotDate !== null && slot.dueDate < latestManualSlotDate)
     ) {
       status = "prior";
     } else {
@@ -614,6 +632,7 @@ export function buildServiceSchedule(
   // unchecking a manual slot immediately reverts the reminder with zero stale state.
   let reminderStartKm = effectiveLastServiceKm;
   let reminderStartDate = effectiveLastServiceDate;
+  let manualKmClamped = false;
   const completedSlots = slots.filter((s) => s.status === "completed");
   const latestCompletedSlot = completedSlots[completedSlots.length - 1] ?? null;
   if (
@@ -623,15 +642,59 @@ export function buildServiceSchedule(
     typeof latestCompletedSlot.linkedRecordOverride !== "string"
   ) {
     reminderStartDate = latestCompletedSlot.dueDate;
-    reminderStartKm = latestCompletedSlot.targetKm;
+    // On low-mileage older vehicles (e.g., 42k km at year 15 = 150k booklet slot),
+    // don't jump the km reminder far past the vehicle's actual odometer.
+    if (odoKm === 0 || latestCompletedSlot.targetKm <= odoKm + intervalKm) {
+      reminderStartKm = latestCompletedSlot.targetKm;
+    } else {
+      manualKmClamped = true;
+    }
   }
   const hasReminderStart = reminderStartKm > 0 || reminderStartDate !== null;
+  const needsLastService =
+    !hasReminderStart &&
+    nextService !== null &&
+    nextService.id === "slot-1" &&
+    (nextService.daysUntilDue < -365 || odoKm >= intervalKm * 2);
+
+  if (needsLastService) {
+    return {
+      needsPurchaseDate: false,
+      needsLastService: true,
+      anchorDate,
+      anchorSource,
+      intervalKm,
+      intervalMonths,
+      effectiveLastServiceKm,
+      effectiveLastServiceDate,
+      slots,
+      nextService,
+      overdueCount: 0,
+      progressPct: 0,
+      kmProgressPct: 0,
+      timeProgressPct: 0,
+      progressDriver: null,
+      summary: {
+        label: "Log last service",
+        shortLabel: "Log service",
+        tone: "neutral",
+        isOverdue: false,
+        overdueReason: null,
+        targetKm: 0,
+        dueDate: null,
+        remainingKm: 0,
+        daysUntilDue: null,
+      },
+    };
+  }
 
   if (hasReminderStart) {
     const targetKm =
       reminderStartKm > 0
         ? reminderStartKm + intervalKm
-        : (nextService?.targetKm ?? intervalKm);
+        : manualKmClamped
+          ? odoKm + intervalKm
+          : (nextService?.targetKm ?? intervalKm);
     const dueDate =
       reminderStartDate !== null
         ? addMonthsClamped(reminderStartDate, intervalMonths)
@@ -674,7 +737,10 @@ export function buildServiceSchedule(
 
     let startKm = 0;
     let endKm = reminder.targetKm;
-    if (hasReminderStart && reminderStartKm > 0) {
+    if (manualKmClamped && reminderStartKm === 0) {
+      startKm = odoKm;
+      endKm = reminder.targetKm;
+    } else if (hasReminderStart && reminderStartKm > 0) {
       startKm = reminderStartKm;
     } else if (nextService) {
       startKm =
@@ -744,6 +810,7 @@ export function buildServiceSchedule(
 
   return {
     needsPurchaseDate: false,
+    needsLastService: false,
     anchorDate,
     anchorSource,
     intervalKm,
@@ -807,9 +874,10 @@ export function computeSyncedVehicleFields(
     odoKm,
     lastServiceKm: schedule.effectiveLastServiceKm,
     lastServiceDate: schedule.effectiveLastServiceDate,
-    nextServiceKm: schedule.needsPurchaseDate
-      ? schedule.effectiveLastServiceKm + schedule.intervalKm
-      : schedule.summary.targetKm,
+    nextServiceKm:
+      schedule.needsPurchaseDate || schedule.needsLastService
+        ? schedule.effectiveLastServiceKm + schedule.intervalKm
+        : schedule.summary.targetKm,
   };
 }
 

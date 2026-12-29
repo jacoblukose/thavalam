@@ -343,6 +343,12 @@ export function ServiceScheduleTab({
         )}
       </div>
 
+      {schedule.needsLastService && (
+        <div className="rounded-xl border border-[#E4DDD0] bg-[#FAF7F2] px-4 py-2.5 text-xs text-muted-foreground">
+          No service history yet — log your last service or mark your latest completed milestone below to set the next reminder.
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
           <thead>

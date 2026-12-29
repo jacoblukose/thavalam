@@ -291,6 +291,11 @@ export function ScheduleTab({
         <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>
           Whichever comes first · Anchored from {schedule.anchorDate}
         </Text>
+        {schedule.needsLastService ? (
+          <Text style={[styles.summaryMeta, { color: colors.textMuted, marginTop: 4 }]}>
+            No service history yet — log your last service or mark your latest completed milestone below.
+          </Text>
+        ) : null}
         {schedule.overdueCount > 0 ? (
           <Text style={[styles.overdueCount, { color: colors.expiryText }]}>
             {schedule.overdueCount} service{schedule.overdueCount === 1 ? "" : "s"} overdue
