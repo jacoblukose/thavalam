@@ -117,11 +117,15 @@ async function advanceVehicleOdometerIfHigher(
   }
 }
 
-async function syncVehicleServiceSchedule(vehicleId: string, userId: string): Promise<void> {
+async function syncVehicleServiceSchedule(
+  vehicleId: string,
+  userId: string,
+  options?: { recomputeLastService?: boolean },
+): Promise<void> {
   const vehicle = await storage.getVehicle(vehicleId, userId);
   if (!vehicle) return;
   const records = (await storage.getServiceRecords(vehicleId)) ?? [];
-  const synced = computeSyncedVehicleFields(vehicle, records);
+  const synced = computeSyncedVehicleFields(vehicle, records, new Date(), options);
   await storage.updateVehicle(vehicleId, userId, synced);
 }
 
@@ -511,7 +515,9 @@ export async function registerRoutes(
           console.error("Failed to delete old service bill file:", err),
         );
       }
-      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
+      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id, {
+        recomputeLastService: true,
+      });
       res.json(record);
     } catch (error) {
       console.error("Error updating service record:", error);
@@ -535,7 +541,9 @@ export async function registerRoutes(
           console.error("Failed to delete service bill file:", err),
         );
       }
-      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
+      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id, {
+        recomputeLastService: true,
+      });
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting service record:", error);

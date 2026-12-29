@@ -159,7 +159,10 @@ describe("shared/service-schedule", () => {
     expect(result.summary.dueDate).toBe("2027-03-09");
     expect(result.summary.label).toBe("77,286 km or 9 Mar 2027");
     expect(result.summary.tone).toBe("success");
-    expect(result.progressPct).toBe(38); // (68k - 62,286) / 15,000
+    expect(result.kmProgressPct).toBe(38); // (68k - 62,286) / 15,000
+    expect(result.timeProgressPct).toBe(81); // 294 / 365 days
+    expect(result.progressDriver).toBe("time");
+    expect(result.progressPct).toBe(81); // max(km, time)
   });
 
   it("computes Next Service reminder from last service even when extra services push booklet slots years ahead (Taigun case)", () => {
@@ -200,7 +203,10 @@ describe("shared/service-schedule", () => {
     expect(result.summary.label).toBe("77,286 km or 10 Mar 2027");
     expect(result.summary.remainingKm).toBe(9286);
     expect(result.summary.isOverdue).toBe(false);
-    expect(result.progressPct).toBe(38);
+    expect(result.kmProgressPct).toBe(38);
+    expect(result.timeProgressPct).toBe(80);
+    expect(result.progressDriver).toBe("time");
+    expect(result.progressPct).toBe(80);
   });
 
   it("handles reminder overdue and due_soon states from last periodic service, and date-only lastService", () => {
@@ -259,7 +265,30 @@ describe("shared/service-schedule", () => {
     expect(dateOnly.summary.targetKm).toBe(30000);
     expect(dateOnly.summary.dueDate).toBe("2027-06-01");
     expect(dateOnly.summary.tone).toBe("success");
-    expect(dateOnly.progressPct).toBe(20);
+    expect(dateOnly.kmProgressPct).toBe(20);
+    expect(dateOnly.timeProgressPct).toBe(58);
+    expect(dateOnly.progressDriver).toBe("time");
+    expect(dateOnly.progressPct).toBe(58);
+
+    // Heavy driver: km outpaces elapsed time so progressDriver is "km"
+    const heavyDriver = buildServiceSchedule(
+      {
+        year: "2024",
+        purchaseDate: "2024-01-01",
+        odoKm: 29000,
+        lastServiceKm: 15000,
+        lastServiceDate: "2026-09-01",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+      },
+      [],
+      now,
+    );
+    expect(heavyDriver.kmProgressPct).toBe(93);
+    expect(heavyDriver.timeProgressPct).toBe(32);
+    expect(heavyDriver.progressDriver).toBe("km");
+    expect(heavyDriver.progressPct).toBe(93);
+    expect(heavyDriver.summary.tone).toBe("warning");
   });
 
   it("applies custom schedule overrides, skips slots, and supports extra milestones", () => {
@@ -352,6 +381,30 @@ describe("shared/service-schedule", () => {
     expect(synced.lastServiceKm).toBe(10200);
     expect(synced.lastServiceDate).toBe("2026-01-10");
     expect(synced.nextServiceKm).toBe(20200); // reminder tracks from actual last service (10,200 + 10,000)
+
+    // When a record is flipped to Misc or deleted (recomputeLastService: true),
+    // stale vehicle.lastService* rolls back to the latest remaining periodic record (NightFury case).
+    const rolledBack = computeSyncedVehicleFields(
+      {
+        year: "2022",
+        purchaseDate: "2022-02-02",
+        odoKm: 9800,
+        lastServiceKm: 9800,
+        lastServiceDate: "2026-11-30",
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [
+        { id: "p1", title: "Vehicle Service", date: "25 Jan 2025", odometerKm: 4900, resetsInterval: true },
+        { id: "m1", title: "Coolant topup", date: "30 Nov 2026", odometerKm: 9800, resetsInterval: false },
+      ],
+      new Date("2026-12-29T10:00:00Z"),
+      { recomputeLastService: true },
+    );
+    expect(rolledBack.odoKm).toBe(9800);
+    expect(rolledBack.lastServiceKm).toBe(4900);
+    expect(rolledBack.lastServiceDate).toBe("2025-01-25");
+    expect(rolledBack.nextServiceKm).toBe(14900);
   });
 
   it("sorts multiple service records chronologically and respects explicit override matching", () => {
@@ -530,6 +583,50 @@ describe("shared/service-schedule", () => {
     expect(slot1?.isCustom).toBe(true);
     expect(res.nextService?.id).toBe("slot-2");
     expect(res.nextService?.status).toBe("due_soon");
+    // Dynamic reminder advances from manually completed slot-1 (10k / 2026-01-10)
+    expect(res.summary.targetKm).toBe(20000);
+    expect(res.summary.dueDate).toBe("2027-01-10");
+    expect(res.summary.tone).toBe("warning");
+  });
+
+  it("advances reminder from manually completed schedule slot over older bill and reverts when unchecked", () => {
+    const now = new Date("2026-12-29T10:00:00Z");
+    const baseVehicle = {
+      year: "2022",
+      purchaseDate: "2022-02-02",
+      odoKm: 32000,
+      lastServiceKm: 4900,
+      lastServiceDate: "2025-01-25",
+      serviceIntervalKm: 10000,
+      serviceIntervalMonths: 12,
+    };
+    const records = [
+      { id: "p1", title: "Vehicle Service", date: "25 Jan 2025", odometerKm: 4900, resetsInterval: true },
+      { id: "m1", title: "Coolant topup", date: "30 Nov 2026", odometerKm: 9800, resetsInterval: false },
+    ];
+
+    // Manually complete slot-4 (40,000 km / 2026-02-02) -> reminder advances past old 2025-01-25 bill
+    const withManual = buildServiceSchedule(
+      { ...baseVehicle, serviceScheduleOverrides: [{ id: "slot-4", completed: true }] },
+      records,
+      now,
+    );
+    expect(withManual.effectiveLastServiceKm).toBe(4900); // stored bill history stays untouched
+    expect(withManual.effectiveLastServiceDate).toBe("2025-01-25");
+    expect(withManual.summary.targetKm).toBe(50000);
+    expect(withManual.summary.dueDate).toBe("2027-02-02");
+    expect(withManual.summary.isOverdue).toBe(false);
+    expect(withManual.progressDriver).toBe("time");
+
+    // Unchecking slot-4 immediately reverts reminder back to old periodic bill (14,900 / 2026-01-25)
+    const unchecked = buildServiceSchedule(
+      { ...baseVehicle, serviceScheduleOverrides: [] },
+      records,
+      now,
+    );
+    expect(unchecked.summary.targetKm).toBe(14900);
+    expect(unchecked.summary.dueDate).toBe("2026-01-25");
+    expect(unchecked.summary.isOverdue).toBe(true);
   });
 
   it("sorts service records newest-first by date, then odometer, then createdAt", () => {

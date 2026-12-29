@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, Platform, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
@@ -214,6 +214,29 @@ export function DocumentsTab({
   };
 
   const promptScanDocumentType = () => {
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          title: "Scan Document to Auto-fill",
+          message: "Select document type",
+          options: ["Insurance Policy", "PUC Certificate", "Warranty Certificate", "Cancel"],
+          cancelButtonIndex: 3,
+        },
+        (buttonIndex) => {
+          const target: DocumentType | null =
+            buttonIndex === 0
+              ? "insurance"
+              : buttonIndex === 1
+                ? "puc"
+                : buttonIndex === 2
+                  ? "warranty"
+                  : null;
+          if (!target) return;
+          window.setTimeout(() => pickScanSource(target), 260);
+        },
+      );
+      return;
+    }
     setScanTypePickerOpen(true);
   };
 

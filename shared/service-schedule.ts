@@ -113,6 +113,9 @@ export interface ServiceScheduleResult {
   nextService: ServiceScheduleSlot | null;
   overdueCount: number;
   progressPct: number;
+  kmProgressPct: number;
+  timeProgressPct: number;
+  progressDriver: "km" | "time" | null;
   summary: {
     label: string;
     shortLabel: string;
@@ -297,6 +300,19 @@ function fmtKm(n: number): string {
   return `${Math.round(n).toLocaleString("en-IN")} km`;
 }
 
+function sortPeriodicRecordsAsc(
+  records: ServiceScheduleRecordInput[],
+): ServiceScheduleRecordInput[] {
+  return records
+    .filter((r) => r.resetsInterval !== false)
+    .sort((a, b) => {
+      const da = parseToIsoDate(a.date) ?? "";
+      const db = parseToIsoDate(b.date) ?? "";
+      if (da && db && da !== db) return da.localeCompare(db);
+      return (a.odometerKm || 0) - (b.odometerKm || 0);
+    });
+}
+
 /**
  * Builds the complete repeating + overridden service schedule, matches logged
  * service records, determines overdue / due-soon / upcoming statuses using BOTH
@@ -329,13 +345,7 @@ export function buildServiceSchedule(
   // Sort completed records oldest -> newest.
   // Only records with resetsInterval !== false count toward the periodic service schedule.
   // Misc records (coolant top-up, puncture, etc.) still advance vehicle odoKm in computeSyncedVehicleFields.
-  const periodicRecords = records.filter((r) => r.resetsInterval !== false);
-  const sortedRecords = [...periodicRecords].sort((a, b) => {
-    const da = parseToIsoDate(a.date) ?? "";
-    const db = parseToIsoDate(b.date) ?? "";
-    if (da && db && da !== db) return da.localeCompare(db);
-    return (a.odometerKm || 0) - (b.odometerKm || 0);
-  });
+  const sortedRecords = sortPeriodicRecordsAsc(records);
 
   const latestRecord = sortedRecords[sortedRecords.length - 1] ?? null;
   const storedLastKm = Math.max(0, vehicle.lastServiceKm ?? 0);
@@ -363,6 +373,9 @@ export function buildServiceSchedule(
       nextService: null,
       overdueCount: 0,
       progressPct: 0,
+      kmProgressPct: 0,
+      timeProgressPct: 0,
+      progressDriver: null,
       summary: {
         label: "Set registration / purchase date",
         shortLabel: "Set reg. date",
@@ -593,14 +606,30 @@ export function buildServiceSchedule(
     daysUntilDue: number;
   } | null = null;
 
-  if (hasKnownLastService) {
+  // Dynamic reminder anchor:
+  // Inspect the latest completed slot in the fixed schedule. Only when that
+  // *latest* completed slot was marked done manually (no matched bill) do we
+  // advance the reminder from it — so an earlier manual tick (e.g., Taigun's
+  // slot-5 before a billed slot-6) never overrides the real latest bill, and
+  // unchecking a manual slot immediately reverts the reminder with zero stale state.
+  let reminderStartKm = effectiveLastServiceKm;
+  let reminderStartDate = effectiveLastServiceDate;
+  const completedSlots = slots.filter((s) => s.status === "completed");
+  const latestCompletedSlot = completedSlots[completedSlots.length - 1] ?? null;
+  if (latestCompletedSlot && latestCompletedSlot.manuallyCompleted && !latestCompletedSlot.matchedRecordId) {
+    reminderStartDate = latestCompletedSlot.dueDate;
+    reminderStartKm = latestCompletedSlot.targetKm;
+  }
+  const hasReminderStart = reminderStartKm > 0 || reminderStartDate !== null;
+
+  if (hasReminderStart) {
     const targetKm =
-      effectiveLastServiceKm > 0
-        ? effectiveLastServiceKm + intervalKm
+      reminderStartKm > 0
+        ? reminderStartKm + intervalKm
         : (nextService?.targetKm ?? intervalKm);
     const dueDate =
-      effectiveLastServiceDate !== null
-        ? addMonthsClamped(effectiveLastServiceDate, intervalMonths)
+      reminderStartDate !== null
+        ? addMonthsClamped(reminderStartDate, intervalMonths)
         : (nextService?.dueDate ?? addMonthsClamped(anchorDate, intervalMonths));
     const remainingKm = targetKm - odoKm;
     const daysUntilDue = diffDaysIso(todayIso, dueDate);
@@ -630,20 +659,49 @@ export function buildServiceSchedule(
   }
 
   let progressPct = 100;
-  if (hasKnownLastService && effectiveLastServiceKm > 0 && reminder) {
-    const spanKm = Math.max(1, reminder.targetKm - effectiveLastServiceKm);
-    progressPct = Math.min(
-      100,
-      Math.max(4, Math.round(((odoKm - effectiveLastServiceKm) / spanKm) * 100)),
-    );
-  } else if (nextService) {
-    const nextIdx = slots.findIndex((s) => s.id === nextService.id);
+  let kmProgressPct = 100;
+  let timeProgressPct = 0;
+  let progressDriver: "km" | "time" | null = null;
+
+  if (reminder) {
+    const nextIdx = nextService ? slots.findIndex((s) => s.id === nextService.id) : -1;
     const prevSlot = nextIdx > 0 ? slots[nextIdx - 1] : null;
-    const startKm = prevSlot && prevSlot.targetKm < nextService.targetKm
-      ? prevSlot.targetKm
-      : Math.max(0, nextService.targetKm - intervalKm);
-    const spanKm = Math.max(1, nextService.targetKm - startKm);
-    progressPct = Math.min(100, Math.max(4, Math.round(((odoKm - startKm) / spanKm) * 100)));
+
+    let startKm = 0;
+    let endKm = reminder.targetKm;
+    if (hasReminderStart && reminderStartKm > 0) {
+      startKm = reminderStartKm;
+    } else if (nextService) {
+      startKm =
+        prevSlot && prevSlot.targetKm < nextService.targetKm
+          ? prevSlot.targetKm
+          : Math.max(0, nextService.targetKm - intervalKm);
+      endKm = nextService.targetKm;
+    }
+    const kmRatio = Math.min(1, Math.max(0, (odoKm - startKm) / Math.max(1, endKm - startKm)));
+    kmProgressPct = Math.round(kmRatio * 100);
+
+    let startDate: string | null = null;
+    if (hasReminderStart && reminderStartDate !== null) {
+      startDate = reminderStartDate;
+    } else if (nextService) {
+      startDate =
+        prevSlot && prevSlot.dueDate < nextService.dueDate
+          ? prevSlot.dueDate
+          : anchorDate;
+    }
+
+    let timeRatio: number | null = null;
+    if (startDate && reminder.dueDate) {
+      const totalDays = Math.max(1, diffDaysIso(startDate, reminder.dueDate));
+      const elapsedDays = diffDaysIso(startDate, todayIso);
+      timeRatio = Math.min(1, Math.max(0, elapsedDays / totalDays));
+      timeProgressPct = Math.round(timeRatio * 100);
+    }
+
+    const useTime = timeRatio !== null && timeRatio > kmRatio;
+    progressDriver = useTime ? "time" : "km";
+    progressPct = Math.max(4, Math.round(Math.max(kmRatio, timeRatio ?? 0) * 100));
   }
 
   let label = "Schedule up to date";
@@ -691,6 +749,9 @@ export function buildServiceSchedule(
     nextService,
     overdueCount,
     progressPct,
+    kmProgressPct,
+    timeProgressPct,
+    progressDriver,
     summary: {
       label,
       shortLabel,
@@ -713,6 +774,7 @@ export function computeSyncedVehicleFields(
   vehicle: ServiceScheduleVehicleInput,
   records: ServiceScheduleRecordInput[],
   now: Date = new Date(),
+  options?: { recomputeLastService?: boolean },
 ): {
   odoKm: number;
   lastServiceKm: number;
@@ -721,7 +783,21 @@ export function computeSyncedVehicleFields(
 } {
   const maxRecordKm = records.reduce((m, r) => Math.max(m, r.odometerKm || 0), 0);
   const odoKm = Math.max(vehicle.odoKm ?? 0, maxRecordKm);
-  const schedule = buildServiceSchedule({ ...vehicle, odoKm }, records, now);
+  let targetVehicle: ServiceScheduleVehicleInput = { ...vehicle, odoKm };
+
+  if (options?.recomputeLastService) {
+    const sorted = sortPeriodicRecordsAsc(records);
+    if (sorted.length > 0) {
+      const latest = sorted[sorted.length - 1];
+      targetVehicle = {
+        ...targetVehicle,
+        lastServiceKm: Math.max(0, latest.odometerKm || 0),
+        lastServiceDate: parseToIsoDate(latest.date),
+      };
+    }
+  }
+
+  const schedule = buildServiceSchedule(targetVehicle, records, now);
   return {
     odoKm,
     lastServiceKm: schedule.effectiveLastServiceKm,

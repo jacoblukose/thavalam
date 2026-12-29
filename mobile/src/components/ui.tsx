@@ -366,16 +366,40 @@ export function ActionSheetModal({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const pendingActionRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => {
+    if (visible) {
+      pendingActionRef.current = null;
+    }
+  }, [visible]);
+
+  const flushPendingAction = () => {
+    const fn = pendingActionRef.current;
+    pendingActionRef.current = null;
+    if (fn) fn();
+  };
+
   return (
     <Modal
       visible={visible}
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={() => {
+        pendingActionRef.current = null;
+        onClose();
+      }}
+      onDismiss={flushPendingAction}
     >
       <View style={styles.actionBackdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => {
+            pendingActionRef.current = null;
+            onClose();
+          }}
+        />
         <SafeAreaView
           edges={["bottom"]}
           style={[styles.actionSheet, { backgroundColor: colors.background, borderTopColor: colors.border }]}
@@ -401,10 +425,11 @@ export function ActionSheetModal({
                   accessibilityRole="button"
                   onPress={() => {
                     triggerLightHaptic();
-                    onClose();
                     if (Platform.OS === "ios") {
-                      window.setTimeout(() => option.onPress(), 320);
+                      pendingActionRef.current = option.onPress;
+                      onClose();
                     } else {
+                      onClose();
                       option.onPress();
                     }
                   }}
