@@ -30,6 +30,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { SiteHeader } from "@/components/site-header";
 import {
   deleteVehicle,
+  fetchAllDocuments,
   fetchBuildNotes,
   fetchCurrentUser,
   fetchDocuments,
@@ -167,6 +168,22 @@ export default function Garage() {
     queryFn: () => fetchDocuments(currentActiveId!),
     enabled: !!currentActiveId,
   });
+
+  const { data: allDocs = [] } = useQuery({
+    queryKey: ["allDocuments"],
+    queryFn: fetchAllDocuments,
+    enabled: !!user,
+  });
+
+  const urgentDocsByVehicle = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const doc of allDocs) {
+      if (expiryStatus(doc.expiryDate, expiryWindowDays).urgent) {
+        map.set(doc.vehicleId, (map.get(doc.vehicleId) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [allDocs, expiryWindowDays]);
 
   const { data: fuelLogsList = [] } = useQuery({
     queryKey: ["fuelLogs", currentActiveId],
@@ -347,6 +364,9 @@ export default function Garage() {
                 ) : (
                   vehicles.map((v) => {
                     const active = v.id === currentActiveId;
+                    const urgentDocCount = urgentDocsByVehicle.get(v.id) ?? 0;
+                    const vSched = buildServiceSchedule(v);
+                    const hasAlert = urgentDocCount > 0 || vSched.summary.isOverdue;
                     return (
                       <button
                         key={v.id}
@@ -356,23 +376,36 @@ export default function Garage() {
                           setConfirmDeleteVehicle(false);
                         }}
                         className={`group flex min-w-[210px] shrink-0 items-center gap-3 rounded-2xl border p-3.5 text-left transition-all duration-150 lg:min-w-0 cursor-pointer ${
-                          active
-                            ? "border-primary/50 bg-card text-foreground shadow-sm"
-                            : "border-transparent bg-transparent text-muted-foreground hover:border-border hover:bg-card/60 hover:text-foreground"
+                          hasAlert
+                            ? active
+                              ? "border-[rgba(210,48,38,0.65)] bg-[rgba(210,48,38,0.10)] text-foreground shadow-sm"
+                              : "border-[rgba(210,48,38,0.40)] bg-[rgba(210,48,38,0.06)] text-foreground hover:bg-[rgba(210,48,38,0.10)]"
+                            : active
+                              ? "border-primary/50 bg-card text-foreground shadow-sm"
+                              : "border-transparent bg-transparent text-muted-foreground hover:border-border hover:bg-card/60 hover:text-foreground"
                         }`}
                       >
                         <div
                           className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${
-                            active
-                              ? "bg-[#EDF1E1] text-[#55692A]"
-                              : "bg-secondary text-muted-foreground group-hover:text-foreground"
+                            hasAlert
+                              ? "bg-[rgba(210,48,38,0.14)] text-[#A9261E]"
+                              : active
+                                ? "bg-[#EDF1E1] text-[#55692A]"
+                                : "bg-secondary text-muted-foreground group-hover:text-foreground"
                           }`}
                         >
                           <VehicleIcon tags={v.tags} className="size-4.5" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-foreground">
-                            {v.nickname}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-sm font-semibold text-foreground">
+                              {v.nickname}
+                            </span>
+                            {hasAlert && (
+                              <span className="shrink-0 rounded-full border border-[rgba(210,48,38,0.35)] bg-[rgba(210,48,38,0.12)] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#A9261E]">
+                                {urgentDocCount > 0 ? `${urgentDocCount} due` : "Overdue"}
+                              </span>
+                            )}
                           </div>
                           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                             <span className="truncate">{v.year}</span>
