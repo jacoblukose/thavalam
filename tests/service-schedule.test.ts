@@ -583,6 +583,50 @@ describe("shared/service-schedule", () => {
     expect(slot1?.isCustom).toBe(true);
     expect(res.nextService?.id).toBe("slot-2");
     expect(res.nextService?.status).toBe("due_soon");
+    // Dynamic reminder advances from manually completed slot-1 (10k / 2026-01-10)
+    expect(res.summary.targetKm).toBe(20000);
+    expect(res.summary.dueDate).toBe("2027-01-10");
+    expect(res.summary.tone).toBe("warning");
+  });
+
+  it("advances reminder from manually completed schedule slot over older bill and reverts when unchecked", () => {
+    const now = new Date("2026-12-29T10:00:00Z");
+    const baseVehicle = {
+      year: "2022",
+      purchaseDate: "2022-02-02",
+      odoKm: 32000,
+      lastServiceKm: 4900,
+      lastServiceDate: "2025-01-25",
+      serviceIntervalKm: 10000,
+      serviceIntervalMonths: 12,
+    };
+    const records = [
+      { id: "p1", title: "Vehicle Service", date: "25 Jan 2025", odometerKm: 4900, resetsInterval: true },
+      { id: "m1", title: "Coolant topup", date: "30 Nov 2026", odometerKm: 9800, resetsInterval: false },
+    ];
+
+    // Manually complete slot-4 (40,000 km / 2026-02-02) -> reminder advances past old 2025-01-25 bill
+    const withManual = buildServiceSchedule(
+      { ...baseVehicle, serviceScheduleOverrides: [{ id: "slot-4", completed: true }] },
+      records,
+      now,
+    );
+    expect(withManual.effectiveLastServiceKm).toBe(4900); // stored bill history stays untouched
+    expect(withManual.effectiveLastServiceDate).toBe("2025-01-25");
+    expect(withManual.summary.targetKm).toBe(50000);
+    expect(withManual.summary.dueDate).toBe("2027-02-02");
+    expect(withManual.summary.isOverdue).toBe(false);
+    expect(withManual.progressDriver).toBe("time");
+
+    // Unchecking slot-4 immediately reverts reminder back to old periodic bill (14,900 / 2026-01-25)
+    const unchecked = buildServiceSchedule(
+      { ...baseVehicle, serviceScheduleOverrides: [] },
+      records,
+      now,
+    );
+    expect(unchecked.summary.targetKm).toBe(14900);
+    expect(unchecked.summary.dueDate).toBe("2026-01-25");
+    expect(unchecked.summary.isOverdue).toBe(true);
   });
 
   it("sorts service records newest-first by date, then odometer, then createdAt", () => {

@@ -606,14 +606,30 @@ export function buildServiceSchedule(
     daysUntilDue: number;
   } | null = null;
 
-  if (hasKnownLastService) {
+  // Dynamic reminder anchor:
+  // Inspect the latest completed slot in the fixed schedule. Only when that
+  // *latest* completed slot was marked done manually (no matched bill) do we
+  // advance the reminder from it — so an earlier manual tick (e.g., Taigun's
+  // slot-5 before a billed slot-6) never overrides the real latest bill, and
+  // unchecking a manual slot immediately reverts the reminder with zero stale state.
+  let reminderStartKm = effectiveLastServiceKm;
+  let reminderStartDate = effectiveLastServiceDate;
+  const completedSlots = slots.filter((s) => s.status === "completed");
+  const latestCompletedSlot = completedSlots[completedSlots.length - 1] ?? null;
+  if (latestCompletedSlot && latestCompletedSlot.manuallyCompleted && !latestCompletedSlot.matchedRecordId) {
+    reminderStartDate = latestCompletedSlot.dueDate;
+    reminderStartKm = latestCompletedSlot.targetKm;
+  }
+  const hasReminderStart = reminderStartKm > 0 || reminderStartDate !== null;
+
+  if (hasReminderStart) {
     const targetKm =
-      effectiveLastServiceKm > 0
-        ? effectiveLastServiceKm + intervalKm
+      reminderStartKm > 0
+        ? reminderStartKm + intervalKm
         : (nextService?.targetKm ?? intervalKm);
     const dueDate =
-      effectiveLastServiceDate !== null
-        ? addMonthsClamped(effectiveLastServiceDate, intervalMonths)
+      reminderStartDate !== null
+        ? addMonthsClamped(reminderStartDate, intervalMonths)
         : (nextService?.dueDate ?? addMonthsClamped(anchorDate, intervalMonths));
     const remainingKm = targetKm - odoKm;
     const daysUntilDue = diffDaysIso(todayIso, dueDate);
@@ -653,8 +669,8 @@ export function buildServiceSchedule(
 
     let startKm = 0;
     let endKm = reminder.targetKm;
-    if (hasKnownLastService && effectiveLastServiceKm > 0) {
-      startKm = effectiveLastServiceKm;
+    if (hasReminderStart && reminderStartKm > 0) {
+      startKm = reminderStartKm;
     } else if (nextService) {
       startKm =
         prevSlot && prevSlot.targetKm < nextService.targetKm
@@ -666,8 +682,8 @@ export function buildServiceSchedule(
     kmProgressPct = Math.round(kmRatio * 100);
 
     let startDate: string | null = null;
-    if (hasKnownLastService && effectiveLastServiceDate !== null) {
-      startDate = effectiveLastServiceDate;
+    if (hasReminderStart && reminderStartDate !== null) {
+      startDate = reminderStartDate;
     } else if (nextService) {
       startDate =
         prevSlot && prevSlot.dueDate < nextService.dueDate
