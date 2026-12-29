@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ActionSheetIOS, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
@@ -174,6 +175,32 @@ export function promptReceiptSource(
   onPicked: (source: ReceiptSource) => void,
   title = `Scan Fuel Receipt (max ${MAX_RECEIPT_MB} MB)`,
 ): void {
+  if (Platform.OS === "ios") {
+    // Use native UIAlertController on iOS so presenting a source picker from
+    // inside an open React Native <ModalSheet> never deadlocks modal presentation.
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title,
+        message: "Choose a source",
+        options: ["Take Photo", "Choose from Photos", "Pick PDF / File", "Cancel"],
+        cancelButtonIndex: 3,
+      },
+      (buttonIndex) => {
+        const source: ReceiptSource | null =
+          buttonIndex === 0
+            ? "camera"
+            : buttonIndex === 1
+              ? "photos"
+              : buttonIndex === 2
+                ? "file"
+                : null;
+        if (!source) return;
+        // Let UIKit finish dismissing the action sheet before presenting camera/photos/document picker.
+        window.setTimeout(() => onPicked(source), 260);
+      },
+    );
+    return;
+  }
   if (receiptPromptListener) {
     receiptPromptListener({ title, onPicked });
   }
