@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import type { FuelType, InsertVehicleInput, Vehicle, VehicleStatus } from "@/api/types";
-import { DateField } from "@/components/DateField";
 import { Button, ChipSelector, ErrorBanner, ModalSheet, TextField } from "@/components/ui";
 import { computeSyncedVehicleFields } from "@shared/service-schedule";
 
@@ -35,8 +34,6 @@ export function VehicleFormModal({
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [odoKm, setOdoKm] = useState("");
-  const [lastServiceKm, setLastServiceKm] = useState("");
-  const [lastServiceDate, setLastServiceDate] = useState("");
   const [location, setLocation] = useState("");
   const [fuelType, setFuelType] = useState<FuelType>("petrol");
   const [status, setStatus] = useState<VehicleStatus>("owned");
@@ -52,8 +49,6 @@ export function VehicleFormModal({
       setModel(initial.model);
       setYear(initial.year);
       setOdoKm(String(initial.odoKm));
-      setLastServiceKm(String(initial.lastServiceKm ?? 0));
-      setLastServiceDate(initial.lastServiceDate ?? "");
       setLocation(initial.location);
       setFuelType((initial.fuelType as FuelType) || "petrol");
       setStatus((initial.status as VehicleStatus) || "owned");
@@ -64,8 +59,6 @@ export function VehicleFormModal({
       setModel("");
       setYear(String(new Date().getFullYear()));
       setOdoKm("0");
-      setLastServiceKm("0");
-      setLastServiceDate("");
       setLocation("");
       setFuelType("petrol");
       setStatus("owned");
@@ -81,8 +74,9 @@ export function VehicleFormModal({
     }
     setError(null);
     const parsedOdo = parseInt(odoKm, 10) || 0;
-    const parsedLastKm = parseInt(lastServiceKm, 10) || 0;
     const purchaseDate = initial?.purchaseDate ?? null;
+    const lastServiceKm = initial?.lastServiceKm ?? 0;
+    const lastServiceDate = initial?.lastServiceDate ?? null;
     const intervalKm = initial?.serviceIntervalKm ?? 10000;
     const intervalMonths = initial?.serviceIntervalMonths ?? 6;
 
@@ -91,8 +85,8 @@ export function VehicleFormModal({
         year: year.trim(),
         purchaseDate,
         odoKm: parsedOdo,
-        lastServiceKm: parsedLastKm,
-        lastServiceDate: lastServiceDate.trim() || null,
+        lastServiceKm,
+        lastServiceDate,
         serviceIntervalKm: intervalKm,
         serviceIntervalMonths: intervalMonths,
         serviceScheduleOverrides: initial?.serviceScheduleOverrides ?? null,
@@ -109,12 +103,12 @@ export function VehicleFormModal({
           ? {}
           : {
               purchaseDate: null,
+              lastServiceKm: 0,
+              lastServiceDate: null,
               serviceIntervalKm: 10000,
               serviceIntervalMonths: 6,
             }),
         odoKm: parsedOdo,
-        lastServiceKm: parsedLastKm,
-        lastServiceDate: lastServiceDate.trim() || null,
         nextServiceKm: synced.nextServiceKm,
         location: location.trim(),
         fuelType,
@@ -141,13 +135,6 @@ export function VehicleFormModal({
       <TextField label="Model *" value={model} onChangeText={setModel} placeholder="e.g. Honda CB500X" />
       <TextField label="Year *" value={year} onChangeText={setYear} placeholder="2024" keyboardType="number-pad" />
       <TextField label="Odometer (km)" value={odoKm} onChangeText={setOdoKm} keyboardType="number-pad" />
-      <TextField label="Last Service (km)" value={lastServiceKm} onChangeText={setLastServiceKm} keyboardType="number-pad" />
-      <DateField
-        label="Last Service Date (optional)"
-        value={lastServiceDate}
-        onChangeText={setLastServiceDate}
-        presets="past"
-      />
       <ChipSelector label="Fuel Type" options={FUEL_OPTIONS} value={fuelType} onChange={setFuelType} />
       <ChipSelector label="Status" options={STATUS_OPTIONS} value={status} onChange={setStatus} />
       <TextField

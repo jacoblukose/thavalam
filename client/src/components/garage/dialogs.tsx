@@ -86,8 +86,6 @@ export function AddVehicleDialog({
     model: "",
     year: "",
     odoKm: "",
-    lastServiceKm: "",
-    lastServiceDate: "",
     location: "",
     tags: "",
     fuelType: "petrol",
@@ -104,8 +102,6 @@ export function AddVehicleDialog({
         model: "",
         year: "",
         odoKm: "",
-        lastServiceKm: "",
-        lastServiceDate: "",
         location: "",
         tags: "",
         fuelType: "petrol",
@@ -117,14 +113,13 @@ export function AddVehicleDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const odoKm = parseInt(form.odoKm) || 0;
-    const lastKm = parseInt(form.lastServiceKm) || 0;
     const synced = computeSyncedVehicleFields(
       {
         year: form.year,
         purchaseDate: null,
         odoKm,
-        lastServiceKm: lastKm,
-        lastServiceDate: form.lastServiceDate || null,
+        lastServiceKm: 0,
+        lastServiceDate: null,
         serviceIntervalKm: 10000,
         serviceIntervalMonths: 6,
       },
@@ -136,8 +131,8 @@ export function AddVehicleDialog({
       year: form.year,
       purchaseDate: null,
       odoKm,
-      lastServiceKm: lastKm,
-      lastServiceDate: form.lastServiceDate || null,
+      lastServiceKm: 0,
+      lastServiceDate: null,
       serviceIntervalKm: 10000,
       serviceIntervalMonths: 6,
       nextServiceKm: synced.nextServiceKm,
@@ -197,39 +192,16 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="odoKm">Odometer (km)</Label>
-              <Input
-                id="odoKm"
-                type="number"
-                placeholder="12450"
-                value={form.odoKm}
-                onChange={(e) => update("odoKm", e.target.value)}
-                className="rounded-xl pg-num"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="lastServiceKm">Last service (km)</Label>
-              <Input
-                id="lastServiceKm"
-                type="number"
-                placeholder="10000"
-                value={form.lastServiceKm}
-                onChange={(e) => update("lastServiceKm", e.target.value)}
-                className="rounded-xl pg-num"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="lastServiceDate">Last service</Label>
-              <DatePickerField
-                id="lastServiceDate"
-                value={form.lastServiceDate}
-                onChange={(iso) => update("lastServiceDate", iso)}
-                placeholder="Optional"
-                clearable
-              />
-            </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="odoKm">Odometer (km)</Label>
+            <Input
+              id="odoKm"
+              type="number"
+              placeholder="12450"
+              value={form.odoKm}
+              onChange={(e) => update("odoKm", e.target.value)}
+              className="rounded-xl pg-num"
+            />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
@@ -320,8 +292,6 @@ export function EditVehicleDialog({
     model: vehicle.model,
     year: vehicle.year,
     odoKm: String(vehicle.odoKm),
-    lastServiceKm: String(vehicle.lastServiceKm),
-    lastServiceDate: vehicle.lastServiceDate ?? "",
     location: vehicle.location,
     tags: vehicle.tags.join(", "),
     status: vehicle.status,
@@ -336,8 +306,6 @@ export function EditVehicleDialog({
         model: vehicle.model,
         year: vehicle.year,
         odoKm: String(vehicle.odoKm),
-        lastServiceKm: String(vehicle.lastServiceKm),
-        lastServiceDate: vehicle.lastServiceDate ?? "",
         location: vehicle.location,
         tags: vehicle.tags.join(", "),
         status: vehicle.status,
@@ -359,14 +327,13 @@ export function EditVehicleDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const odoKm = parseInt(form.odoKm) || 0;
-    const lastKm = parseInt(form.lastServiceKm) || 0;
     const synced = computeSyncedVehicleFields(
       {
         year: form.year,
         purchaseDate: vehicle.purchaseDate ?? null,
         odoKm,
-        lastServiceKm: lastKm,
-        lastServiceDate: form.lastServiceDate || null,
+        lastServiceKm: vehicle.lastServiceKm,
+        lastServiceDate: vehicle.lastServiceDate ?? null,
         serviceIntervalKm: vehicle.serviceIntervalKm,
         serviceIntervalMonths: vehicle.serviceIntervalMonths,
         serviceScheduleOverrides: vehicle.serviceScheduleOverrides,
@@ -378,8 +345,6 @@ export function EditVehicleDialog({
       model: form.model,
       year: form.year,
       odoKm,
-      lastServiceKm: lastKm,
-      lastServiceDate: form.lastServiceDate || null,
       nextServiceKm: synced.nextServiceKm,
       location: form.location,
       tags: form.tags
@@ -434,39 +399,16 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="edit-odoKm">Odometer (km)</Label>
-              <Input
-                id="edit-odoKm"
-                type="number"
-                value={form.odoKm}
-                onChange={(e) => update("odoKm", e.target.value)}
-                className="rounded-xl pg-num"
-                required
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="edit-lastServiceKm">Last service (km)</Label>
-              <Input
-                id="edit-lastServiceKm"
-                type="number"
-                value={form.lastServiceKm}
-                onChange={(e) => update("lastServiceKm", e.target.value)}
-                className="rounded-xl pg-num"
-                required
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="edit-lastServiceDate">Last service</Label>
-              <DatePickerField
-                id="edit-lastServiceDate"
-                value={form.lastServiceDate}
-                onChange={(iso) => update("lastServiceDate", iso)}
-                placeholder="Optional"
-                clearable
-              />
-            </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="edit-odoKm">Odometer (km)</Label>
+            <Input
+              id="edit-odoKm"
+              type="number"
+              value={form.odoKm}
+              onChange={(e) => update("odoKm", e.target.value)}
+              className="rounded-xl pg-num"
+              required
+            />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
