@@ -203,7 +203,7 @@ export default function Garage() {
   const totalDistance = allVehicles.reduce((sum, v) => sum + v.odoKm, 0);
   const scheduledVehicles = allVehicles
     .map((v) => buildServiceSchedule(v))
-    .filter((s) => !s.needsPurchaseDate && s.nextService);
+    .filter((s) => !s.needsPurchaseDate && !s.needsLastService && s.nextService);
   const anyServiceOverdue = scheduledVehicles.some((s) => s.summary.isOverdue);
   const nearestInterval =
     scheduledVehicles.length > 0
@@ -562,6 +562,19 @@ export default function Garage() {
                                 Add purchase date to unlock schedule
                               </div>
                             </>
+                          ) : schedule.needsLastService ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("services")}
+                                className="mt-1.5 text-left text-base font-semibold text-[#55692A] underline-offset-4 hover:underline cursor-pointer"
+                              >
+                                Log last service
+                              </button>
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                Add a service log or mark a milestone done
+                              </div>
+                            </>
                           ) : (
                             <>
                               <div
@@ -623,7 +636,7 @@ export default function Garage() {
                       </div>
 
                       {/* Service interval progress bar */}
-                      {!schedule.needsPurchaseDate && (
+                      {!schedule.needsPurchaseDate && !schedule.needsLastService && (
                         <div className="mt-5">
                           <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
                             <span>Service interval progress</span>
