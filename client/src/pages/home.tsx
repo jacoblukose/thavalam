@@ -156,11 +156,8 @@ export default function Home() {
               transition={{ duration: 0.4, ease: EASE_OUT }}
               className={user && vehicles.length > 0 ? "lg:col-span-8" : "max-w-2xl"}
             >
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FEC868]">
-                Vehicle Logbook · iOS, Android &amp; Web
-              </p>
               <h1
-                className="rg-title mt-3 font-medium tracking-tight text-white"
+                className="rg-title font-medium tracking-tight text-white"
                 style={{ fontSize: "clamp(2.2rem, 4.2vw, 3.2rem)", lineHeight: 1.08 }}
               >
                 A warm, quiet home for
