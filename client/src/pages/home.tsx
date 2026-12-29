@@ -3,8 +3,6 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
-  Bike,
-  Car,
   FileText,
   Fuel,
   ScanLine,
@@ -21,16 +19,10 @@ import { SiteHeader } from "@/components/site-header";
 import { canViewMobileApp } from "@/lib/mobile-access";
 import { AuthModal } from "@/components/auth-modal";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
-import type { Vehicle, VehicleDocument } from "@shared/schema";
-import { buildServiceSchedule, formatShortDateLabel } from "@shared/service-schedule";
+import type { VehicleDocument } from "@shared/schema";
 
 function km(n: number) {
   return `${n.toLocaleString("en-IN")} km`;
-}
-
-function isTwoWheeler(v: Vehicle) {
-  const s = `${v.model} ${v.nickname} ${(v.tags || []).join(" ")}`.toLowerCase();
-  return /(bike|motorcycle|enfield|gt\s*650|duke|ktm|cb\d|scooter|activa|ather|indie|river|vespa|yamaha|pulsar|apache|twin)/.test(s);
 }
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
@@ -249,173 +241,6 @@ export default function Home() {
 
       {/* Rising Warm Linen Beige Sheet */}
       <main className="pg-top-sheet relative -mt-8 flex-1">
-        {/* Live Garage Snapshot (only shown when signed in with real vehicles) */}
-        {user && vehicles.length > 0 && (
-          <section className="mx-auto max-w-6xl px-5 pt-10 pb-6 sm:px-8">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.12em]">
-              <span className="text-[#55692A]">Your garage</span>
-              <Link href="/garage" className="text-[#55692A] hover:underline underline-offset-4">
-                Manage all →
-              </Link>
-            </div>
-
-            {/* Mobile stacked cards */}
-            <div className="mt-4 divide-y divide-border sm:hidden">
-              {vehicles.map((v) => {
-                const sched = buildServiceSchedule(v);
-                const dueCount = urgentDocs.filter((d) => d.vehicleId === v.id).length;
-                const isDue = dueCount > 0 || sched.summary.isOverdue;
-                const isWarn = !isDue && sched.summary.tone === "warning";
-                const iconBg = isDue
-                  ? "bg-[#FDA769]"
-                  : isWarn
-                    ? "bg-[#FEC868]"
-                    : "bg-[#EDF1E1] border border-[#CFD9B5]";
-                const statusText = dueCount > 0
-                  ? `${dueCount} ${dueCount === 1 ? "renewal" : "renewals"} due`
-                  : sched.needsPurchaseDate
-                    ? "Set reg. date"
-                    : sched.summary.shortLabel;
-                return (
-                  <Link
-                    key={v.id}
-                    href={`/garage?vehicle=${v.id}`}
-                    className="flex flex-col gap-2.5 py-4 transition-colors active:bg-[#F1ECE2]/60"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`grid size-9 shrink-0 place-items-center rounded-md ${iconBg}`}>
-                        {isTwoWheeler(v) ? (
-                          <Bike
-                            className={`size-4.5 ${isDue || isWarn ? "text-[#473C33]" : "text-[#55692A]"}`}
-                            strokeWidth={1.35}
-                          />
-                        ) : (
-                          <Car
-                            className={`size-4.5 ${isDue || isWarn ? "text-[#473C33]" : "text-[#55692A]"}`}
-                            strokeWidth={1.35}
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[14px] font-medium text-foreground">{v.nickname}</div>
-                        <div className="truncate text-[12px] text-muted-foreground">
-                          {v.model} · {v.year}
-                        </div>
-                      </div>
-                      <span
-                        className={`shrink-0 text-[11.5px] font-medium ${
-                          isDue || isWarn
-                            ? "text-[#9B4E19]"
-                            : sched.needsPurchaseDate
-                              ? "text-muted-foreground"
-                              : "text-[#55692A]"
-                        }`}
-                      >
-                        {statusText}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11.5px] text-muted-foreground pg-num">
-                      <span>Odo: <span className="text-foreground">{km(v.odoKm)}</span></span>
-                      {!sched.needsPurchaseDate && (
-                        <span>
-                          Next: <span className="text-foreground">{km(sched.summary.targetKm)}</span>
-                          {sched.summary.dueDate ? ` or ${formatShortDateLabel(sched.summary.dueDate)}` : ""}
-                        </span>
-                      )}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-
-            {/* Desktop table */}
-            <div className="mt-4 hidden overflow-x-auto sm:block">
-              <div className="min-w-[640px]">
-                <div className="grid grid-cols-12 border-b border-border pb-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#8B7E6F]">
-                  <div className="col-span-5">Vehicle</div>
-                  <div className="col-span-4">Odometer / Next Service</div>
-                  <div className="col-span-3 text-right">Status</div>
-                </div>
-                {vehicles.map((v) => {
-                  const sched = buildServiceSchedule(v);
-                  const pct = sched.progressPct;
-                  const dueCount = urgentDocs.filter((d) => d.vehicleId === v.id).length;
-                  const isDue = dueCount > 0 || sched.summary.isOverdue;
-                  const isWarn = !isDue && sched.summary.tone === "warning";
-                  const iconBg = isDue
-                    ? "bg-[#FDA769]"
-                    : isWarn
-                      ? "bg-[#FEC868]"
-                      : "bg-[#EDF1E1] border border-[#CFD9B5]";
-                  const barColor = isDue
-                    ? "bg-[#FDA769]"
-                    : isWarn
-                      ? "bg-[#FEC868]"
-                      : "bg-[#ABC270]";
-                  return (
-                    <Link
-                      key={v.id}
-                      href={`/garage?vehicle=${v.id}`}
-                      className="grid grid-cols-12 items-center border-b border-border py-4 transition-colors hover:bg-[#F1ECE2]/60"
-                    >
-                      <div className="col-span-5 flex items-center gap-3.5">
-                        <div className={`grid size-9 shrink-0 place-items-center rounded-md ${iconBg}`}>
-                          {isTwoWheeler(v) ? (
-                            <Bike
-                              className={`size-4.5 ${isDue || isWarn ? "text-[#473C33]" : "text-[#55692A]"}`}
-                              strokeWidth={1.35}
-                            />
-                          ) : (
-                            <Car
-                              className={`size-4.5 ${isDue || isWarn ? "text-[#473C33]" : "text-[#55692A]"}`}
-                              strokeWidth={1.35}
-                            />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[14px] font-medium text-foreground">{v.nickname}</div>
-                          <div className="truncate text-[12px] text-muted-foreground">
-                            {v.model} · {v.year}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="col-span-4 pr-6">
-                        <div className="pg-num text-[11.5px] text-foreground">
-                          {sched.needsPurchaseDate
-                            ? km(v.odoKm)
-                            : `${km(v.odoKm)} / ${km(sched.summary.targetKm)}${sched.summary.dueDate ? ` · ${formatShortDateLabel(sched.summary.dueDate)}` : ""}`}
-                        </div>
-                        {!sched.needsPurchaseDate && (
-                          <div className="mt-2 h-[2.5px] w-full overflow-hidden rounded-full bg-[#E8E1D3]">
-                            <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
-                          </div>
-                        )}
-                      </div>
-                      <div
-                        className={`col-span-3 text-right text-[12px] font-medium ${
-                          isDue || isWarn
-                            ? "text-[#9B4E19]"
-                            : sched.needsPurchaseDate
-                              ? "text-muted-foreground"
-                              : "text-[#55692A]"
-                        }`}
-                      >
-                        {dueCount > 0
-                          ? `${dueCount} ${dueCount === 1 ? "renewal" : "renewals"} due`
-                          : sched.needsPurchaseDate
-                            ? "Set reg. date"
-                            : sched.summary.isOverdue
-                              ? sched.summary.shortLabel
-                              : `${km(Math.max(0, sched.summary.remainingKm))} left`}
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        )}
-
         {/* Features — quiet hairline directory */}
         <section id="features" className="scroll-mt-20 mx-auto max-w-6xl px-5 pt-12 pb-10 sm:px-8 sm:pt-14">
           <div className="max-w-xl">

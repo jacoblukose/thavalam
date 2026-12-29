@@ -59,21 +59,53 @@ export function ScheduleTab({
   // "__auto__" -> undefined (auto-match), "__none__" -> null (unlinked), else record ID
   const [linkedChoice, setLinkedChoice] = useState<string>("__auto__");
   const [regDateInput, setRegDateInput] = useState(vehicle.purchaseDate ?? "");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsDateInput, setSettingsDateInput] = useState(vehicle.purchaseDate ?? "");
+  const [intervalKmInput, setIntervalKmInput] = useState(String(schedule.intervalKm));
+  const [intervalMonthsInput, setIntervalMonthsInput] = useState(String(schedule.intervalMonths));
   const [error, setError] = useState<string | null>(null);
 
-  const saveDateMut = useMutation({
-    mutationFn: (dateIso: string) =>
-      updateVehicle(vehicleId, { purchaseDate: dateIso }),
+  const saveSettingsMut = useMutation({
+    mutationFn: (payload: {
+      purchaseDate: string;
+      serviceIntervalKm: number;
+      serviceIntervalMonths: number;
+    }) => updateVehicle(vehicleId, payload),
     onSuccess: () => {
       triggerSuccessHaptic();
       void queryClient.invalidateQueries({ queryKey: ["vehicle", vehicleId] });
       void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      setSettingsOpen(false);
       setError(null);
     },
     onError: (err) => {
-      setError(err instanceof Error ? err.message : "Could not save registration date.");
+      setError(err instanceof Error ? err.message : "Could not save schedule settings.");
     },
   });
+
+  const openSettings = () => {
+    setError(null);
+    setSettingsDateInput(vehicle.purchaseDate ?? "");
+    setIntervalKmInput(String(schedule.intervalKm));
+    setIntervalMonthsInput(String(schedule.intervalMonths));
+    setSettingsOpen(true);
+  };
+
+  const submitSettings = (dateIso: string, kmStr: string, monthsStr: string) => {
+    const trimmed = dateIso.trim();
+    if (!trimmed) {
+      setError("Pick a valid registration or purchase date.");
+      return;
+    }
+    setError(null);
+    const kmVal = Math.max(500, Math.round(parseInt(kmStr, 10) || schedule.intervalKm));
+    const monthsVal = Math.max(1, Math.round(parseInt(monthsStr, 10) || schedule.intervalMonths));
+    saveSettingsMut.mutate({
+      purchaseDate: trimmed,
+      serviceIntervalKm: kmVal,
+      serviceIntervalMonths: monthsVal,
+    });
+  };
 
   const saveMut = useMutation({
     mutationFn: (nextOverrides: ServiceScheduleOverride[]) =>
@@ -215,19 +247,29 @@ export function ScheduleTab({
                 onChangeText={setRegDateInput}
                 presets="past"
               />
+              <View style={styles.intervalRow}>
+                <View style={{ flex: 1 }}>
+                  <TextField
+                    label="Interval (km)"
+                    value={intervalKmInput}
+                    onChangeText={setIntervalKmInput}
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TextField
+                    label="Interval (months)"
+                    value={intervalMonthsInput}
+                    onChangeText={setIntervalMonthsInput}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              </View>
               <Button
-                label={saveDateMut.isPending ? "Saving..." : "Save date"}
-                loading={saveDateMut.isPending}
+                label={saveSettingsMut.isPending ? "Saving..." : "Save settings"}
+                loading={saveSettingsMut.isPending}
                 disabled={!regDateInput.trim()}
-                onPress={() => {
-                  const trimmed = regDateInput.trim();
-                  if (!trimmed) {
-                    setError("Pick a valid registration or purchase date.");
-                    return;
-                  }
-                  setError(null);
-                  saveDateMut.mutate(trimmed);
-                }}
+                onPress={() => submitSettings(regDateInput, intervalKmInput, intervalMonthsInput)}
               />
             </View>
           ) : (
@@ -255,14 +297,25 @@ export function ScheduleTab({
           </Text>
         ) : null}
         {isOwner ? (
-          <Button
-            label="+ Add Milestone"
-            onPress={() => {
-              triggerLightHaptic();
-              openAddExtra();
-            }}
-            style={styles.addBtn}
-          />
+          <View style={styles.summaryActions}>
+            <Button
+              label="Edit Settings"
+              variant="secondary"
+              onPress={() => {
+                triggerLightHaptic();
+                openSettings();
+              }}
+              style={styles.summaryActionBtn}
+            />
+            <Button
+              label="+ Milestone"
+              onPress={() => {
+                triggerLightHaptic();
+                openAddExtra();
+              }}
+              style={styles.summaryActionBtn}
+            />
+          </View>
         ) : null}
       </Card>
 
@@ -455,6 +508,44 @@ export function ScheduleTab({
           />
         ) : null}
       </ModalSheet>
+
+      <ModalSheet
+        visible={settingsOpen}
+        title="Schedule Settings"
+        onClose={() => setSettingsOpen(false)}
+      >
+        <ErrorBanner message={error} />
+        <DateField
+          label="Registration / purchase date"
+          value={settingsDateInput}
+          onChangeText={setSettingsDateInput}
+          presets="past"
+        />
+        <View style={styles.intervalRow}>
+          <View style={{ flex: 1 }}>
+            <TextField
+              label="Interval (km)"
+              value={intervalKmInput}
+              onChangeText={setIntervalKmInput}
+              keyboardType="number-pad"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <TextField
+              label="Interval (months)"
+              value={intervalMonthsInput}
+              onChangeText={setIntervalMonthsInput}
+              keyboardType="number-pad"
+            />
+          </View>
+        </View>
+        <Button
+          label={saveSettingsMut.isPending ? "Saving..." : "Save Settings"}
+          loading={saveSettingsMut.isPending}
+          disabled={!settingsDateInput.trim()}
+          onPress={() => submitSettings(settingsDateInput, intervalKmInput, intervalMonthsInput)}
+        />
+      </ModalSheet>
     </View>
   );
 }
@@ -468,7 +559,9 @@ const styles = StyleSheet.create({
   summaryTitle: { fontSize: 14.5, fontFamily: fonts.sansSemiBold },
   summaryMeta: { fontSize: 11.5, fontFamily: fonts.mono, ...tabularNums },
   overdueCount: { fontSize: 12, fontFamily: fonts.sansMedium, marginTop: 2 },
-  addBtn: { marginTop: 8, minHeight: 38, paddingVertical: 8 },
+  summaryActions: { flexDirection: "row", gap: 8, marginTop: 8 },
+  summaryActionBtn: { flex: 1, minHeight: 38, paddingVertical: 8 },
+  intervalRow: { flexDirection: "row", gap: 10 },
   slotCard: {
     borderWidth: StyleSheet.hairlineWidth * 1.4,
     borderRadius: 10,
