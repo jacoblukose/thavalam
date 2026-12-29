@@ -1,4 +1,5 @@
 import { getCategoryParserSpec } from "./categories";
+import { DEFAULT_MAX_PDF_PAGES, trimPdfBuffer } from "./pdf-trim";
 import {
   ReceiptParseError,
   type ParseCategory,
@@ -16,8 +17,10 @@ export interface OpenAiCompatibleConfig {
   model: string;
   providerName: string;
   timeoutMs?: number;
+  maxPdfPages?: number;
   pdfContentMode?: PdfContentMode;
   fetchImpl?: typeof fetch;
+  sleepImpl?: (ms: number) => Promise<void>;
   onLog?: (event: ReceiptParseLogEvent) => void;
 }
 
@@ -96,6 +99,19 @@ function buildMediaContentPart(
   return { type: "image_url", image_url: { url: dataUri } };
 }
 
+function parseRetryAfterMs(headerValue: string | null): number {
+  const DEFAULT_DELAY_MS = 1_500;
+  const MAX_DELAY_MS = 5_000;
+  if (!headerValue) return DEFAULT_DELAY_MS;
+  const secs = Number(headerValue.trim());
+  if (!Number.isFinite(secs) || secs <= 0) return DEFAULT_DELAY_MS;
+  return Math.min(MAX_DELAY_MS, Math.max(500, Math.round(secs * 1_000)));
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Provider implementation for any OpenAI-compatible Chat Completions vision API:
  * - Azure OpenAI:     https://<resource>.openai.azure.com/openai/v1
@@ -113,8 +129,10 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
   private readonly baseUrl: string;
   private readonly apiKey?: string;
   private readonly timeoutMs: number;
+  private readonly maxPdfPages: number;
   private readonly pdfContentMode: PdfContentMode;
   private readonly fetchImpl: typeof fetch;
+  private readonly sleepImpl: (ms: number) => Promise<void>;
   private readonly onLog: (event: ReceiptParseLogEvent) => void;
 
   constructor(config: OpenAiCompatibleConfig) {
@@ -123,8 +141,10 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
     this.baseUrl = validateBaseUrl(config.baseUrl);
     this.apiKey = config.apiKey;
     this.timeoutMs = config.timeoutMs ?? 25_000;
+    this.maxPdfPages = config.maxPdfPages ?? DEFAULT_MAX_PDF_PAGES;
     this.pdfContentMode = config.pdfContentMode ?? "image_url";
     this.fetchImpl = config.fetchImpl ?? fetch;
+    this.sleepImpl = config.sleepImpl ?? defaultSleep;
     this.onLog = config.onLog ?? defaultLogger;
   }
 
@@ -142,28 +162,57 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
       headers.Authorization = `Bearer ${this.apiKey}`;
     }
 
-    const dataUri = `data:${input.mimeType};base64,${input.buffer.toString("base64")}`;
+    let scanBuffer = input.buffer;
+    let trimWarning: string | null = null;
+    if (input.mimeType === "application/pdf") {
+      const trimmed = await trimPdfBuffer(input.buffer, this.maxPdfPages);
+      scanBuffer = trimmed.buffer;
+      if (trimmed.trimmed) {
+        trimWarning = `Scanned first ${trimmed.scannedPageCount} of ${trimmed.originalPageCount} pages — please verify expiry date and totals.`;
+      }
+    }
+
+    const dataUri = `data:${input.mimeType};base64,${scanBuffer.toString("base64")}`;
+    const body = JSON.stringify({
+      model: this.model,
+      temperature: 0,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: spec.prompt },
+            buildMediaContentPart(input, dataUri, this.pdfContentMode),
+          ],
+        },
+      ],
+    });
 
     try {
-      const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
+      let res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
         method: "POST",
         headers,
         signal: AbortSignal.timeout(this.timeoutMs),
-        body: JSON.stringify({
-          model: this.model,
-          temperature: 0,
-          response_format: { type: "json_object" },
-          messages: [
-            {
-              role: "user",
-              content: [
-                { type: "text", text: spec.prompt },
-                buildMediaContentPart(input, dataUri, this.pdfContentMode),
-              ],
-            },
-          ],
-        }),
+        body,
       });
+
+      if (res.status === 429) {
+        const delayMs = parseRetryAfterMs(res.headers.get("retry-after"));
+        await this.sleepImpl(delayMs);
+        res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers,
+          signal: AbortSignal.timeout(this.timeoutMs),
+          body,
+        });
+      }
+
+      if (res.status === 429) {
+        throw new ReceiptParseError(
+          "Scanner is busy — please wait a few seconds and try again.",
+          429,
+        );
+      }
 
       if (!res.ok) {
         // Never forward raw provider response bodies to clients.
@@ -187,6 +236,10 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
       }
 
       const normalized = spec.normalize(decoded);
+      const warnings = trimWarning
+        ? [trimWarning, ...normalized.warnings]
+        : normalized.warnings;
+
       this.onLog({
         category,
         provider: this.name,
@@ -194,7 +247,7 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
         durationMs: Date.now() - startedAt,
         outcome: "ok",
         status: 200,
-        warningCount: normalized.warnings.length,
+        warningCount: warnings.length,
       });
 
       return {
@@ -202,7 +255,7 @@ export class OpenAiCompatibleReceiptProvider implements ReceiptParserProvider {
         provider: this.name,
         model: this.model,
         fields: normalized.fields,
-        warnings: normalized.warnings,
+        warnings,
       };
     } catch (err) {
       const mapped =

@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { PDFDocument } from "pdf-lib";
 import {
+  DEFAULT_MAX_PDF_PAGES,
   OpenAiCompatibleReceiptProvider,
   ReceiptParseError,
   getCategoryParserSpec,
   getReceiptParserProvider,
   isSupportedParseCategory,
   parseReceiptEntry,
+  resolveMaxPdfPages,
   setReceiptParserProvider,
+  trimPdfBuffer,
 } from "../server/receipt-parser";
 import {
   fuelParserSpec,
@@ -172,6 +176,85 @@ describe("receipt-parser", () => {
     expect(() => odometerParserSpec.normalize({ odometerKm: {} })).toThrow(ReceiptParseError);
   });
 
+  it("trims multi-page PDFs to configurable max pages and warns in parse result", async () => {
+    expect(DEFAULT_MAX_PDF_PAGES).toBe(2);
+    expect(resolveMaxPdfPages(undefined)).toBe(2);
+    expect(resolveMaxPdfPages("invalid")).toBe(2);
+    expect(resolveMaxPdfPages("0")).toBe(2);
+    expect(resolveMaxPdfPages("4")).toBe(4);
+    expect(resolveMaxPdfPages("99")).toBe(20);
+
+    const makePdf = async (pageCount: number) => {
+      const doc = await PDFDocument.create();
+      for (let i = 0; i < pageCount; i += 1) {
+        doc.addPage([200, 200]);
+      }
+      return Buffer.from(await doc.save());
+    };
+
+    const twoPage = await makePdf(2);
+    const untouched = await trimPdfBuffer(twoPage, 2);
+    expect(untouched.trimmed).toBe(false);
+    expect(untouched.originalPageCount).toBe(2);
+    expect(untouched.scannedPageCount).toBe(2);
+
+    const fourPage = await makePdf(4);
+    const trimmed = await trimPdfBuffer(fourPage, 2);
+    expect(trimmed.trimmed).toBe(true);
+    expect(trimmed.originalPageCount).toBe(4);
+    expect(trimmed.scannedPageCount).toBe(2);
+    expect((await PDFDocument.load(trimmed.buffer)).getPageCount()).toBe(2);
+
+    const trimmedCustom = await trimPdfBuffer(fourPage, 3);
+    expect(trimmedCustom.trimmed).toBe(true);
+    expect(trimmedCustom.scannedPageCount).toBe(3);
+    expect((await PDFDocument.load(trimmedCustom.buffer)).getPageCount()).toBe(3);
+
+    const badLimit = await trimPdfBuffer(fourPage, 0);
+    expect(badLimit.scannedPageCount).toBe(2);
+
+    const corrupt = await trimPdfBuffer(Buffer.from("not-a-pdf"), 2);
+    expect(corrupt.trimmed).toBe(false);
+    expect(corrupt.originalPageCount).toBe(0);
+
+    let sentDataUri = "";
+    const provider = new OpenAiCompatibleReceiptProvider({
+      baseUrl: "http://localhost:11434/v1",
+      model: "qwen2.5vl:7b",
+      providerName: "ollama",
+      pdfContentMode: "file",
+      maxPdfPages: 2,
+      onLog: () => {},
+      fetchImpl: async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        sentDataUri = body.messages[0].content[1].file.file_data;
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    label: "Policy #123",
+                    expiryDate: "2027-12-31",
+                    notes: "Comprehensive",
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    const res = await provider.parse(
+      { buffer: fourPage, mimeType: "application/pdf", fileName: "policy.pdf" },
+      "insurance",
+    );
+    const sentBytes = Buffer.from(sentDataUri.replace(/^data:application\/pdf;base64,/, ""), "base64");
+    expect((await PDFDocument.load(sentBytes)).getPageCount()).toBe(2);
+    expect(res.warnings[0]).toBe("Scanned first 2 of 4 pages — please verify expiry date and totals.");
+  });
+
   it("normalizes warranty certificates with label, expiryDate, and notes", () => {
     const res = warrantyParserSpec.normalize({
       label: "  VW Extended Warranty #EW9981  ",
@@ -256,13 +339,50 @@ describe("receipt-parser", () => {
       unsupported.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "unknown" as any),
     ).rejects.toThrow(/unsupported/i);
 
-    const errHttp = new OpenAiCompatibleReceiptProvider({
+    const sleepSpy = vi.fn(async () => {});
+    const errRateLimit = new OpenAiCompatibleReceiptProvider({
       ...base,
+      sleepImpl: sleepSpy,
       fetchImpl: async () => new Response("secret-internal-provider-detail", { status: 429 }),
     });
-    await expect(errHttp.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "fuel")).rejects.toThrow(
-      "Vision provider error (HTTP 429)",
+    await expect(errRateLimit.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "fuel")).rejects.toMatchObject({
+      status: 429,
+      message: "Scanner is busy — please wait a few seconds and try again.",
+    });
+    expect(sleepSpy).toHaveBeenCalledTimes(1);
+    expect(sleepSpy).toHaveBeenCalledWith(1500);
+
+    const errHttp500 = new OpenAiCompatibleReceiptProvider({
+      ...base,
+      fetchImpl: async () => new Response("secret-internal-provider-detail", { status: 500 }),
+    });
+    await expect(errHttp500.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "fuel")).rejects.toThrow(
+      "Vision provider error (HTTP 500)",
     );
+
+    // Retries once on transient 429 honoring Retry-After and succeeds
+    let attempts = 0;
+    const retrySleeps: number[] = [];
+    const retryOk = new OpenAiCompatibleReceiptProvider({
+      ...base,
+      sleepImpl: async (ms) => { retrySleeps.push(ms); },
+      fetchImpl: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return new Response("slow down", { status: 429, headers: { "retry-after": "3" } });
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: JSON.stringify({ odometerKm: 42000 }) } }],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    const retryRes = await retryOk.parse({ buffer: Buffer.from("x"), mimeType: "image/png" }, "odometer");
+    expect(retryRes.fields.odoKm).toBe(42000);
+    expect(attempts).toBe(2);
+    expect(retrySleeps).toEqual([3000]);
 
     const emptyRes = new OpenAiCompatibleReceiptProvider({
       ...base,

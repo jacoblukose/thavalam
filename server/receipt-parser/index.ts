@@ -1,4 +1,5 @@
 import { OpenAiCompatibleReceiptProvider } from "./openai-compatible-provider";
+import { resolveMaxPdfPages } from "./pdf-trim";
 import {
   ReceiptParseError,
   SUPPORTED_PARSE_CATEGORIES,
@@ -78,6 +79,7 @@ export function getReceiptParserProvider(): ReceiptParserProvider {
     providerName: inferProviderName(baseUrl),
     pdfContentMode: inferPdfContentMode(baseUrl),
     timeoutMs: resolveTimeoutMs(),
+    maxPdfPages: resolveMaxPdfPages(),
   });
 }
 
@@ -96,3 +98,4 @@ export async function parseReceiptEntry<C extends ParseCategory>(
 export * from "./types";
 export { CATEGORY_PARSER_SPECS, getCategoryParserSpec } from "./categories";
 export { OpenAiCompatibleReceiptProvider } from "./openai-compatible-provider";
+export { DEFAULT_MAX_PDF_PAGES, resolveMaxPdfPages, trimPdfBuffer } from "./pdf-trim";
