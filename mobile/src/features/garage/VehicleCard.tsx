@@ -53,8 +53,9 @@ export function VehicleCard({
   const pct = schedule.progressPct;
   const isOverdue = summary.isOverdue;
 
+  const isElectric = vehicle.fuelType === "electric";
   const insuranceDoc = getLatestDocByType(docs, "insurance");
-  const pucDoc = getLatestDocByType(docs, "puc");
+  const pucDoc = isElectric ? null : getLatestDocByType(docs, "puc");
   const warrantyDoc = getLatestDocByType(docs, "warranty");
   const insuranceStatus = insuranceDoc ? shortDocStatus(insuranceDoc, windowDays) : null;
   const pucStatus = pucDoc ? shortDocStatus(pucDoc, windowDays) : null;

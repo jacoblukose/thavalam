@@ -17,6 +17,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
 import { SiteHeader } from "@/components/site-header";
+import { canViewMobileApp } from "@/lib/mobile-access";
 import { AuthModal } from "@/components/auth-modal";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
 import type { Vehicle, VehicleDocument } from "@shared/schema";
@@ -155,11 +156,8 @@ export default function Home() {
               transition={{ duration: 0.4, ease: EASE_OUT }}
               className={user && vehicles.length > 0 ? "lg:col-span-8" : "max-w-2xl"}
             >
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FEC868]">
-                Vehicle Logbook · iOS, Android &amp; Web
-              </p>
               <h1
-                className="rg-title mt-3 font-medium tracking-tight text-white"
+                className="rg-title font-medium tracking-tight text-white"
                 style={{ fontSize: "clamp(2.2rem, 4.2vw, 3.2rem)", lineHeight: 1.08 }}
               >
                 A warm, quiet home for
@@ -568,9 +566,11 @@ export default function Home() {
             <Link href="/garage" className="transition-colors hover:text-foreground">
               Garage
             </Link>
-            <Link href="/mobile" className="transition-colors hover:text-foreground">
-              Mobile app
-            </Link>
+            {canViewMobileApp(user?.email) && (
+              <Link href="/mobile" className="transition-colors hover:text-foreground">
+                Mobile app
+              </Link>
+            )}
             <Link href="/privacy" className="transition-colors hover:text-foreground">
               Privacy
             </Link>

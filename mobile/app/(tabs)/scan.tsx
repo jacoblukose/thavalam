@@ -117,6 +117,23 @@ export default function ScanScreen() {
 
   const activeVehicle =
     ownedVehicles.find((v) => v.id === selectedVehicleId) ?? ownedVehicles[0] ?? null;
+  const isElectric = activeVehicle?.fuelType === "electric";
+  const visibleCategoryOptions = useMemo(
+    () =>
+      isElectric
+        ? CATEGORY_OPTIONS.filter((opt) => opt.value !== "pollution")
+        : CATEGORY_OPTIONS,
+    [isElectric],
+  );
+
+  useEffect(() => {
+    if (isElectric && category === "pollution") {
+      setCategory("insurance");
+      setParsed(null);
+      setSavedTab(null);
+      setError(null);
+    }
+  }, [isElectric, category]);
 
   useEffect(() => {
     if (!selectedVehicleId && ownedVehicles[0]) {
@@ -311,7 +328,7 @@ export default function ScanScreen() {
       <Card style={styles.selectors}>
         <ChipSelector
           label="Entry type"
-          options={CATEGORY_OPTIONS}
+          options={visibleCategoryOptions}
           value={category}
           onChange={(next) => {
             setCategory(next);

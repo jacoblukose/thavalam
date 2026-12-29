@@ -207,6 +207,30 @@ describe("shared/service-schedule", () => {
     expect(result.timeProgressPct).toBe(80);
     expect(result.progressDriver).toBe("time");
     expect(result.progressPct).toBe(80);
+
+    // Without serviceRecords loaded (e.g. Garage card / Home list), linked slot-6 must
+    // still NOT be treated as a manual-only completion that overrides lastService*.
+    const withoutRecords = buildServiceSchedule(
+      {
+        year: "2022",
+        purchaseDate: "2022-02-28",
+        odoKm: 68000,
+        lastServiceKm: 62286,
+        lastServiceDate: "2026-03-10",
+        serviceIntervalKm: 15000,
+        serviceIntervalMonths: 12,
+        serviceScheduleOverrides: [
+          { id: "slot-5", completed: true },
+          { id: "slot-6", completed: true, linkedRecordId: "r6" },
+        ],
+      },
+      [],
+      now,
+    );
+    expect(withoutRecords.summary.targetKm).toBe(77286);
+    expect(withoutRecords.summary.dueDate).toBe("2027-03-10");
+    expect(withoutRecords.summary.label).toBe("77,286 km or 10 Mar 2027");
+    expect(withoutRecords.progressPct).toBe(80);
   });
 
   it("handles reminder overdue and due_soon states from last periodic service, and date-only lastService", () => {

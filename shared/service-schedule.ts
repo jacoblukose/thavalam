@@ -616,7 +616,12 @@ export function buildServiceSchedule(
   let reminderStartDate = effectiveLastServiceDate;
   const completedSlots = slots.filter((s) => s.status === "completed");
   const latestCompletedSlot = completedSlots[completedSlots.length - 1] ?? null;
-  if (latestCompletedSlot && latestCompletedSlot.manuallyCompleted && !latestCompletedSlot.matchedRecordId) {
+  if (
+    latestCompletedSlot &&
+    latestCompletedSlot.manuallyCompleted &&
+    !latestCompletedSlot.matchedRecordId &&
+    typeof latestCompletedSlot.linkedRecordOverride !== "string"
+  ) {
     reminderStartDate = latestCompletedSlot.dueDate;
     reminderStartKm = latestCompletedSlot.targetKm;
   }

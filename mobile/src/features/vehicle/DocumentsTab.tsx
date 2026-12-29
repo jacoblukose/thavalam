@@ -58,16 +58,22 @@ export function DocumentsTab({
   vehicleId,
   documents,
   isOwner,
+  isElectric = false,
 }: {
   vehicleId: string;
   documents: VehicleDocument[];
   isOwner: boolean;
+  isElectric?: boolean;
 }) {
   const { colors } = useTheme();
   const { windowDays } = useExpiryWindow();
   const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<VehicleDocument | null>(null);
+  const visibleDocTypes =
+    isElectric && editing?.type !== "puc"
+      ? DOC_TYPES.filter((opt) => opt.value !== "puc")
+      : DOC_TYPES;
   const [docType, setDocType] = useState<DocumentType>("insurance");
   const [label, setLabel] = useState("");
   const [expiryDate, setExpiryDate] = useState(todayIsoDate());
@@ -214,23 +220,26 @@ export function DocumentsTab({
   };
 
   const promptScanDocumentType = () => {
+    const scanTargets: Array<{ type: DocumentType; label: string }> = isElectric
+      ? [
+          { type: "insurance", label: "Insurance Policy" },
+          { type: "warranty", label: "Warranty Certificate" },
+        ]
+      : [
+          { type: "insurance", label: "Insurance Policy" },
+          { type: "puc", label: "PUC Certificate" },
+          { type: "warranty", label: "Warranty Certificate" },
+        ];
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           title: "Scan Document to Auto-fill",
           message: "Select document type",
-          options: ["Insurance Policy", "PUC Certificate", "Warranty Certificate", "Cancel"],
-          cancelButtonIndex: 3,
+          options: [...scanTargets.map((t) => t.label), "Cancel"],
+          cancelButtonIndex: scanTargets.length,
         },
         (buttonIndex) => {
-          const target: DocumentType | null =
-            buttonIndex === 0
-              ? "insurance"
-              : buttonIndex === 1
-                ? "puc"
-                : buttonIndex === 2
-                  ? "warranty"
-                  : null;
+          const target = scanTargets[buttonIndex]?.type ?? null;
           if (!target) return;
           window.setTimeout(() => pickScanSource(target), 260);
         },
@@ -368,7 +377,13 @@ export function DocumentsTab({
         <EmptyState
           illustration="docs"
           title="No documents yet"
-          message={isOwner ? "Scan or upload insurance policies and PUC certificates." : "No documents attached."}
+          message={
+            isOwner
+              ? isElectric
+                ? "Scan or upload insurance policies and warranty certificates."
+                : "Scan or upload insurance policies, PUC, and warranty certificates."
+              : "No documents attached."
+          }
           actionLabel={isOwner ? "Upload first document" : undefined}
           onAction={isOwner ? openAdd : undefined}
         />
@@ -431,7 +446,7 @@ export function DocumentsTab({
         onClose={() => setModalOpen(false)}
       >
         <ErrorBanner message={error} />
-        <ChipSelector label="Type" options={DOC_TYPES} value={docType} onChange={setDocType} />
+        <ChipSelector label="Type" options={visibleDocTypes} value={docType} onChange={setDocType} />
         {!editing ? (
           <Button
             label={
@@ -498,10 +513,14 @@ export function DocumentsTab({
             label: "Insurance Policy",
             onPress: () => pickScanSource("insurance"),
           },
-          {
-            label: "PUC Certificate",
-            onPress: () => pickScanSource("puc"),
-          },
+          ...(!isElectric
+            ? [
+                {
+                  label: "PUC Certificate",
+                  onPress: () => pickScanSource("puc"),
+                },
+              ]
+            : []),
           {
             label: "Warranty Certificate",
             onPress: () => pickScanSource("warranty"),
