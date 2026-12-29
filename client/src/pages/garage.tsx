@@ -537,7 +537,7 @@ export default function Garage() {
                           <div className="text-xs font-medium text-muted-foreground">
                             Odometer
                           </div>
-                          <div className="pg-num mt-1.5 text-xl font-semibold text-foreground">
+                          <div className="pg-num mt-1.5 text-lg font-medium text-foreground">
                             {km(activeVehicle.odoKm)}
                           </div>
                           <div className="mt-1 text-xs text-muted-foreground">
@@ -565,7 +565,7 @@ export default function Garage() {
                           ) : (
                             <>
                               <div
-                                className={`pg-num mt-1.5 text-xl font-semibold ${
+                                className={`pg-num mt-1.5 text-lg font-medium ${
                                   overdue ? "text-destructive" : "text-foreground"
                                 }`}
                               >
@@ -588,7 +588,7 @@ export default function Garage() {
                           </div>
                           {nearestDoc && docStatus ? (
                             <>
-                              <div className="mt-1.5 text-xl font-semibold text-foreground">
+                              <div className="mt-1.5 text-lg font-medium text-foreground">
                                 {docTypeLabel(nearestDoc.type)}
                               </div>
                               <div className={`pg-num mt-1 text-xs font-medium ${docStatus.tone}`}>
@@ -597,7 +597,7 @@ export default function Garage() {
                             </>
                           ) : (
                             <>
-                              <div className="mt-1.5 text-xl font-semibold text-muted-foreground">
+                              <div className="mt-1.5 text-lg font-medium text-muted-foreground">
                                 None
                               </div>
                               <div className="mt-1 text-xs text-muted-foreground">
@@ -613,7 +613,7 @@ export default function Garage() {
                           <div className="text-xs font-medium text-muted-foreground">
                             Total spend
                           </div>
-                          <div className="pg-num mt-1.5 text-xl font-semibold text-foreground">
+                          <div className="pg-num mt-1.5 text-lg font-medium text-foreground">
                             {totalCost > 0 ? formatMoney(totalCost, currency) : "—"}
                           </div>
                           <div className="pg-num mt-1 text-xs text-muted-foreground">
