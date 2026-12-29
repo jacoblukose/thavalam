@@ -7,6 +7,7 @@ import {
   Car,
   FileText,
   Fuel,
+  ScanLine,
   Share2,
   Sparkles,
   Wrench,
@@ -491,36 +492,50 @@ export default function Home() {
           </div>
         </section>
 
-        {/* How it works — 3 quiet steps */}
+        {/* How it works — 3 steps highlighting AI Scan */}
         <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-10 sm:px-8">
-          <div className="grid gap-8 border-b border-border pb-12 sm:grid-cols-3">
-            {[
-              {
-                num: "01 / SIGN IN",
-                title: "One click into your bay",
-                desc: "Use your Google or Apple account — no extra passwords to remember.",
-              },
-              {
-                num: "02 / ADD YOUR VEHICLE",
-                title: "Park your vehicle",
-                desc: "Enter odometer, service interval, and fuel type in under a minute.",
-              },
-              {
-                num: "03 / KEEP IT ROLLING",
-                title: "Scan slips & stay ahead",
-                desc: "Log fills and invoices as you go; Pocket Garage tracks trends and due dates.",
-              },
-            ].map((step, idx) => (
-              <div key={step.num} className={idx > 0 ? "sm:border-l sm:border-border sm:pl-7" : ""}>
-                <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
-                  {step.num}
-                </div>
-                <h3 className="mt-2 text-[15px] font-medium text-foreground">{step.title}</h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                  {step.desc}
-                </p>
+          <div className="grid items-stretch gap-5 border-b border-border pb-12 sm:grid-cols-3 sm:gap-6">
+            <div className="rounded-xl p-5 sm:pl-0">
+              <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
+                01 / SIGN IN
               </div>
-            ))}
+              <h3 className="mt-2 text-[15px] font-medium text-foreground">
+                One click into your bay
+              </h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                Use your Google or Apple account — no extra passwords to remember.
+              </p>
+            </div>
+
+            <div className="rounded-xl p-5 sm:border-l sm:border-border sm:pl-7">
+              <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
+                02 / ADD YOUR VEHICLE
+              </div>
+              <h3 className="mt-2 text-[15px] font-medium text-foreground">
+                Park your vehicle
+              </h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                Enter odometer, service interval, and fuel type in under a minute.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#FEC868]/80 bg-[#FFF4DC] p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
+                  03 / SCAN &amp; LOG
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FEC868] px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.06em] text-[#473C33]">
+                  <ScanLine className="size-2.5" strokeWidth={2.2} />
+                  AI Scan
+                </span>
+              </div>
+              <h3 className="mt-2 text-[15px] font-semibold text-foreground">
+                Snap receipts, skip typing
+              </h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[#473C33]/85">
+                Upload a photo or PDF of service bills, fuel slips, insurance, warranty, or odometer — details auto-fill in seconds.
+              </p>
+            </div>
           </div>
         </section>
 
