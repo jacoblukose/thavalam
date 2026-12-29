@@ -499,8 +499,20 @@ export default function Garage() {
 
                   return (
                     <>
-                      <div className="mt-6 grid divide-y divide-border/70 border-y border-border/70 sm:mt-7 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-6">
+                      <div className="mt-6 grid divide-y divide-border/70 border-y border-border/70 sm:mt-7 sm:grid-cols-4 sm:divide-x sm:divide-y-0 sm:py-6">
                         <div className="py-4 sm:py-0 sm:pr-5">
+                          <div className="text-xs font-medium text-muted-foreground">
+                            Odometer
+                          </div>
+                          <div className="pg-num mt-1.5 text-xl font-semibold text-foreground">
+                            {km(activeVehicle.odoKm)}
+                          </div>
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            Current reading
+                          </div>
+                        </div>
+
+                        <div className="py-4 sm:px-5 sm:py-0">
                           <div className="text-xs font-medium text-muted-foreground">
                             Next service
                           </div>
