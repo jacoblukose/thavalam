@@ -381,6 +381,30 @@ describe("shared/service-schedule", () => {
     expect(synced.lastServiceKm).toBe(10200);
     expect(synced.lastServiceDate).toBe("2026-01-10");
     expect(synced.nextServiceKm).toBe(20200); // reminder tracks from actual last service (10,200 + 10,000)
+
+    // When a record is flipped to Misc or deleted (recomputeLastService: true),
+    // stale vehicle.lastService* rolls back to the latest remaining periodic record (NightFury case).
+    const rolledBack = computeSyncedVehicleFields(
+      {
+        year: "2022",
+        purchaseDate: "2022-02-02",
+        odoKm: 9800,
+        lastServiceKm: 9800,
+        lastServiceDate: "2026-11-30",
+        serviceIntervalKm: 10000,
+        serviceIntervalMonths: 12,
+      },
+      [
+        { id: "p1", title: "Vehicle Service", date: "25 Jan 2025", odometerKm: 4900, resetsInterval: true },
+        { id: "m1", title: "Coolant topup", date: "30 Nov 2026", odometerKm: 9800, resetsInterval: false },
+      ],
+      new Date("2026-12-29T10:00:00Z"),
+      { recomputeLastService: true },
+    );
+    expect(rolledBack.odoKm).toBe(9800);
+    expect(rolledBack.lastServiceKm).toBe(4900);
+    expect(rolledBack.lastServiceDate).toBe("2025-01-25");
+    expect(rolledBack.nextServiceKm).toBe(14900);
   });
 
   it("sorts multiple service records chronologically and respects explicit override matching", () => {

@@ -300,6 +300,19 @@ function fmtKm(n: number): string {
   return `${Math.round(n).toLocaleString("en-IN")} km`;
 }
 
+function sortPeriodicRecordsAsc(
+  records: ServiceScheduleRecordInput[],
+): ServiceScheduleRecordInput[] {
+  return records
+    .filter((r) => r.resetsInterval !== false)
+    .sort((a, b) => {
+      const da = parseToIsoDate(a.date) ?? "";
+      const db = parseToIsoDate(b.date) ?? "";
+      if (da && db && da !== db) return da.localeCompare(db);
+      return (a.odometerKm || 0) - (b.odometerKm || 0);
+    });
+}
+
 /**
  * Builds the complete repeating + overridden service schedule, matches logged
  * service records, determines overdue / due-soon / upcoming statuses using BOTH
@@ -332,13 +345,7 @@ export function buildServiceSchedule(
   // Sort completed records oldest -> newest.
   // Only records with resetsInterval !== false count toward the periodic service schedule.
   // Misc records (coolant top-up, puncture, etc.) still advance vehicle odoKm in computeSyncedVehicleFields.
-  const periodicRecords = records.filter((r) => r.resetsInterval !== false);
-  const sortedRecords = [...periodicRecords].sort((a, b) => {
-    const da = parseToIsoDate(a.date) ?? "";
-    const db = parseToIsoDate(b.date) ?? "";
-    if (da && db && da !== db) return da.localeCompare(db);
-    return (a.odometerKm || 0) - (b.odometerKm || 0);
-  });
+  const sortedRecords = sortPeriodicRecordsAsc(records);
 
   const latestRecord = sortedRecords[sortedRecords.length - 1] ?? null;
   const storedLastKm = Math.max(0, vehicle.lastServiceKm ?? 0);
@@ -751,6 +758,7 @@ export function computeSyncedVehicleFields(
   vehicle: ServiceScheduleVehicleInput,
   records: ServiceScheduleRecordInput[],
   now: Date = new Date(),
+  options?: { recomputeLastService?: boolean },
 ): {
   odoKm: number;
   lastServiceKm: number;
@@ -759,7 +767,21 @@ export function computeSyncedVehicleFields(
 } {
   const maxRecordKm = records.reduce((m, r) => Math.max(m, r.odometerKm || 0), 0);
   const odoKm = Math.max(vehicle.odoKm ?? 0, maxRecordKm);
-  const schedule = buildServiceSchedule({ ...vehicle, odoKm }, records, now);
+  let targetVehicle: ServiceScheduleVehicleInput = { ...vehicle, odoKm };
+
+  if (options?.recomputeLastService) {
+    const sorted = sortPeriodicRecordsAsc(records);
+    if (sorted.length > 0) {
+      const latest = sorted[sorted.length - 1];
+      targetVehicle = {
+        ...targetVehicle,
+        lastServiceKm: Math.max(0, latest.odometerKm || 0),
+        lastServiceDate: parseToIsoDate(latest.date),
+      };
+    }
+  }
+
+  const schedule = buildServiceSchedule(targetVehicle, records, now);
   return {
     odoKm,
     lastServiceKm: schedule.effectiveLastServiceKm,
