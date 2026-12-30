@@ -9,6 +9,10 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+interface WindowWithInstallPrompt extends Window {
+  __pgInstallPrompt?: BeforeInstallPromptEvent | null;
+}
+
 function isStandaloneMode(): boolean {
   if (typeof window === "undefined") return false;
   return (
@@ -17,13 +21,12 @@ function isStandaloneMode(): boolean {
   );
 }
 
-function isIosSafari(): boolean {
+function isIosDevice(): boolean {
   if (typeof navigator === "undefined") return false;
   const ua = navigator.userAgent;
-  const isIos = /iPad|iPhone|iPod/.test(ua);
-  const isWebKit = /WebKit/.test(ua);
-  const isOtherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-  return isIos && isWebKit && !isOtherBrowser;
+  const isClassicIos = /iPad|iPhone|iPod/.test(ua);
+  const isIpadOsDesktopUa = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  return isClassicIos || isIpadOsDesktopUa;
 }
 
 export function InstallPwaBanner() {
@@ -40,25 +43,41 @@ export function InstallPwaBanner() {
     }
     setDismissed(false);
 
-    if (isIosSafari()) {
+    if (isIosDevice()) {
       setShowIosTip(true);
+    }
+
+    const win = window as WindowWithInstallPrompt;
+    if (win.__pgInstallPrompt) {
+      setDeferredPrompt(win.__pgInstallPrompt);
     }
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvent = e as BeforeInstallPromptEvent;
+      win.__pgInstallPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
+    };
+
+    const handlePromptReady = () => {
+      if (win.__pgInstallPrompt) {
+        setDeferredPrompt(win.__pgInstallPrompt);
+      }
     };
 
     const handleInstalled = () => {
+      win.__pgInstallPrompt = null;
       setDeferredPrompt(null);
       setShowIosTip(false);
       setDismissed(true);
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("pg-install-prompt-ready", handlePromptReady);
     window.addEventListener("appinstalled", handleInstalled);
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("pg-install-prompt-ready", handlePromptReady);
       window.removeEventListener("appinstalled", handleInstalled);
     };
   }, []);
@@ -71,6 +90,7 @@ export function InstallPwaBanner() {
     setDismissed(true);
     setDeferredPrompt(null);
     setShowIosTip(false);
+    (window as WindowWithInstallPrompt).__pgInstallPrompt = null;
     try {
       localStorage.setItem(DISMISS_KEY, "1");
     } catch {
@@ -85,6 +105,7 @@ export function InstallPwaBanner() {
     if (outcome === "accepted") {
       setDismissed(true);
     }
+    (window as WindowWithInstallPrompt).__pgInstallPrompt = null;
     setDeferredPrompt(null);
   };
 
