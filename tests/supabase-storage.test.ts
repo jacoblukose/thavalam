@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { downloadFromSupabase, extractObjectPath, normalizeSignedUrl } from "../server/supabase-storage";
+import { deleteFromSupabase, downloadFromSupabase, extractObjectPath, normalizeSignedUrl } from "../server/supabase-storage";
 
 const origEnv = { ...process.env };
 const origFetch = globalThis.fetch;
@@ -70,5 +70,16 @@ describe("supabase-storage helpers", () => {
 
     globalThis.fetch = vi.fn(async () => new Response("nope", { status: 404 })) as typeof fetch;
     await expect(downloadFromSupabase("u1/v1/missing.pdf")).rejects.toThrow(/404/);
+  });
+
+  it("deleteFromSupabase ignores 404 and throws on server errors", async () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_SERVICE_KEY = "svc-test-key";
+
+    globalThis.fetch = vi.fn(async () => new Response("gone", { status: 404 })) as typeof fetch;
+    await expect(deleteFromSupabase("u1/v1/missing.pdf")).resolves.toBeUndefined();
+
+    globalThis.fetch = vi.fn(async () => new Response("err", { status: 500 })) as typeof fetch;
+    await expect(deleteFromSupabase("u1/v1/doc.pdf")).rejects.toThrow(/500/);
   });
 });

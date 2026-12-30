@@ -467,7 +467,7 @@ export function ScanReceiptDialog({
                         Choose file
                         <input
                           type="file"
-                          accept="image/*,application/pdf"
+                          accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                           className="hidden"
                           onChange={(e) => {
                             void handleFile(e.target.files?.[0]);
@@ -480,7 +480,7 @@ export function ScanReceiptDialog({
                         Take photo
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg"
                           capture="environment"
                           className="hidden"
                           onChange={(e) => {
@@ -765,20 +765,34 @@ export function ScanReceiptDialog({
                 </>
               )}
 
-              <Button
-                type="submit"
-                className="mt-1 h-11 w-full rounded-full bg-primary text-primary-foreground cursor-pointer"
-                disabled={saveMut.isPending || !activeVehicle}
-              >
-                {saveMut.isPending ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : (
-                  <Check className="mr-2 size-4" strokeWidth={2} />
-                )}
-                {category === "odometer"
-                  ? `Update odometer${activeVehicle ? ` · ${activeVehicle.nickname}` : ""}`
-                  : `Save to ${activeVehicle?.nickname ?? "vehicle"}`}
-              </Button>
+              <div className="mt-1 flex items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 rounded-full px-5 text-sm font-medium cursor-pointer"
+                  disabled={saveMut.isPending}
+                  onClick={() => {
+                    resetScanState();
+                    onOpenChange(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="h-11 flex-1 rounded-full bg-primary text-primary-foreground cursor-pointer"
+                  disabled={saveMut.isPending || !activeVehicle}
+                >
+                  {saveMut.isPending ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <Check className="mr-2 size-4" strokeWidth={2} />
+                  )}
+                  {category === "odometer"
+                    ? `Update odometer${activeVehicle ? ` · ${activeVehicle.nickname}` : ""}`
+                    : `Save to ${activeVehicle?.nickname ?? "vehicle"}`}
+                </Button>
+              </div>
             </form>
           )}
         </div>

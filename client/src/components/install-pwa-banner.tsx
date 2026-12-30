@@ -110,23 +110,23 @@ export function InstallPwaBanner() {
   };
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl border border-[#E4DDD0] bg-[#FAF7F2]/95 px-4 py-3 shadow-lg backdrop-blur-sm">
+    <div className="fixed inset-x-4 top-16 z-50 mx-auto max-w-md rounded-xl border border-[#E4AE4E] bg-[#FEC868] px-4 py-3 text-[#473C33] shadow-lg sm:top-[68px]">
       <div className="flex items-center gap-3">
         <img
           src="/pwa-192.png"
           alt="Pocket Garage"
-          className="size-10 shrink-0 rounded-lg border border-[#CFD9B5]"
+          className="size-10 shrink-0 rounded-lg border border-white/60 bg-white shadow-sm"
         />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-[#473C33]">Install Pocket Garage</p>
           {deferredPrompt ? (
-            <p className="text-xs text-[#695C50]">Add to your home screen for quick access.</p>
+            <p className="text-xs text-[#473C33]/85">Add to your home screen for quick access.</p>
           ) : (
-            <p className="flex flex-wrap items-center gap-1 text-xs text-[#695C50]">
+            <p className="flex flex-wrap items-center gap-1 text-xs text-[#473C33]/85">
               <span>Tap</span>
-              <Share className="inline size-3.5 text-[#55692A]" strokeWidth={1.75} />
+              <Share className="inline size-3.5 text-[#473C33]" strokeWidth={2} />
               <span>then</span>
-              <strong className="font-medium text-[#473C33]">Add to Home Screen</strong>
+              <strong className="font-semibold text-[#473C33]">Add to Home Screen</strong>
             </p>
           )}
         </div>
@@ -135,7 +135,7 @@ export function InstallPwaBanner() {
           <Button
             size="sm"
             onClick={() => void handleInstall()}
-            className="h-8 shrink-0 rounded-md bg-[#FEC868] px-3 text-xs font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer"
+            className="h-8 shrink-0 rounded-md bg-[#473C33] px-3 text-xs font-medium text-[#FAF7F2] hover:bg-[#382F28] cursor-pointer"
           >
             <Download className="mr-1.5 size-3.5" strokeWidth={1.75} />
             Install
@@ -146,9 +146,9 @@ export function InstallPwaBanner() {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss install prompt"
-          className="grid size-7 shrink-0 place-items-center rounded-md text-[#695C50] hover:bg-[#F1ECE2] hover:text-[#473C33] cursor-pointer"
+          className="grid size-7 shrink-0 place-items-center rounded-md text-[#473C33]/75 hover:bg-[#473C33]/10 hover:text-[#473C33] cursor-pointer"
         >
-          <X className="size-4" strokeWidth={1.75} />
+          <X className="size-4" strokeWidth={2} />
         </button>
       </div>
     </div>
