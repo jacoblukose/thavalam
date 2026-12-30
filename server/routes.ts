@@ -425,9 +425,6 @@ export async function registerRoutes(
       if (trimmed.startsWith("[")) {
         try {
           const parsed = JSON.parse(trimmed);
-          if (!Array.isArray(parsed)) {
-            return { error: "items must be a JSON array of strings" };
-          }
           return { items: sanitize(parsed) };
         } catch {
           return { error: "items must be valid JSON" };

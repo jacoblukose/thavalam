@@ -1606,6 +1606,113 @@ describe("Signed document URL and push token routes", () => {
           expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdInvalidDoc })).status).toBe(400);
           expect(mockUploadToSupabase).not.toHaveBeenCalled();
 
+          // SEC-004: invalid MIME type returns 400 from handleDocumentUpload
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          const fdGif = new FormData();
+          fdGif.append("type", "insurance");
+          fdGif.append("expiryDate", "2027-01-01");
+          fdGif.append("file", new Blob([new Uint8Array([0x47, 0x49, 0x46])], { type: "image/gif" }), "bad.gif");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdGif })).status).toBe(400);
+
+          // SEC-007: malformed JSON items on PATCH returns 400
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-1`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items: "[bad" }),
+          })).status).toBe(400);
+
+          // SEC-001: cross-tenant path blocked on service /file and /url
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", userId: "user-1" });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-x", fileUrl: "victim/v2/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-x/file`)).status).toBe(404);
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", userId: "user-1" });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([
+            { id: "s-x", fileUrl: "victim/v2/services/bill.pdf", fileName: "bill.pdf" },
+          ]);
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-x/url`)).status).toBe(404);
+
+          // SEC-005: orphan cleanup when DB fails or returns 404 after upload (services + documents)
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/services/orphan1.pdf");
+          mockStorage.createServiceRecord.mockRejectedValueOnce(new Error("db down"));
+          mockDeleteFromSupabase.mockRejectedValueOnce(new Error("cleanup err"));
+          const fdSvcOrphan = new FormData();
+          fdSvcOrphan.append("title", "Oil");
+          fdSvcOrphan.append("date", "2026-12-30");
+          fdSvcOrphan.append("odometerKm", "15000");
+          fdSvcOrphan.append("workshop", "G");
+          fdSvcOrphan.append("file", new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" }), "o1.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/services`, { method: "POST", body: fdSvcOrphan })).status).toBe(500);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/services/orphan1.pdf");
+
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s-1", fileUrl: null }]);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/services/orphan2.pdf");
+          mockStorage.updateServiceRecord.mockResolvedValueOnce(undefined);
+          mockDeleteFromSupabase.mockResolvedValueOnce(undefined);
+          const fdSvcPatch404 = new FormData();
+          fdSvcPatch404.append("file", new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" }), "o2.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-1`, { method: "PATCH", body: fdSvcPatch404 })).status).toBe(404);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/services/orphan2.pdf");
+
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s-1", fileUrl: null }]);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/services/orphan3.pdf");
+          mockStorage.updateServiceRecord.mockRejectedValueOnce(new Error("db down"));
+          mockDeleteFromSupabase.mockRejectedValueOnce(new Error("cleanup err"));
+          const fdSvcPatch500 = new FormData();
+          fdSvcPatch500.append("file", new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" }), "o3.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/services/s-1`, { method: "PATCH", body: fdSvcPatch500 })).status).toBe(500);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/services/orphan3.pdf");
+
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/orphan4.pdf");
+          mockStorage.createDocument.mockRejectedValueOnce(new Error("db down"));
+          mockDeleteFromSupabase.mockRejectedValueOnce(new Error("cleanup err"));
+          const fdDocOrphan = new FormData();
+          fdDocOrphan.append("type", "insurance");
+          fdDocOrphan.append("expiryDate", "2027-01-01");
+          fdDocOrphan.append("file", new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" }), "o4.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdDocOrphan })).status).toBe(500);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/orphan4.pdf");
+
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d-1", fileUrl: null }]);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/orphan5.pdf");
+          mockStorage.updateDocument.mockResolvedValueOnce(undefined);
+          mockDeleteFromSupabase.mockRejectedValueOnce(new Error("cleanup err"));
+          const fdDocPatch404 = new FormData();
+          fdDocPatch404.append("file", new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" }), "o5.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d-1`, { method: "PATCH", body: fdDocPatch404 })).status).toBe(404);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/orphan5.pdf");
+
+          mockDeleteFromSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d-1", fileUrl: null }]);
+          mockUploadToSupabase.mockResolvedValueOnce("user-1/v1/orphan6.pdf");
+          mockStorage.updateDocument.mockRejectedValueOnce(new Error("db down"));
+          mockDeleteFromSupabase.mockRejectedValueOnce(new Error("cleanup err"));
+          const fdDocPatch500 = new FormData();
+          fdDocPatch500.append("file", new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" }), "o6.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/documents/d-1`, { method: "PATCH", body: fdDocPatch500 })).status).toBe(500);
+          expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/orphan6.pdf");
+
+          // SEC-005: DELETE /api/vehicles/:id tolerates storage deletion errors
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d-x", fileUrl: "user-1/v1/fail.pdf" }]);
+          mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+          mockDeleteFromSupabase.mockRejectedValueOnce(new Error("storage err"));
+          mockStorage.deleteVehicle.mockResolvedValueOnce(undefined);
+          expect((await fetch(`${base}/api/vehicles/v1`, { method: "DELETE" })).status).toBe(204);
+
           resolve();
         } catch (err) {
           reject(err);
