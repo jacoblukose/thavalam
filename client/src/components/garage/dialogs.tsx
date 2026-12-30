@@ -639,7 +639,7 @@ export function AddMaintenanceDialog({
               Scan &amp; auto-fill
               <input
                 type="file"
-                accept="image/*,application/pdf"
+                accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                 className="hidden"
                 disabled={scanning}
                 onChange={(e) => {
@@ -766,7 +766,7 @@ export function AddMaintenanceDialog({
                 <span className="truncate">{billFile ? billFile.name : "Choose PDF or image"}</span>
                 <input
                   type="file"
-                  accept="image/*,application/pdf"
+                  accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                   className="hidden"
                   onChange={(e) => setBillFile(e.target.files?.[0] || null)}
                 />
@@ -1134,7 +1134,7 @@ export function AddDocumentDialog({
               Scan &amp; auto-fill
               <input
                 type="file"
-                accept="image/*,application/pdf"
+                accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                 className="hidden"
                 disabled={scanning}
                 onChange={(e) => {
@@ -1224,7 +1224,7 @@ export function AddDocumentDialog({
                 <span className="truncate">{file ? file.name : "Choose PDF or image"}</span>
                 <input
                   type="file"
-                  accept="image/*,application/pdf"
+                  accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                   className="hidden"
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
                 />
@@ -1234,7 +1234,7 @@ export function AddDocumentDialog({
                 Photo
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg"
                   capture="environment"
                   className="hidden"
                   onChange={(e) => setFile(e.target.files?.[0] || null)}

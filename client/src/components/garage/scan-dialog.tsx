@@ -467,7 +467,7 @@ export function ScanReceiptDialog({
                         Choose file
                         <input
                           type="file"
-                          accept="image/*,application/pdf"
+                          accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                           className="hidden"
                           onChange={(e) => {
                             void handleFile(e.target.files?.[0]);
@@ -480,7 +480,7 @@ export function ScanReceiptDialog({
                         Take photo
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg"
                           capture="environment"
                           className="hidden"
                           onChange={(e) => {

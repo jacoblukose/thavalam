@@ -112,17 +112,64 @@ function isHeicLike(file: File): boolean {
   );
 }
 
-function loadImageDimensions(file: File): Promise<{ img: HTMLImageElement; cleanup: () => void }> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => resolve({ img, cleanup: () => URL.revokeObjectURL(url) });
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Could not read this image. Please try a JPEG, PNG, WebP, or PDF file."));
-    };
-    img.src = url;
-  });
+function isImageByExtension(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return (
+    name.endsWith(".jpg") ||
+    name.endsWith(".jpeg") ||
+    name.endsWith(".png") ||
+    name.endsWith(".webp") ||
+    name.endsWith(".heic") ||
+    name.endsWith(".heif")
+  );
+}
+
+interface DecodedImage {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  cleanup: () => void;
+}
+
+async function decodeImage(file: File): Promise<DecodedImage> {
+  const heic = isHeicLike(file);
+  try {
+    return await new Promise<DecodedImage>((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () =>
+        resolve({
+          source: img,
+          width: img.naturalWidth || img.width,
+          height: img.naturalHeight || img.height,
+          cleanup: () => URL.revokeObjectURL(url),
+        });
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("img_decode_failed"));
+      };
+      img.src = url;
+    });
+  } catch {
+    if (typeof createImageBitmap === "function") {
+      try {
+        const bitmap = await createImageBitmap(file);
+        return {
+          source: bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          cleanup: () => bitmap.close(),
+        };
+      } catch {
+        // Fall through to user-friendly error below.
+      }
+    }
+    throw new Error(
+      heic
+        ? "This HEIC photo couldn't be converted in your browser. Please pick it from Photos (auto-converts to JPG) or upload a JPG, PNG, WebP, or PDF."
+        : "Could not read this image. Please try a JPEG, PNG, WebP, or PDF file.",
+    );
+  }
 }
 
 function canvasToJpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
@@ -157,14 +204,13 @@ export async function prepareReceiptFile(file: File): Promise<File> {
 
   const isAllowedImage = (ALLOWED_RECEIPT_MIME_TYPES as readonly string[]).includes(file.type) &&
     file.type.startsWith("image/");
-  if (!isAllowedImage && !file.type.startsWith("image/") && !isHeicLike(file)) {
+  if (!isAllowedImage && !file.type.startsWith("image/") && !isHeicLike(file) && !isImageByExtension(file)) {
     throw new Error("Unsupported file type. Please choose a PDF, JPEG, PNG, or WebP file.");
   }
 
-  const { img, cleanup } = await loadImageDimensions(file);
+  const decoded = await decodeImage(file);
   try {
-    const width = img.naturalWidth || img.width;
-    const height = img.naturalHeight || img.height;
+    const { source, width, height } = decoded;
     const largest = Math.max(width, height);
     const needsResize = largest > MAX_IMAGE_DIM;
     const needsConvert = !isAllowedImage || isHeicLike(file);
@@ -185,7 +231,7 @@ export async function prepareReceiptFile(file: File): Promise<File> {
     }
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, targetW, targetH);
-    ctx.drawImage(img, 0, 0, targetW, targetH);
+    ctx.drawImage(source, 0, 0, targetW, targetH);
 
     const blob = await canvasToJpegBlob(canvas, JPEG_QUALITY);
     if (blob.size > RECEIPT_MAX_BYTES) {
@@ -193,7 +239,7 @@ export async function prepareReceiptFile(file: File): Promise<File> {
     }
     return new File([blob], replaceExtension(file.name, ".jpg"), { type: "image/jpeg" });
   } finally {
-    cleanup();
+    decoded.cleanup();
   }
 }
 
