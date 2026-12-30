@@ -1,0 +1,33 @@
+{
+  "name": "Pocket Garage",
+  "short_name": "Pocket Garage",
+  "description": "Track service history, fuel efficiency, documents, and builds in one calm workspace.",
+  "id": "/",
+  "start_url": "/garage",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F9F6F0",
+  "theme_color": "#5F7536",
+  "categories": ["lifestyle", "utilities", "auto"],
+  "icons": [
+    {
+      "src": "/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { InstallPwaBanner } from "@/components/install-pwa-banner";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Garage from "@/pages/garage";
@@ -49,6 +50,7 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <Router />
+          <InstallPwaBanner />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
