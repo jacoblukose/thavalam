@@ -200,82 +200,12 @@ export default function Garage() {
     },
   });
 
-  const totalDistance = allVehicles.reduce((sum, v) => sum + v.odoKm, 0);
-  const scheduledVehicles = allVehicles
-    .map((v) => buildServiceSchedule(v))
-    .filter((s) => !s.needsPurchaseDate && !s.needsLastService && s.nextService);
-  const anyServiceOverdue = scheduledVehicles.some((s) => s.summary.isOverdue);
-  const nearestInterval =
-    scheduledVehicles.length > 0
-      ? Math.min(...scheduledVehicles.map((s) => Math.max(0, s.summary.remainingKm)))
-      : null;
-
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground">
       <SiteHeader />
 
-      {/* Full-bleed Sage Header Band */}
-      <div className="pg-sage-band pb-10">
-        {/* Garage summary header on the sage band */}
-        <div className="mx-auto w-full max-w-6xl px-5 pt-7 pb-4 sm:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="rg-title text-3xl font-medium tracking-tight text-white">
-                Your garage
-              </h1>
-              {user && allVehicles.length > 0 ? (
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[13px] text-[#E9EEDB]">
-                  <span className="pg-num text-white">
-                    {allVehicles.length} {allVehicles.length === 1 ? "vehicle" : "vehicles"}
-                  </span>
-                  <span aria-hidden="true" className="opacity-50">·</span>
-                  <span className="pg-num">{km(totalDistance)} logged</span>
-                  {anyServiceOverdue ? (
-                    <>
-                      <span aria-hidden="true" className="opacity-50">·</span>
-                      <span className="pg-num text-[#FDA769]">Service overdue</span>
-                    </>
-                  ) : nearestInterval !== null ? (
-                    <>
-                      <span aria-hidden="true" className="opacity-50">·</span>
-                      <span className="pg-num text-[#FDA769]">Next service in {km(nearestInterval)}</span>
-                    </>
-                  ) : null}
-                </p>
-              ) : (
-                <p className="mt-1.5 text-[13px] text-[#E9EEDB]">
-                  Keep maintenance logs, fuel efficiency, documents, and builds in one calm workspace.
-                </p>
-              )}
-            </div>
-
-            {user && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {allVehicles.length > 0 && (
-                  <Button
-                    variant="outline"
-                    className="h-9 rounded-md border-white/45 bg-white/10 px-3.5 text-[12.5px] font-medium text-white shadow-none hover:bg-white/20 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
-                    onClick={() => setScanDialog({ open: true, category: "service" })}
-                  >
-                    <ScanLine className="mr-1.5 size-3.5" strokeWidth={1.5} />
-                    Scan receipt
-                  </Button>
-                )}
-                <Button
-                  className="h-9 rounded-md bg-[#FEC868] px-4 text-[12.5px] font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] whitespace-nowrap shrink-0 cursor-pointer"
-                  onClick={() => setShowAddVehicle(true)}
-                >
-                  <Plus className="mr-1.5 size-3.5" strokeWidth={1.75} />
-                  Add vehicle
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <main className="pg-top-sheet relative -mt-6 mx-auto w-full flex-1 px-5 py-7 sm:px-8 sm:py-8">
-        <div className="mx-auto w-full max-w-6xl">
+      <main className="mx-auto w-full flex-1 px-5 py-6 sm:px-8 sm:py-7">
+        <div className="mx-auto w-full max-w-7xl">
 
         {/* Body states */}
         {userLoading || (user && isLoading) ? (
@@ -322,45 +252,66 @@ export default function Garage() {
             </Button>
           </div>
         ) : (
-          <div className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-[280px_1fr] lg:items-start">
-            {/* Left Sidebar — vehicle switcher */}
-            <aside className="min-w-0 space-y-4">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.75}
-                  />
-                  <Input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter rides..."
-                    className="h-10 rounded-full border-border bg-card pl-9 text-sm"
-                  />
-                </div>
-                <Select
-                  value={String(expiryWindowDays)}
-                  onValueChange={(val) => updateExpiryWindow(Number(val))}
-                >
-                  <SelectTrigger
-                    aria-label="Alert window"
-                    className="h-10 w-[76px] shrink-0 rounded-full border-border bg-card text-xs font-medium pg-num"
+          <div className="space-y-5 sm:space-y-6">
+            {/* Top vehicle switcher */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <div className="relative w-44 sm:w-52">
+                    <Search
+                      className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                      strokeWidth={1.75}
+                    />
+                    <Input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Filter rides..."
+                      className="h-8 rounded-full border-border bg-card pl-8 pr-3 text-xs"
+                    />
+                  </div>
+
+                  <Select
+                    value={String(expiryWindowDays)}
+                    onValueChange={(val) => updateExpiryWindow(Number(val))}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {EXPIRY_WINDOW_OPTIONS.map((days) => (
-                      <SelectItem key={days} value={String(days)}>
-                        {days}d
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                    <SelectTrigger
+                      aria-label="Alert window"
+                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border-border bg-card px-3 text-xs font-medium pg-num"
+                    >
+                      <span className="whitespace-nowrap">Due ≤{expiryWindowDays}d</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {EXPIRY_WINDOW_OPTIONS.map((days) => (
+                        <SelectItem key={days} value={String(days)}>
+                          Due ≤{days}d
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="outline"
+                    className="h-8 rounded-md border-border bg-card px-3 text-xs font-medium text-foreground shadow-none hover:bg-secondary whitespace-nowrap shrink-0 cursor-pointer"
+                    onClick={() => setScanDialog({ open: true, category: "service" })}
+                  >
+                    <ScanLine className="mr-1.5 size-3.5" strokeWidth={1.5} />
+                    Scan receipt
+                  </Button>
+                  <Button
+                    className="h-8 rounded-md bg-[#FEC868] px-3.5 text-xs font-medium text-[#473C33] shadow-none hover:bg-[#fbd180] whitespace-nowrap shrink-0 cursor-pointer"
+                    onClick={() => setShowAddVehicle(true)}
+                  >
+                    <Plus className="mr-1.5 size-3.5" strokeWidth={1.75} />
+                    Add vehicle
+                  </Button>
+                </div>
               </div>
 
-              <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+              <div className="flex w-full items-center gap-2.5 overflow-x-auto pb-1">
                 {vehicles.length === 0 ? (
-                  <p className="px-2 py-4 text-xs text-muted-foreground">No matching vehicles.</p>
+                  <p className="px-2 py-2.5 text-xs text-muted-foreground">No matching vehicles.</p>
                 ) : (
                   vehicles.map((v) => {
                     const active = v.id === currentActiveId;
@@ -375,18 +326,18 @@ export default function Garage() {
                           setActiveId(v.id);
                           setConfirmDeleteVehicle(false);
                         }}
-                        className={`group flex min-w-[210px] shrink-0 items-center gap-3 rounded-2xl border p-3.5 text-left transition-all duration-150 lg:min-w-0 cursor-pointer ${
+                        className={`group flex min-w-[200px] max-w-[260px] shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all duration-150 cursor-pointer ${
                           hasAlert
                             ? active
                               ? "border-[rgba(210,48,38,0.65)] bg-[rgba(210,48,38,0.10)] text-foreground shadow-sm"
                               : "border-[rgba(210,48,38,0.40)] bg-[rgba(210,48,38,0.06)] text-foreground hover:bg-[rgba(210,48,38,0.10)]"
                             : active
                               ? "border-primary/50 bg-card text-foreground shadow-sm"
-                              : "border-transparent bg-transparent text-muted-foreground hover:border-border hover:bg-card/60 hover:text-foreground"
+                              : "border-border/70 bg-transparent text-muted-foreground hover:border-border hover:bg-card/60 hover:text-foreground"
                         }`}
                       >
                         <div
-                          className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${
+                          className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors ${
                             hasAlert
                               ? "bg-[rgba(210,48,38,0.14)] text-[#A9261E]"
                               : active
@@ -394,7 +345,7 @@ export default function Garage() {
                                 : "bg-secondary text-muted-foreground group-hover:text-foreground"
                           }`}
                         >
-                          <VehicleIcon tags={v.tags} className="size-4.5" />
+                          <VehicleIcon tags={v.tags} className="size-4" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
@@ -418,9 +369,9 @@ export default function Garage() {
                   })
                 )}
               </div>
-            </aside>
+            </div>
 
-            {/* Right Main Panel — Active Vehicle Detail */}
+            {/* Active Vehicle Detail */}
             {activeVehicle && (
               <motion.section
                 key={activeVehicle.id}
