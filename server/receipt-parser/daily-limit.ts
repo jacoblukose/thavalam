@@ -1,4 +1,4 @@
-export const DEFAULT_DAILY_SCAN_LIMIT = 25;
+export const DEFAULT_DAILY_SCAN_LIMIT = 4;
 
 interface UserDailyBucket {
   dayKey: string;
