@@ -51,7 +51,7 @@ vi.mock("../server/supabase-storage", () => ({
 import { registerRoutes, shouldAdvanceOdometer } from "../server/routes";
 import { storage } from "../server/storage";
 import { createSignedUrl, deleteFromSupabase, downloadFromSupabase, uploadToSupabase } from "../server/supabase-storage";
-import { ReceiptParseError, setReceiptParserProvider } from "../server/receipt-parser";
+import { ReceiptParseError, resetDailyScanLimits, setReceiptParserProvider } from "../server/receipt-parser";
 
 const mockCreateSignedUrl = createSignedUrl as unknown as ReturnType<typeof vi.fn>;
 const mockDeleteFromSupabase = deleteFromSupabase as unknown as ReturnType<typeof vi.fn>;
@@ -1177,6 +1177,7 @@ describe("Signed document URL and push token routes", () => {
             parse: parseSpy,
           });
           for (const category of ["fuel", "service", "insurance", "pollution", "odometer"] as const) {
+            resetDailyScanLimits();
             const fdOk = new FormData();
             fdOk.append("category", category);
             fdOk.append("file", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "bill.jpg");
@@ -1188,7 +1189,21 @@ describe("Signed document URL and push token routes", () => {
           }
           expect(parseSpy).toHaveBeenCalledTimes(5);
 
+          // Daily per-user scan limit returns 429 after default limit (4/day)
+          resetDailyScanLimits();
+          for (let i = 0; i < 4; i++) {
+            const fdLimit = new FormData();
+            fdLimit.append("category", "fuel");
+            fdLimit.append("file", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "bill.jpg");
+            expect((await fetch(`${base}/api/parse-entry`, { method: "POST", body: fdLimit })).status).toBe(200);
+          }
+          const fdOver = new FormData();
+          fdOver.append("category", "fuel");
+          fdOver.append("file", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "bill.jpg");
+          expect((await fetch(`${base}/api/parse-entry`, { method: "POST", body: fdOver })).status).toBe(429);
+
           // Provider 503 error
+          resetDailyScanLimits();
           setReceiptParserProvider({
             name: "mock",
             model: "mock-vl",
@@ -1200,6 +1215,7 @@ describe("Signed document URL and push token routes", () => {
           expect((await fetch(`${base}/api/parse-entry`, { method: "POST", body: fd503 })).status).toBe(503);
 
           // Unexpected 500 error
+          resetDailyScanLimits();
           setReceiptParserProvider({
             name: "mock",
             model: "mock-vl",
@@ -1210,9 +1226,11 @@ describe("Signed document URL and push token routes", () => {
           fd500.append("file", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "bill.jpg");
           expect((await fetch(`${base}/api/parse-entry`, { method: "POST", body: fd500 })).status).toBe(500);
 
+          resetDailyScanLimits();
           setReceiptParserProvider(null);
           resolve();
         } catch (err) {
+          resetDailyScanLimits();
           setReceiptParserProvider(null);
           reject(err);
         } finally {

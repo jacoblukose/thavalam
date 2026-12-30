@@ -19,6 +19,7 @@ import {
   RECEIPT_MAX_BYTES,
   SUPPORTED_PARSE_CATEGORIES,
   ReceiptParseError,
+  consumeDailyScanLimit,
   isSupportedParseCategory,
   parseReceiptEntry,
 } from "./receipt-parser";
@@ -167,6 +168,13 @@ export async function registerRoutes(
       }
       if (!validateMagicBytes(req.file.buffer, req.file.mimetype)) {
         return res.status(400).json({ error: "File content does not match declared type" });
+      }
+
+      const daily = consumeDailyScanLimit(req.user!.id);
+      if (!daily.allowed) {
+        return res.status(429).json({
+          error: `Daily scan limit reached (${daily.limit} scans/day). You can still upload and enter details manually.`,
+        });
       }
 
       const result = await parseReceiptEntry(
