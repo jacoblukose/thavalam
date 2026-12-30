@@ -41,12 +41,16 @@ vi.mock("../server/storage", () => ({
   },
 }));
 
-vi.mock("../server/supabase-storage", () => ({
-  uploadToSupabase: vi.fn(),
-  deleteFromSupabase: vi.fn(),
-  createSignedUrl: vi.fn(),
-  downloadFromSupabase: vi.fn(),
-}));
+vi.mock("../server/supabase-storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../server/supabase-storage")>();
+  return {
+    ...actual,
+    uploadToSupabase: vi.fn(),
+    deleteFromSupabase: vi.fn(),
+    createSignedUrl: vi.fn(),
+    downloadFromSupabase: vi.fn(),
+  };
+});
 
 import { registerRoutes, shouldAdvanceOdometer } from "../server/routes";
 import { storage } from "../server/storage";
@@ -181,13 +185,18 @@ describe("Vehicle routes", () => {
     expect(res.status).toBe(403);
   });
 
-  it("DELETE /api/vehicles/:id succeeds for owner", async () => {
+  it("DELETE /api/vehicles/:id succeeds for owner and deletes stored files", async () => {
     mockStorage.isVehicleOwner.mockResolvedValue(true);
+    mockStorage.getDocuments.mockResolvedValueOnce([{ id: "d1", fileUrl: "user-1/v1/ins.pdf" }]);
+    mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s1", fileUrl: "user-1/v1/services/bill.pdf" }]);
+    mockDeleteFromSupabase.mockResolvedValue(undefined);
     mockStorage.deleteVehicle.mockResolvedValue(undefined);
 
     const app = buildApp();
     const res = await request(app, "DELETE", "/api/vehicles/v1");
     expect(res.status).toBe(204);
+    expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/ins.pdf");
+    expect(mockDeleteFromSupabase).toHaveBeenCalledWith("user-1/v1/services/bill.pdf");
   });
 });
 
@@ -625,7 +634,7 @@ describe("Signed document URL and push token routes", () => {
   });
 
   it("GET /api/vehicles/:id/documents/:docId/url returns signed URL for owner/shared user", async () => {
-    mockStorage.getVehicle.mockResolvedValue({ id: "v1" });
+    mockStorage.getVehicle.mockResolvedValue({ id: "v1", userId: "user-1" });
     mockStorage.getDocuments.mockResolvedValue([
       { id: "d1", fileUrl: "user-1/v1/doc.pdf", fileName: "insurance.pdf" },
     ]);
@@ -640,8 +649,21 @@ describe("Signed document URL and push token routes", () => {
     expect(mockCreateSignedUrl).toHaveBeenCalledWith("user-1/v1/doc.pdf", 300);
   });
 
+  it("GET /api/vehicles/:id/documents/:docId/url blocks cross-tenant stored path", async () => {
+    mockStorage.getVehicle.mockResolvedValue({ id: "v1", userId: "user-1" });
+    mockStorage.getDocuments.mockResolvedValue([
+      { id: "d1", fileUrl: "victim-user/victim-v/insurance.pdf", fileName: "insurance.pdf" },
+    ]);
+    mockCreateSignedUrl.mockClear();
+
+    const app = buildApp();
+    const res = await request(app, "GET", "/api/vehicles/v1/documents/d1/url");
+    expect(res.status).toBe(404);
+    expect(mockCreateSignedUrl).not.toHaveBeenCalled();
+  });
+
   it("GET /api/vehicles/:id/documents/:docId/file proxies private bytes with strict headers", async () => {
-    mockStorage.getVehicle.mockResolvedValue({ id: "v1" });
+    mockStorage.getVehicle.mockResolvedValue({ id: "v1", userId: "user-1" });
     mockStorage.getDocuments.mockResolvedValue([
       { id: "d1", fileUrl: "user-1/v1/doc.pdf", fileName: 'my "policy"\r\n.pdf' },
     ]);
@@ -1409,7 +1431,7 @@ describe("Signed document URL and push token routes", () => {
           expect((await fetch(`${base}/api/vehicles/v1/services`, { method: "POST", body: fdBad })).status).toBe(400);
 
           // GET /file proxy returns strict headers
-          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", userId: "user-1" });
           mockStorage.getServiceRecords.mockResolvedValueOnce([
             { id: "s-pdf", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
           ]);
@@ -1420,7 +1442,7 @@ describe("Signed document URL and push token routes", () => {
           expect(fileRes.headers.get("content-disposition")).toContain("inline");
 
           // GET /url signed URL
-          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", userId: "user-1" });
           mockStorage.getServiceRecords.mockResolvedValueOnce([
             { id: "s-pdf", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
           ]);
@@ -1486,7 +1508,7 @@ describe("Signed document URL and push token routes", () => {
           mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
           mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s-nofile", fileUrl: null }]);
           expect((await fetch(`${base}/api/vehicles/v1/services/s-nofile/file`)).status).toBe(404);
-          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", userId: "user-1" });
           mockStorage.getServiceRecords.mockResolvedValueOnce([
             { id: "s-err", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
           ]);
@@ -1497,7 +1519,7 @@ describe("Signed document URL and push token routes", () => {
           mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
           mockStorage.getServiceRecords.mockResolvedValueOnce([{ id: "s-nofile", fileUrl: null }]);
           expect((await fetch(`${base}/api/vehicles/v1/services/s-nofile/url`)).status).toBe(404);
-          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1" });
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", userId: "user-1" });
           mockStorage.getServiceRecords.mockResolvedValueOnce([
             { id: "s-err", fileUrl: "user-1/v1/services/bill.pdf", fileName: "bill.pdf" },
           ]);
@@ -1513,6 +1535,76 @@ describe("Signed document URL and push token routes", () => {
           const fdBadReplace = new FormData();
           fdBadReplace.append("file", new Blob([new Uint8Array([0, 1, 2, 3])], { type: "image/png" }), "bad.png");
           expect((await fetch(`${base}/api/vehicles/v1/services/s-pdf`, { method: "PATCH", body: fdBadReplace })).status).toBe(400);
+
+          // SEC-001: client-supplied fileUrl/fileName on POST /services is ignored
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.createServiceRecord.mockResolvedValueOnce({ id: "s-safe", fileUrl: null, fileName: null });
+          mockStorage.getVehicle.mockResolvedValueOnce({ id: "v1", userId: "user-1", year: "2025", odoKm: 15000 });
+          mockStorage.getServiceRecords.mockResolvedValueOnce([]);
+          const injectedRes = await fetch(`${base}/api/vehicles/v1/services`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: "Oil Change",
+              date: "2026-12-30",
+              odometerKm: 15000,
+              amount: 2000,
+              workshop: "Garage",
+              fileUrl: "victim-user/victim-v/insurance.pdf",
+              fileName: "stolen.pdf",
+            }),
+          });
+          expect(injectedRes.status).toBe(201);
+          expect(mockStorage.createServiceRecord).toHaveBeenLastCalledWith(
+            expect.objectContaining({ fileUrl: null, fileName: null }),
+          );
+
+          // SEC-007: malformed JSON items returns 400 instead of 500
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          const badItemsRes = await fetch(`${base}/api/vehicles/v1/services`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: "Oil Change",
+              date: "2026-12-30",
+              odometerKm: 15000,
+              workshop: "Garage",
+              items: "[invalid",
+            }),
+          });
+          expect(badItemsRes.status).toBe(400);
+
+          // SEC-003: PATCH fuel log strips client-supplied vehicleId
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          mockStorage.updateFuelLog.mockResolvedValueOnce({ id: "f1", vehicleId: "v1", station: "HP" });
+          const fuelPatchRes = await fetch(`${base}/api/vehicles/v1/fuel-logs/f1`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ vehicleId: "victim-vehicle", station: "HP" }),
+          });
+          expect(fuelPatchRes.status).toBe(200);
+          const fuelUpdateArg = mockStorage.updateFuelLog.mock.calls.at(-1)?.[2];
+          expect(fuelUpdateArg).not.toHaveProperty("vehicleId");
+
+          // SEC-004: oversized document upload returns 413 instead of 500
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          const bigDoc = new Uint8Array(10 * 1024 * 1024 + 10);
+          bigDoc.set([0x25, 0x50, 0x44, 0x46]);
+          const fdHugeDoc = new FormData();
+          fdHugeDoc.append("type", "insurance");
+          fdHugeDoc.append("expiryDate", "2027-01-01");
+          fdHugeDoc.append("file", new Blob([bigDoc], { type: "application/pdf" }), "huge.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdHugeDoc })).status).toBe(413);
+
+          // SEC-005: invalid document metadata skips Supabase upload
+          mockUploadToSupabase.mockClear();
+          mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+          const fdInvalidDoc = new FormData();
+          fdInvalidDoc.append("type", "not_a_valid_type");
+          fdInvalidDoc.append("expiryDate", "2027-01-01");
+          fdInvalidDoc.append("file", new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" }), "ins.pdf");
+          expect((await fetch(`${base}/api/vehicles/v1/documents`, { method: "POST", body: fdInvalidDoc })).status).toBe(400);
+          expect(mockUploadToSupabase).not.toHaveBeenCalled();
 
           resolve();
         } catch (err) {

@@ -169,10 +169,14 @@ export async function deleteFromSupabase(fileUrlOrPath: string): Promise<void> {
   const objectPath = extractObjectPath(fileUrlOrPath);
   if (!objectPath) return;
 
-  await fetch(`${getSupabaseUrl()}/storage/v1/object/${BUCKET}/${objectPath}`, {
+  const res = await fetch(`${getSupabaseUrl()}/storage/v1/object/${BUCKET}/${objectPath}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${getServiceKey()}`,
     },
   });
+
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Supabase delete failed (${res.status})`);
+  }
 }

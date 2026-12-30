@@ -12,7 +12,7 @@ import {
 } from "@shared/service-schedule";
 export { shouldAdvanceOdometer };
 import { fromError } from "zod-validation-error";
-import { uploadToSupabase, deleteFromSupabase, createSignedUrl, downloadFromSupabase } from "./supabase-storage";
+import { uploadToSupabase, deleteFromSupabase, createSignedUrl, downloadFromSupabase, extractObjectPath } from "./supabase-storage";
 import { isRequestAuthenticated } from "./mobile-tokens";
 import { sendPushToUser } from "./push-notifications";
 import {
@@ -88,6 +88,51 @@ const receiptUpload = multer({
     }
   },
 });
+
+function isOwnedStoragePath(
+  fileUrlOrPath: string,
+  vehicle: { id: string; userId: string },
+): boolean {
+  const objectPath = extractObjectPath(fileUrlOrPath);
+  if (!objectPath || !vehicle.userId || !vehicle.id) return false;
+  return objectPath.startsWith(`${vehicle.userId}/${vehicle.id}/`);
+}
+
+function requireVehicleOwnerMiddleware(errorMessage: string): RequestHandler {
+  return async (req, res, next) => {
+    try {
+      const vehicleId = String(req.params.vehicleId);
+      if (!(await storage.isVehicleOwner(vehicleId, req.user!.id))) {
+        return res.status(403).json({ error: errorMessage });
+      }
+      next();
+    } catch (error) {
+      console.error("Ownership check error:", error);
+      res.status(500).json({ error: "Failed to verify vehicle ownership" });
+    }
+  };
+}
+
+function handleDocumentUpload(req: Request, res: Response, next: NextFunction) {
+  (upload.single("file") as RequestHandler)(req, res, (err: any) => {
+    if (err) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({ error: "File exceeds maximum size of 10 MB" });
+      }
+      return res.status(400).json({ error: err.message || "Invalid upload" });
+    }
+    next();
+  });
+}
+
+function clearUploadedFileBuffer(req: any): void {
+  if (req.file) {
+    req.file.buffer = undefined;
+  }
+}
+
+const MAX_SERVICE_ITEMS = 50;
+const MAX_SERVICE_ITEM_LEN = 200;
 
 const buildNoteSchema = z.object({
   key: z.string().min(1).max(200),
@@ -328,6 +373,21 @@ export async function registerRoutes(
       if (!isOwner) {
         return res.status(403).json({ error: "Only the owner can delete a vehicle" });
       }
+      const [docs, services] = await Promise.all([
+        storage.getDocuments(req.params.id),
+        storage.getServiceRecords(req.params.id),
+      ]);
+      const fileUrls = [...(docs ?? []), ...(services ?? [])]
+        .map((entry) => entry.fileUrl)
+        .filter((url): url is string => typeof url === "string" && url.length > 0);
+      if (fileUrls.length > 0) {
+        const results = await Promise.allSettled(fileUrls.map((url) => deleteFromSupabase(url)));
+        for (const result of results) {
+          if (result.status === "rejected") {
+            console.error("Failed to delete file during vehicle deletion:", result.reason);
+          }
+        }
+      }
       await storage.deleteVehicle(req.params.id, req.user!.id);
       res.status(204).send();
     } catch (error) {
@@ -351,15 +411,31 @@ export async function registerRoutes(
     }
   });
 
-  function parseServiceItemsInput(rawItems: unknown): string[] {
-    if (Array.isArray(rawItems)) return rawItems;
+  function parseServiceItemsInput(rawItems: unknown): { items: string[] } | { error: string } {
+    const sanitize = (arr: unknown[]): string[] =>
+      arr
+        .filter((item): item is string => typeof item === "string")
+        .map((s) => s.trim().slice(0, MAX_SERVICE_ITEM_LEN))
+        .filter(Boolean)
+        .slice(0, MAX_SERVICE_ITEMS);
+
+    if (Array.isArray(rawItems)) return { items: sanitize(rawItems) };
     if (typeof rawItems === "string" && rawItems.trim()) {
       const trimmed = rawItems.trim();
-      return trimmed.startsWith("[")
-        ? JSON.parse(trimmed)
-        : trimmed.split(",").map((s) => s.trim()).filter(Boolean);
+      if (trimmed.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (!Array.isArray(parsed)) {
+            return { error: "items must be a JSON array of strings" };
+          }
+          return { items: sanitize(parsed) };
+        } catch {
+          return { error: "items must be valid JSON" };
+        }
+      }
+      return { items: sanitize(trimmed.split(",")) };
     }
-    return [];
+    return { items: [] };
   }
 
   function coerceServiceNumber(val: unknown): unknown {
@@ -383,43 +459,68 @@ export async function registerRoutes(
     return { fileUrl, fileName };
   }
 
-  app.post("/api/vehicles/:vehicleId/services", upload.single("file") as any, async (req: any, res) => {
-    try {
-      if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
-        return res.status(403).json({ error: "Only the owner can add service records" });
-      }
-      const raw = req.body ?? {};
-      let fileFields: { fileUrl: string; fileName: string } | Record<string, never> = {};
-      if (req.file) {
-        const uploaded = await uploadServiceBill(req.file, req.user!.id, req.params.vehicleId);
-        if ("error" in uploaded) return res.status(400).json(uploaded);
-        fileFields = uploaded;
-      }
+  app.post(
+    "/api/vehicles/:vehicleId/services",
+    requireVehicleOwnerMiddleware("Only the owner can add service records"),
+    handleDocumentUpload,
+    async (req: any, res) => {
+      let uploadedFileUrl: string | null = null;
+      try {
+        const raw = req.body ?? {};
+        const parsedItems = parseServiceItemsInput(raw.items);
+        if ("error" in parsedItems) {
+          return res.status(400).json({ error: parsedItems.error });
+        }
 
-      const payload: Record<string, unknown> = {
-        ...raw,
-        vehicleId: req.params.vehicleId,
-        odometerKm: coerceServiceNumber(raw.odometerKm),
-        amount: raw.amount !== undefined && raw.amount !== "" ? coerceServiceNumber(raw.amount) : 0,
-        items: parseServiceItemsInput(raw.items),
-        ...(raw.resetsInterval !== undefined
-          ? { resetsInterval: raw.resetsInterval === true || raw.resetsInterval === "true" }
-          : {}),
-        ...fileFields,
-      };
+        // Validate non-file fields explicitly BEFORE uploading so clients can never
+        // inject fileUrl/fileName or orphan files in storage on invalid payloads.
+        const baseResult = insertServiceRecordSchema
+          .omit({ fileUrl: true, fileName: true })
+          .safeParse({
+            vehicleId: req.params.vehicleId,
+            title: raw.title,
+            date: raw.date,
+            workshop: raw.workshop,
+            odometerKm: coerceServiceNumber(raw.odometerKm),
+            amount: raw.amount !== undefined && raw.amount !== "" ? coerceServiceNumber(raw.amount) : 0,
+            items: parsedItems.items,
+            ...(raw.resetsInterval !== undefined
+              ? { resetsInterval: raw.resetsInterval === true || raw.resetsInterval === "true" }
+              : {}),
+          });
+        if (!baseResult.success) {
+          return res.status(400).json({ error: fromError(baseResult.error).toString() });
+        }
 
-      const result = insertServiceRecordSchema.safeParse(payload);
-      if (!result.success) {
-        return res.status(400).json({ error: fromError(result.error).toString() });
+        let fileFields: { fileUrl: string; fileName: string } | Record<string, never> = {};
+        if (req.file) {
+          const uploaded = await uploadServiceBill(req.file, req.user!.id, req.params.vehicleId);
+          if ("error" in uploaded) return res.status(400).json(uploaded);
+          uploadedFileUrl = uploaded.fileUrl;
+          fileFields = uploaded;
+        }
+
+        const record = await storage.createServiceRecord({
+          ...baseResult.data,
+          fileUrl: fileFields.fileUrl ?? null,
+          fileName: fileFields.fileName ?? null,
+        });
+        uploadedFileUrl = null;
+        await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
+        res.status(201).json(record);
+      } catch (error) {
+        if (uploadedFileUrl) {
+          deleteFromSupabase(uploadedFileUrl).catch((err) =>
+            console.error("Failed to clean up orphaned service bill file:", err),
+          );
+        }
+        console.error("Error creating service record:", error);
+        res.status(500).json({ error: "Failed to create service record" });
+      } finally {
+        clearUploadedFileBuffer(req);
       }
-      const record = await storage.createServiceRecord(result.data);
-      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id);
-      res.status(201).json(record);
-    } catch (error) {
-      console.error("Error creating service record:", error);
-      res.status(500).json({ error: "Failed to create service record" });
-    }
-  });
+    },
+  );
 
   app.get("/api/vehicles/:vehicleId/services/:serviceId/file", async (req, res) => {
     try {
@@ -429,7 +530,7 @@ export async function registerRoutes(
       }
       const records = await storage.getServiceRecords(req.params.vehicleId);
       const record = records.find((r) => r.id === req.params.serviceId);
-      if (!record || !record.fileUrl) {
+      if (!record || !record.fileUrl || !isOwnedStoragePath(record.fileUrl, vehicle)) {
         return res.status(404).json({ error: "Service bill file not found" });
       }
       const { buffer, contentType } = await downloadFromSupabase(record.fileUrl);
@@ -459,7 +560,7 @@ export async function registerRoutes(
       }
       const records = await storage.getServiceRecords(req.params.vehicleId);
       const record = records.find((r) => r.id === req.params.serviceId);
-      if (!record || !record.fileUrl) {
+      if (!record || !record.fileUrl || !isOwnedStoragePath(record.fileUrl, vehicle)) {
         return res.status(404).json({ error: "Service bill file not found" });
       }
       const expiresIn = 300;
@@ -471,67 +572,96 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/vehicles/:vehicleId/services/:serviceId", upload.single("file") as any, async (req: any, res) => {
-    try {
-      if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
-        return res.status(403).json({ error: "Only the owner can update service records" });
-      }
-      const raw = req.body ?? {};
-      const touchesFile = Boolean(req.file || raw.removeFile === "true" || raw.removeFile === true);
-      let existing: ServiceRecord | undefined;
-      if (touchesFile) {
-        const existingList = (await storage.getServiceRecords(req.params.vehicleId)) ?? [];
-        existing = existingList.find((r) => r.id === req.params.serviceId);
-        if (!existing) {
+  app.patch(
+    "/api/vehicles/:vehicleId/services/:serviceId",
+    requireVehicleOwnerMiddleware("Only the owner can update service records"),
+    handleDocumentUpload,
+    async (req: any, res) => {
+      let uploadedFileUrl: string | null = null;
+      try {
+        const raw = req.body ?? {};
+        const touchesFile = Boolean(req.file || raw.removeFile === "true" || raw.removeFile === true);
+        let existing: ServiceRecord | undefined;
+        if (touchesFile) {
+          const existingList = (await storage.getServiceRecords(req.params.vehicleId)) ?? [];
+          existing = existingList.find((r) => r.id === req.params.serviceId);
+          if (!existing) {
+            return res.status(404).json({ error: "Service record not found" });
+          }
+        }
+        const updates: Record<string, unknown> = {};
+        if (raw.title !== undefined) updates.title = raw.title;
+        if (raw.date !== undefined) updates.date = raw.date;
+        if (raw.workshop !== undefined) updates.workshop = raw.workshop;
+        if (raw.odometerKm !== undefined) updates.odometerKm = coerceServiceNumber(raw.odometerKm);
+        if (raw.amount !== undefined && raw.amount !== "") updates.amount = coerceServiceNumber(raw.amount);
+        if (raw.items !== undefined) {
+          const parsedItems = parseServiceItemsInput(raw.items);
+          if ("error" in parsedItems) {
+            return res.status(400).json({ error: parsedItems.error });
+          }
+          updates.items = parsedItems.items;
+        }
+        if (raw.resetsInterval !== undefined) {
+          updates.resetsInterval = raw.resetsInterval === true || raw.resetsInterval === "true";
+        }
+
+        // Validate non-file fields before uploading replacement file.
+        const baseResult = insertServiceRecordSchema
+          .omit({ vehicleId: true, fileUrl: true, fileName: true })
+          .partial()
+          .safeParse(updates);
+        if (!baseResult.success) {
+          return res.status(400).json({ error: fromError(baseResult.error).toString() });
+        }
+
+        const dbUpdates: Record<string, unknown> = { ...baseResult.data };
+        let oldFileToDelete: string | null = null;
+        if (req.file) {
+          const uploaded = await uploadServiceBill(req.file, req.user!.id, req.params.vehicleId);
+          if ("error" in uploaded) return res.status(400).json(uploaded);
+          uploadedFileUrl = uploaded.fileUrl;
+          dbUpdates.fileUrl = uploaded.fileUrl;
+          dbUpdates.fileName = uploaded.fileName;
+          if (existing?.fileUrl) oldFileToDelete = existing.fileUrl;
+        } else if (touchesFile) {
+          dbUpdates.fileUrl = null;
+          dbUpdates.fileName = null;
+          if (existing?.fileUrl) oldFileToDelete = existing.fileUrl;
+        }
+
+        const record = await storage.updateServiceRecord(req.params.serviceId, req.params.vehicleId, dbUpdates);
+        if (!record) {
+          if (uploadedFileUrl) {
+            deleteFromSupabase(uploadedFileUrl).catch((err) =>
+              console.error("Failed to clean up orphaned service bill file:", err),
+            );
+          }
           return res.status(404).json({ error: "Service record not found" });
         }
+        uploadedFileUrl = null;
+        if (oldFileToDelete) {
+          deleteFromSupabase(oldFileToDelete).catch((err) =>
+            console.error("Failed to delete old service bill file:", err),
+          );
+        }
+        await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id, {
+          recomputeLastService: true,
+        });
+        res.json(record);
+      } catch (error) {
+        if (uploadedFileUrl) {
+          deleteFromSupabase(uploadedFileUrl).catch((err) =>
+            console.error("Failed to clean up orphaned service bill file:", err),
+          );
+        }
+        console.error("Error updating service record:", error);
+        res.status(500).json({ error: "Failed to update service record" });
+      } finally {
+        clearUploadedFileBuffer(req);
       }
-      const updates: Record<string, unknown> = {};
-      if (raw.title !== undefined) updates.title = raw.title;
-      if (raw.date !== undefined) updates.date = raw.date;
-      if (raw.workshop !== undefined) updates.workshop = raw.workshop;
-      if (raw.odometerKm !== undefined) updates.odometerKm = coerceServiceNumber(raw.odometerKm);
-      if (raw.amount !== undefined && raw.amount !== "") updates.amount = coerceServiceNumber(raw.amount);
-      if (raw.items !== undefined) updates.items = parseServiceItemsInput(raw.items);
-      if (raw.resetsInterval !== undefined) {
-        updates.resetsInterval = raw.resetsInterval === true || raw.resetsInterval === "true";
-      }
-
-      let oldFileToDelete: string | null = null;
-      if (req.file) {
-        const uploaded = await uploadServiceBill(req.file, req.user!.id, req.params.vehicleId);
-        if ("error" in uploaded) return res.status(400).json(uploaded);
-        updates.fileUrl = uploaded.fileUrl;
-        updates.fileName = uploaded.fileName;
-        if (existing?.fileUrl) oldFileToDelete = existing.fileUrl;
-      } else if (touchesFile) {
-        updates.fileUrl = null;
-        updates.fileName = null;
-        if (existing?.fileUrl) oldFileToDelete = existing.fileUrl;
-      }
-
-      const result = insertServiceRecordSchema.partial().safeParse(updates);
-      if (!result.success) {
-        return res.status(400).json({ error: fromError(result.error).toString() });
-      }
-      const record = await storage.updateServiceRecord(req.params.serviceId, req.params.vehicleId, result.data);
-      if (!record) {
-        return res.status(404).json({ error: "Service record not found" });
-      }
-      if (oldFileToDelete) {
-        deleteFromSupabase(oldFileToDelete).catch((err) =>
-          console.error("Failed to delete old service bill file:", err),
-        );
-      }
-      await syncVehicleServiceSchedule(req.params.vehicleId, req.user!.id, {
-        recomputeLastService: true,
-      });
-      res.json(record);
-    } catch (error) {
-      console.error("Error updating service record:", error);
-      res.status(500).json({ error: "Failed to update service record" });
-    }
-  });
+    },
+  );
 
   app.delete("/api/vehicles/:vehicleId/services/:serviceId", async (req, res) => {
     try {
@@ -692,53 +822,68 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/vehicles/:vehicleId/documents", upload.single("file") as any, async (req: any, res) => {
-    try {
-      if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
-        return res.status(403).json({ error: "Only the owner can add documents" });
-      }
-
-      let fileUrl: string | null = null;
-      let fileName: string | null = null;
-
-      if (req.file) {
-        // Validate file content matches declared MIME type
-        if (!validateMagicBytes(req.file.buffer, req.file.mimetype)) {
-          return res.status(400).json({ error: "File content does not match declared type" });
+  app.post(
+    "/api/vehicles/:vehicleId/documents",
+    requireVehicleOwnerMiddleware("Only the owner can add documents"),
+    handleDocumentUpload,
+    async (req: any, res) => {
+      let uploadedFileUrl: string | null = null;
+      try {
+        // Validate non-file fields before uploading to prevent orphaned PII files in storage.
+        const baseResult = insertVehicleDocumentSchema
+          .omit({ fileUrl: true, fileName: true })
+          .safeParse({
+            vehicleId: req.params.vehicleId,
+            type: req.body?.type,
+            label: req.body?.label || null,
+            expiryDate: req.body?.expiryDate,
+            notes: req.body?.notes || null,
+          });
+        if (!baseResult.success) {
+          return res.status(400).json({ error: fromError(baseResult.error).toString() });
         }
-        fileName = req.file.originalname;
-        const safeName = sanitizeFilename(fileName);
-        fileUrl = await uploadToSupabase(
-          req.file.buffer,
-          `${req.user!.id}/${req.params.vehicleId}/${Date.now()}-${safeName}`,
-          req.file.mimetype,
-        );
-      }
 
-      const result = insertVehicleDocumentSchema.safeParse({
-        vehicleId: req.params.vehicleId,
-        type: req.body.type,
-        label: req.body.label || null,
-        expiryDate: req.body.expiryDate,
-        fileUrl,
-        fileName,
-        notes: req.body.notes || null,
-      });
+        let fileUrl: string | null = null;
+        let fileName: string | null = null;
 
-      if (!result.success) {
-        return res.status(400).json({ error: fromError(result.error).toString() });
-      }
+        if (req.file) {
+          if (!validateMagicBytes(req.file.buffer, req.file.mimetype)) {
+            return res.status(400).json({ error: "File content does not match declared type" });
+          }
+          const originalName: string = req.file.originalname;
+          const safeName = sanitizeFilename(originalName);
+          fileUrl = await uploadToSupabase(
+            req.file.buffer,
+            `${req.user!.id}/${req.params.vehicleId}/${Date.now()}-${safeName}`,
+            req.file.mimetype,
+          );
+          uploadedFileUrl = fileUrl;
+          fileName = originalName;
+        }
 
-      const doc = await storage.createDocument(result.data);
-      res.status(201).json(doc);
-    } catch (error: any) {
-      if (error?.message?.includes("File type")) {
-        return res.status(400).json({ error: error.message });
+        const doc = await storage.createDocument({
+          ...baseResult.data,
+          fileUrl,
+          fileName,
+        });
+        uploadedFileUrl = null;
+        res.status(201).json(doc);
+      } catch (error: any) {
+        if (uploadedFileUrl) {
+          deleteFromSupabase(uploadedFileUrl).catch((err) =>
+            console.error("Failed to clean up orphaned document file:", err),
+          );
+        }
+        if (error?.message?.includes("File type")) {
+          return res.status(400).json({ error: error.message });
+        }
+        console.error("Error creating document:", error);
+        res.status(500).json({ error: "Failed to create document" });
+      } finally {
+        clearUploadedFileBuffer(req);
       }
-      console.error("Error creating document:", error);
-      res.status(500).json({ error: "Failed to create document" });
-    }
-  });
+    },
+  );
 
   app.get("/api/vehicles/:vehicleId/documents/:docId/file", async (req, res) => {
     try {
@@ -748,7 +893,7 @@ export async function registerRoutes(
       }
       const docs = await storage.getDocuments(req.params.vehicleId);
       const doc = docs.find((d) => d.id === req.params.docId);
-      if (!doc || !doc.fileUrl) {
+      if (!doc || !doc.fileUrl || !isOwnedStoragePath(doc.fileUrl, vehicle)) {
         return res.status(404).json({ error: "Document file not found" });
       }
 
@@ -779,7 +924,7 @@ export async function registerRoutes(
       }
       const docs = await storage.getDocuments(req.params.vehicleId);
       const doc = docs.find((d) => d.id === req.params.docId);
-      if (!doc || !doc.fileUrl) {
+      if (!doc || !doc.fileUrl || !isOwnedStoragePath(doc.fileUrl, vehicle)) {
         return res.status(404).json({ error: "Document file not found" });
       }
       const expiresIn = 300;
@@ -791,69 +936,91 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/vehicles/:vehicleId/documents/:docId", upload.single("file") as any, async (req: any, res) => {
-    try {
-      if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
-        return res.status(403).json({ error: "Only the owner can update documents" });
-      }
-      const docs = await storage.getDocuments(req.params.vehicleId);
-      const existing = docs.find((d) => d.id === req.params.docId);
-      if (!existing) {
-        return res.status(404).json({ error: "Document not found" });
-      }
-
-      const body = req.body ?? {};
-      const updates: Record<string, unknown> = {};
-      if (body.type !== undefined) updates.type = body.type;
-      if (body.label !== undefined) updates.label = body.label || null;
-      if (body.expiryDate !== undefined) updates.expiryDate = body.expiryDate;
-      if (body.notes !== undefined) updates.notes = body.notes || null;
-
-      let oldFileToDelete: string | null = null;
-      if (req.file) {
-        if (!validateMagicBytes(req.file.buffer, req.file.mimetype)) {
-          return res.status(400).json({ error: "File content does not match declared type" });
+  app.patch(
+    "/api/vehicles/:vehicleId/documents/:docId",
+    requireVehicleOwnerMiddleware("Only the owner can update documents"),
+    handleDocumentUpload,
+    async (req: any, res) => {
+      let uploadedFileUrl: string | null = null;
+      try {
+        const docs = await storage.getDocuments(req.params.vehicleId);
+        const existing = docs.find((d) => d.id === req.params.docId);
+        if (!existing) {
+          return res.status(404).json({ error: "Document not found" });
         }
-        const nextFileName: string = req.file.originalname;
-        const safeName = sanitizeFilename(nextFileName);
-        updates.fileUrl = await uploadToSupabase(
-          req.file.buffer,
-          `${req.user!.id}/${req.params.vehicleId}/${Date.now()}-${safeName}`,
-          req.file.mimetype,
-        );
-        updates.fileName = nextFileName;
-        if (existing.fileUrl) oldFileToDelete = existing.fileUrl;
-      } else if (body.removeFile === "true" || body.removeFile === true) {
-        updates.fileUrl = null;
-        updates.fileName = null;
-        if (existing.fileUrl) oldFileToDelete = existing.fileUrl;
-      }
 
-      const result = insertVehicleDocumentSchema.omit({ vehicleId: true }).partial().safeParse(updates);
-      if (!result.success) {
-        return res.status(400).json({ error: fromError(result.error).toString() });
-      }
+        const body = req.body ?? {};
+        const updates: Record<string, unknown> = {};
+        if (body.type !== undefined) updates.type = body.type;
+        if (body.label !== undefined) updates.label = body.label || null;
+        if (body.expiryDate !== undefined) updates.expiryDate = body.expiryDate;
+        if (body.notes !== undefined) updates.notes = body.notes || null;
 
-      const updated = await storage.updateDocument(req.params.docId, req.params.vehicleId, result.data);
-      if (!updated) {
-        return res.status(404).json({ error: "Document not found" });
-      }
+        // Validate non-file fields before uploading replacement file.
+        const baseResult = insertVehicleDocumentSchema
+          .omit({ vehicleId: true, fileUrl: true, fileName: true })
+          .partial()
+          .safeParse(updates);
+        if (!baseResult.success) {
+          return res.status(400).json({ error: fromError(baseResult.error).toString() });
+        }
 
-      if (oldFileToDelete) {
-        deleteFromSupabase(oldFileToDelete).catch((err) => {
-          console.error("Failed to remove replaced document file:", err);
-        });
-      }
+        const dbUpdates: Record<string, unknown> = { ...baseResult.data };
+        let oldFileToDelete: string | null = null;
+        if (req.file) {
+          if (!validateMagicBytes(req.file.buffer, req.file.mimetype)) {
+            return res.status(400).json({ error: "File content does not match declared type" });
+          }
+          const nextFileName: string = req.file.originalname;
+          const safeName = sanitizeFilename(nextFileName);
+          uploadedFileUrl = await uploadToSupabase(
+            req.file.buffer,
+            `${req.user!.id}/${req.params.vehicleId}/${Date.now()}-${safeName}`,
+            req.file.mimetype,
+          );
+          dbUpdates.fileUrl = uploadedFileUrl;
+          dbUpdates.fileName = nextFileName;
+          if (existing.fileUrl) oldFileToDelete = existing.fileUrl;
+        } else if (body.removeFile === "true" || body.removeFile === true) {
+          dbUpdates.fileUrl = null;
+          dbUpdates.fileName = null;
+          if (existing.fileUrl) oldFileToDelete = existing.fileUrl;
+        }
 
-      res.json(updated);
-    } catch (error: any) {
-      if (error?.message?.includes("File type")) {
-        return res.status(400).json({ error: error.message });
+        const updated = await storage.updateDocument(req.params.docId, req.params.vehicleId, dbUpdates);
+        if (!updated) {
+          if (uploadedFileUrl) {
+            deleteFromSupabase(uploadedFileUrl).catch((err) =>
+              console.error("Failed to clean up orphaned document file:", err),
+            );
+          }
+          return res.status(404).json({ error: "Document not found" });
+        }
+        uploadedFileUrl = null;
+
+        if (oldFileToDelete) {
+          deleteFromSupabase(oldFileToDelete).catch((err) => {
+            console.error("Failed to remove replaced document file:", err);
+          });
+        }
+
+        res.json(updated);
+      } catch (error: any) {
+        if (uploadedFileUrl) {
+          deleteFromSupabase(uploadedFileUrl).catch((err) =>
+            console.error("Failed to clean up orphaned document file:", err),
+          );
+        }
+        if (error?.message?.includes("File type")) {
+          return res.status(400).json({ error: error.message });
+        }
+        console.error("Error updating document:", error);
+        res.status(500).json({ error: "Failed to update document" });
+      } finally {
+        clearUploadedFileBuffer(req);
       }
-      console.error("Error updating document:", error);
-      res.status(500).json({ error: "Failed to update document" });
-    }
-  });
+    },
+  );
 
   app.delete("/api/vehicles/:vehicleId/documents/:docId", async (req, res) => {
     try {
@@ -917,7 +1084,7 @@ export async function registerRoutes(
       if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
         return res.status(403).json({ error: "Only the owner can update fuel logs" });
       }
-      const result = insertFuelLogSchema.partial().safeParse(req.body);
+      const result = insertFuelLogSchema.omit({ vehicleId: true }).partial().safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
