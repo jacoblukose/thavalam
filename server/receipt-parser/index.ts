@@ -99,3 +99,9 @@ export * from "./types";
 export { CATEGORY_PARSER_SPECS, getCategoryParserSpec } from "./categories";
 export { OpenAiCompatibleReceiptProvider } from "./openai-compatible-provider";
 export { DEFAULT_MAX_PDF_PAGES, resolveMaxPdfPages, trimPdfBuffer } from "./pdf-trim";
+export {
+  DEFAULT_DAILY_SCAN_LIMIT,
+  consumeDailyScanLimit,
+  resetDailyScanLimits,
+  resolveDailyScanLimit,
+} from "./daily-limit";

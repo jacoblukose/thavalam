@@ -1,13 +1,17 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import {
+  DEFAULT_DAILY_SCAN_LIMIT,
   DEFAULT_MAX_PDF_PAGES,
   OpenAiCompatibleReceiptProvider,
   ReceiptParseError,
+  consumeDailyScanLimit,
   getCategoryParserSpec,
   getReceiptParserProvider,
   isSupportedParseCategory,
   parseReceiptEntry,
+  resetDailyScanLimits,
+  resolveDailyScanLimit,
   resolveMaxPdfPages,
   setReceiptParserProvider,
   trimPdfBuffer,
@@ -26,6 +30,7 @@ const origEnv = { ...process.env };
 
 afterEach(() => {
   setReceiptParserProvider(null);
+  resetDailyScanLimits();
   process.env = { ...origEnv };
 });
 
@@ -536,5 +541,45 @@ describe("receipt-parser", () => {
       "insurance",
     );
     expect(capturedBodies[2].messages[0].content[1].type).toBe("image_url");
+  });
+
+  it("enforces per-user UTC daily scan limit", () => {
+    expect(resolveDailyScanLimit(undefined)).toBe(DEFAULT_DAILY_SCAN_LIMIT);
+    expect(resolveDailyScanLimit("")).toBe(DEFAULT_DAILY_SCAN_LIMIT);
+    expect(resolveDailyScanLimit("-5")).toBe(DEFAULT_DAILY_SCAN_LIMIT);
+    expect(resolveDailyScanLimit("0")).toBe(0);
+    expect(resolveDailyScanLimit("10.9")).toBe(10);
+
+    const day1 = Date.parse("2026-12-30T10:00:00Z");
+    const day2 = Date.parse("2026-12-31T00:00:01Z");
+
+    expect(consumeDailyScanLimit("user-a", { limit: 2, nowMs: day1 })).toEqual({
+      allowed: true,
+      limit: 2,
+      remaining: 1,
+    });
+    expect(consumeDailyScanLimit("user-a", { limit: 2, nowMs: day1 })).toEqual({
+      allowed: true,
+      limit: 2,
+      remaining: 0,
+    });
+    expect(consumeDailyScanLimit("user-a", { limit: 2, nowMs: day1 })).toEqual({
+      allowed: false,
+      limit: 2,
+      remaining: 0,
+    });
+
+    // Separate user is unaffected
+    expect(consumeDailyScanLimit("user-b", { limit: 2, nowMs: day1 }).allowed).toBe(true);
+
+    // Next UTC day resets count
+    expect(consumeDailyScanLimit("user-a", { limit: 2, nowMs: day2 })).toEqual({
+      allowed: true,
+      limit: 2,
+      remaining: 1,
+    });
+
+    // Limit 0 disables cap
+    expect(consumeDailyScanLimit("user-a", { limit: 0, nowMs: day2 }).allowed).toBe(true);
   });
 });
