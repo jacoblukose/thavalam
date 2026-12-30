@@ -12,6 +12,7 @@ import MobileAppPage from "@/pages/mobile-app";
 import Profile from "@/pages/profile";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
+import PartnersDemo from "@/pages/partners-demo";
 
 function ScrollToTop() {
   const [location] = useLocation();
@@ -34,6 +35,7 @@ function Router() {
         <Route path="/profile" component={Profile} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />
+        <Route path="/partners" component={PartnersDemo} />
         <Route component={NotFound} />
       </Switch>
     </>
