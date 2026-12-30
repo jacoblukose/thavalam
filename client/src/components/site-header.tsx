@@ -7,7 +7,7 @@ import { Logo } from "@/components/logo";
 import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { fetchCurrentUser } from "@/lib/api";
-import { canViewMobileApp } from "@/lib/mobile-access";
+import { canViewMobileApp, canViewPartnerDemo } from "@/lib/mobile-access";
 
 export type HomeSection = "home" | "features" | "how-it-works";
 
@@ -32,7 +32,9 @@ export function SiteHeader({
   const isHome = location === "/";
   const isGarage = location.startsWith("/garage");
   const isMobile = location.startsWith("/mobile");
+  const isPartners = location.startsWith("/partners");
   const showMobileApp = canViewMobileApp(user?.email);
+  const showPartnerDemo = canViewPartnerDemo(user?.email);
 
   function handleSectionNav(section: HomeSection) {
     setMenuOpen(false);
@@ -129,6 +131,19 @@ export function SiteHeader({
               )}
             </Link>
           )}
+          {showPartnerDemo && (
+            <Link
+              href="/partners"
+              className={`relative py-4 whitespace-nowrap shrink-0 transition-colors ${
+                isPartners ? "text-white font-medium" : "hover:text-white"
+              }`}
+            >
+              Partners
+              {isPartners && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+              )}
+            </Link>
+          )}
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -211,6 +226,17 @@ export function SiteHeader({
                 }`}
               >
                 Mobile app
+              </Link>
+            )}
+            {showPartnerDemo && (
+              <Link
+                href="/partners"
+                onClick={() => setMenuOpen(false)}
+                className={`rounded-lg px-3 py-2.5 transition-colors ${
+                  isPartners ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                Partners
               </Link>
             )}
           </div>

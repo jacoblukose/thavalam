@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { SiteHeader } from "@/components/site-header";
+import { fetchCurrentUser } from "@/lib/api";
+import { canViewPartnerDemo } from "@/lib/mobile-access";
+import NotFound from "@/pages/not-found";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -114,6 +119,29 @@ function VehicleQrGraphic({ code }: { code: string }) {
 }
 
 export default function PartnersDemo() {
+  const { data: user, isLoading } = useQuery({
+    queryKey: ["currentUser"],
+    queryFn: fetchCurrentUser,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-background text-foreground">
+        <SiteHeader />
+      </div>
+    );
+  }
+
+  if (!canViewPartnerDemo(user?.email)) {
+    return <NotFound />;
+  }
+
+  return <PartnersDemoContent />;
+}
+
+function PartnersDemoContent() {
   const [state, setState] = useState<DemoState>(() => loadDemoState());
   const [viewMode, setViewMode] = useState<ViewMode>("split");
   const [partnerTab, setPartnerTab] = useState<PartnerTab>("upload");
