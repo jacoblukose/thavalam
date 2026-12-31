@@ -55,13 +55,15 @@ import {
 } from "@/lib/api";
 import {
   buildAutoFillSummary,
+  hasUsefulParsedFields,
+  NO_USEFUL_SCAN_DETAILS_MSG,
   parseIsoDateToLocalDate,
   prepareReceiptFile,
   type AutoFillSummary,
 } from "@/lib/receipt-scan";
 import { ReceiptAutoFillBanner } from "./scan-dialog";
 import type { ServiceRecord, Vehicle, VehicleDocument } from "@shared/schema";
-import { computeSyncedVehicleFields, isPeriodicServiceTitle } from "@shared/service-schedule";
+import { computeSyncedVehicleFields } from "@shared/service-schedule";
 
 export const DOC_TYPES = [
   { value: "insurance", label: "Insurance" },
@@ -197,7 +199,7 @@ export function AddVehicleDialog({
             <Input
               id="odoKm"
               type="number"
-              placeholder="12450"
+              placeholder="e.g. 12450"
               value={form.odoKm}
               onChange={(e) => update("odoKm", e.target.value)}
               className="rounded-xl pg-num"
@@ -517,8 +519,7 @@ export function AddMaintenanceDialog({
     workshop: "",
     items: "",
   });
-  const [resetsInterval, setResetsInterval] = useState(true);
-  const [resetsIntervalTouched, setResetsIntervalTouched] = useState(false);
+  const [resetsInterval, setResetsInterval] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -536,29 +537,26 @@ export function AddMaintenanceDialog({
     try {
       const prepared = await prepareReceiptFile(rawFile);
       const result = await parseReceiptEntry("service", prepared);
+      if (!hasUsefulParsedFields(result)) {
+        setBillFile(null);
+        setScanError(
+          result.warnings.length > 0
+            ? `${NO_USEFUL_SCAN_DETAILS_MSG} (${result.warnings[0]})`
+            : NO_USEFUL_SCAN_DETAILS_MSG,
+        );
+        return;
+      }
       setBillFile(prepared);
       const f = result.fields;
-      const nextTitle = f.title ?? form.title;
-      const nextItems =
-        f.items.length > 0
-          ? f.items
-          : form.items
-              .split(",")
-              .map((t) => t.trim())
-              .filter(Boolean);
-      setForm((prev) => ({
-        title: f.title ?? prev.title,
-        odometerKm: f.odometerKm != null ? String(f.odometerKm) : prev.odometerKm,
-        amount: f.amount != null ? String(f.amount) : prev.amount,
-        workshop: f.workshop ?? prev.workshop,
-        items: f.items.length > 0 ? f.items.join(", ") : prev.items,
-      }));
-      setResetsInterval(
-        f.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems),
-      );
-      setResetsIntervalTouched(true);
-      const parsedDate = parseIsoDateToLocalDate(f.date);
-      if (parsedDate) setSelectedDate(parsedDate);
+      setForm({
+        title: f.title ?? "",
+        odometerKm: f.odometerKm != null ? String(f.odometerKm) : "",
+        amount: f.amount != null ? String(f.amount) : "",
+        workshop: f.workshop ?? "",
+        items: f.items.join(", "),
+      });
+      setResetsInterval(f.isPeriodicService === true);
+      setSelectedDate(parseIsoDateToLocalDate(f.date));
       setAutoFillInfo(buildAutoFillSummary(result));
     } catch (err) {
       setScanError(err instanceof Error ? err.message : "Could not scan service bill.");
@@ -575,8 +573,7 @@ export function AddMaintenanceDialog({
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       onOpenChange(false);
       setForm({ title: "", odometerKm: "", amount: "", workshop: "", items: "" });
-      setResetsInterval(true);
-      setResetsIntervalTouched(false);
+      setResetsInterval(false);
       setBillFile(null);
       setSelectedDate(new Date());
       setAutoFillInfo(null);
@@ -603,17 +600,7 @@ export function AddMaintenanceDialog({
   };
 
   const update = (key: string, value: string) =>
-    setForm((prev) => {
-      const next = { ...prev, [key]: value };
-      if (!resetsIntervalTouched && (key === "title" || key === "items")) {
-        const parsedItems = next.items
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean);
-        setResetsInterval(isPeriodicServiceTitle(next.title, parsedItems));
-      }
-      return next;
-    });
+    setForm((prev) => ({ ...prev, [key]: value }));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -710,7 +697,7 @@ export function AddMaintenanceDialog({
               <Input
                 id="svc-odo"
                 type="number"
-                placeholder="15000"
+                placeholder="Enter km"
                 value={form.odometerKm}
                 onChange={(e) => update("odometerKm", e.target.value)}
                 className="rounded-xl pg-num"
@@ -722,7 +709,7 @@ export function AddMaintenanceDialog({
               <Input
                 id="svc-amount"
                 type="number"
-                placeholder="3860"
+                placeholder="Enter amount"
                 value={form.amount}
                 onChange={(e) => update("amount", e.target.value)}
                 className="rounded-xl pg-num"
@@ -743,10 +730,7 @@ export function AddMaintenanceDialog({
             <input
               type="checkbox"
               checked={resetsInterval}
-              onChange={(e) => {
-                setResetsInterval(e.target.checked);
-                setResetsIntervalTouched(true);
-              }}
+              onChange={(e) => setResetsInterval(e.target.checked)}
               className="mt-0.5 size-4 rounded border-border accent-[#55692A]"
             />
             <span>
@@ -754,7 +738,7 @@ export function AddMaintenanceDialog({
                 Counts as periodic service
               </span>
               <span className="block text-muted-foreground">
-                Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+                Check only for scheduled periodic services. Leave unchecked for top-ups, tyres, bulbs, washes, or minor repairs.
               </span>
             </span>
           </label>
@@ -977,7 +961,7 @@ export function EditMaintenanceDialog({
                 Counts as periodic service
               </span>
               <span className="block text-muted-foreground">
-                Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+                Check only for scheduled periodic services. Leave unchecked for top-ups, tyres, bulbs, washes, or minor repairs.
               </span>
             </span>
           </label>
@@ -1066,15 +1050,23 @@ export function AddDocumentDialog({
             ? "warranty"
             : "insurance";
       const result = await parseReceiptEntry(parseCat, prepared);
+      if (!hasUsefulParsedFields(result)) {
+        setFile(null);
+        setScanError(
+          result.warnings.length > 0
+            ? `${NO_USEFUL_SCAN_DETAILS_MSG} (${result.warnings[0]})`
+            : NO_USEFUL_SCAN_DETAILS_MSG,
+        );
+        return;
+      }
       const f = result.fields;
       setFile(prepared);
       setForm((prev) => ({
         ...prev,
-        label: f.label ?? prev.label,
-        notes: f.notes ?? prev.notes,
+        label: f.label ?? "",
+        notes: f.notes ?? "",
       }));
-      const parsedDate = parseIsoDateToLocalDate(f.expiryDate);
-      if (parsedDate) setSelectedDate(parsedDate);
+      setSelectedDate(parseIsoDateToLocalDate(f.expiryDate));
       setAutoFillInfo(buildAutoFillSummary(result));
     } catch (err) {
       setScanError(err instanceof Error ? err.message : "Could not scan document.");

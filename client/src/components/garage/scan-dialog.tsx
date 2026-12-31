@@ -37,6 +37,8 @@ import {
 import {
   buildAutoFillSummary,
   formatServiceDateFromIso,
+  hasUsefulParsedFields,
+  NO_USEFUL_SCAN_DETAILS_MSG,
   prepareReceiptFile,
   todayIsoDate,
   type AutoFillSummary,
@@ -47,7 +49,6 @@ import {
   type ParsedServiceFields,
 } from "@/lib/receipt-scan";
 import type { Vehicle } from "@shared/schema";
-import { isPeriodicServiceTitle } from "@shared/service-schedule";
 
 const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
   { value: "service", label: "Service" },
@@ -148,7 +149,7 @@ export function ScanReceiptDialog({
     amount: "",
     workshop: "",
     items: "",
-    resetsInterval: true,
+    resetsInterval: false,
   });
   const [fuelDraft, setFuelDraft] = useState<FuelDraft>({
     date: todayIsoDate(),
@@ -210,6 +211,15 @@ export function ScanReceiptDialog({
     try {
       const prepared = await prepareReceiptFile(rawFile);
       const result = await parseReceiptEntry(category, prepared);
+      if (!hasUsefulParsedFields(result)) {
+        setScannedFile(null);
+        setError(
+          result.warnings.length > 0
+            ? `${NO_USEFUL_SCAN_DETAILS_MSG} (${result.warnings[0]})`
+            : NO_USEFUL_SCAN_DETAILS_MSG,
+        );
+        return;
+      }
       setScannedFile(prepared);
       setSummary(buildAutoFillSummary(result));
 
@@ -217,17 +227,17 @@ export function ScanReceiptDialog({
         const f = result.fields as ParsedServiceFields;
         setServiceDraft({
           title: f.title ?? "",
-          date: f.date ?? todayIsoDate(),
+          date: f.date ?? "",
           odometerKm: f.odometerKm != null ? String(f.odometerKm) : "",
           amount: f.amount != null ? String(f.amount) : "",
           workshop: f.workshop ?? "",
           items: f.items.join(", "),
-          resetsInterval: f.isPeriodicService ?? isPeriodicServiceTitle(f.title, f.items),
+          resetsInterval: f.isPeriodicService === true,
         });
       } else if (category === "fuel") {
         const f = result.fields as ParsedFuelFields;
         setFuelDraft({
-          date: f.date ?? todayIsoDate(),
+          date: f.date ?? "",
           amount: f.amount ?? "",
           cost: f.cost != null ? String(f.cost / 100) : "",
           odoKm: f.odoKm != null ? String(f.odoKm) : "",
@@ -251,7 +261,7 @@ export function ScanReceiptDialog({
                 ? "warranty"
                 : "insurance",
           label: f.label ?? "",
-          expiryDate: f.expiryDate ?? todayIsoDate(),
+          expiryDate: f.expiryDate ?? "",
           notes: f.notes ?? "",
         });
       }
@@ -281,6 +291,9 @@ export function ScanReceiptDialog({
       }
 
       if (category === "service") {
+        if (!serviceDraft.date) {
+          throw new Error("Pick the service date before saving.");
+        }
         await createServiceRecord(activeVehicle.id, {
           title: serviceDraft.title.trim() || "Workshop Service",
           date: formatServiceDateFromIso(serviceDraft.date),
@@ -302,9 +315,12 @@ export function ScanReceiptDialog({
       }
 
       if (category === "fuel") {
+        if (!fuelDraft.date) {
+          throw new Error("Pick the fuel date before saving.");
+        }
         const costNum = parseFloat(fuelDraft.cost);
         await createFuelLog(activeVehicle.id, {
-          date: fuelDraft.date || todayIsoDate(),
+          date: fuelDraft.date,
           amount: fuelDraft.amount.trim() || "0",
           cost: Number.isFinite(costNum) ? Math.round(costNum * 100) : 0,
           odoKm: parseInt(fuelDraft.odoKm, 10) || 0,
@@ -319,10 +335,13 @@ export function ScanReceiptDialog({
         return { vehicleId: activeVehicle.id, tab: "fuel" as const };
       }
 
+      if (!docDraft.expiryDate) {
+        throw new Error("Pick the expiry date before saving.");
+      }
       await createDocument(activeVehicle.id, {
         type: docDraft.type,
         label: docDraft.label.trim() || undefined,
-        expiryDate: docDraft.expiryDate || todayIsoDate(),
+        expiryDate: docDraft.expiryDate,
         notes: docDraft.notes.trim() || undefined,
         file: scannedFile || undefined,
       });
@@ -600,7 +619,7 @@ export function ScanReceiptDialog({
                         Counts as periodic service
                       </span>
                       <span className="block text-muted-foreground">
-                        Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+                        Check only for scheduled periodic services. Leave unchecked for top-ups, tyres, bulbs, washes, or minor repairs.
                       </span>
                     </span>
                   </label>

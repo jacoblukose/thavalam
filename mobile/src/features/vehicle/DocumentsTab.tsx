@@ -165,15 +165,13 @@ export function DocumentsTab({
         setEditing(null);
         setDocType(targetType);
         setLabel("");
-        setExpiryDate(todayIsoDate());
+        setExpiryDate("");
         setNotes("");
         setRemoveExistingFile(false);
         setModalOpen(true);
       }
 
-      // Reuse the scanned asset as the attachment so the user doesn't pick it twice.
-      setFile(asset);
-      setRemoveExistingFile(false);
+      // Only attach the scanned asset after confirming it contains usable details.
       setScanning(true);
 
       const category =
@@ -183,20 +181,30 @@ export function DocumentsTab({
             ? "warranty"
             : "insurance";
       const parsed = await parseReceiptEntry(category, asset);
+      const hasUseful = Boolean(
+        parsed.fields.label || parsed.fields.expiryDate || parsed.fields.notes,
+      );
+      if (!hasUseful) {
+        setFile(null);
+        const msg =
+          parsed.warnings.length > 0
+            ? `No usable document details were found, so this file wasn't attached. (${parsed.warnings[0]})`
+            : "No usable document details were found in this file, so it wasn't attached. Try a clearer photo or PDF, or attach manually.";
+        setError(msg);
+        return;
+      }
+      setFile(asset);
+      setRemoveExistingFile(false);
       const filled: string[] = [];
 
-      if (parsed.fields.label) {
-        setLabel(parsed.fields.label);
-        filled.push("label");
-      }
-      if (parsed.fields.expiryDate) {
-        setExpiryDate(parsed.fields.expiryDate);
-        filled.push("expiry date");
-      }
-      if (parsed.fields.notes) {
-        setNotes(parsed.fields.notes);
-        filled.push("notes");
-      }
+      setLabel(parsed.fields.label ?? "");
+      if (parsed.fields.label) filled.push("label");
+
+      setExpiryDate(parsed.fields.expiryDate ?? "");
+      if (parsed.fields.expiryDate) filled.push("expiry date");
+
+      setNotes(parsed.fields.notes ?? "");
+      if (parsed.fields.notes) filled.push("notes");
 
       triggerSuccessHaptic();
       setAutoFillInfo({ fields: filled, warnings: parsed.warnings });

@@ -38,6 +38,7 @@ vi.mock("../server/storage", () => ({
     upsertPushToken: vi.fn(),
     deletePushToken: vi.fn(),
     getPushTokensForUser: vi.fn().mockResolvedValue([]),
+    getPublicStats: vi.fn(),
   },
 }));
 
@@ -1713,6 +1714,42 @@ describe("Signed document URL and push token routes", () => {
           mockStorage.deleteVehicle.mockResolvedValueOnce(undefined);
           expect((await fetch(`${base}/api/vehicles/v1`, { method: "DELETE" })).status).toBe(204);
 
+          resolve();
+        } catch (err) {
+          reject(err);
+        } finally {
+          httpServer.close();
+          errSpy.mockRestore();
+        }
+      });
+    });
+  });
+
+  it("GET /api/stats returns cached anonymous aggregate counts and handles errors", async () => {
+    const app = buildApp(false);
+    const httpServer = createServer(app);
+    await registerRoutes(httpServer, app);
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await new Promise<void>((resolve, reject) => {
+      httpServer.listen(0, async () => {
+        try {
+          const base = `http://127.0.0.1:${(httpServer.address() as any).port}`;
+          mockStorage.getPublicStats.mockRejectedValueOnce(new Error("db down"));
+          expect((await fetch(`${base}/api/stats`)).status).toBe(500);
+
+          mockStorage.getPublicStats.mockResolvedValueOnce({ users: 12, vehicles: 24, entries: 88 });
+          const res1 = await fetch(`${base}/api/stats`);
+          expect(res1.status).toBe(200);
+          expect(res1.headers.get("cache-control")).toContain("max-age=60");
+          expect(await res1.json()).toEqual({ users: 12, vehicles: 24, entries: 88 });
+
+          // Subsequent call serves cached value without re-querying storage
+          const callsBefore = mockStorage.getPublicStats.mock.calls.length;
+          const res2 = await fetch(`${base}/api/stats`);
+          expect(res2.status).toBe(200);
+          expect(await res2.json()).toEqual({ users: 12, vehicles: 24, entries: 88 });
+          expect(mockStorage.getPublicStats.mock.calls.length).toBe(callsBefore);
           resolve();
         } catch (err) {
           reject(err);

@@ -27,7 +27,6 @@ import {
 } from "@/components/ui";
 import { previewFileAsync } from "../../../modules/quick-look";
 import {
-  isPeriodicServiceTitle,
   SERVICE_LOG_SORT_OPTIONS,
   sortServiceRecords,
   type ServiceLogSortMode,
@@ -69,8 +68,7 @@ export function ServicesTab({
   const [amount, setAmount] = useState("");
   const [workshop, setWorkshop] = useState("");
   const [items, setItems] = useState("");
-  const [serviceKind, setServiceKind] = useState<ServiceKind>("periodic");
-  const [kindTouched, setKindTouched] = useState(false);
+  const [serviceKind, setServiceKind] = useState<ServiceKind>("misc");
   const [billFile, setBillFile] = useState<UploadFileAsset | null>(null);
   const [removeExistingBill, setRemoveExistingBill] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -134,8 +132,7 @@ export function ServicesTab({
     setAmount("");
     setWorkshop("");
     setItems("");
-    setServiceKind("periodic");
-    setKindTouched(false);
+    setServiceKind("misc");
     setBillFile(null);
     setRemoveExistingBill(false);
     setError(null);
@@ -152,7 +149,6 @@ export function ServicesTab({
     setWorkshop(record.workshop);
     setItems(record.items.join(", "));
     setServiceKind(record.resetsInterval === false ? "misc" : "periodic");
-    setKindTouched(true);
     setBillFile(null);
     setRemoveExistingBill(false);
     setError(null);
@@ -215,19 +211,18 @@ export function ServicesTab({
     try {
       const asset = await pickReceiptFromSource(source);
       if (!asset) return;
-      setBillFile(asset);
-      setRemoveExistingBill(false);
 
       if (!modalOpen) {
         setEditing(null);
         setTitle("");
-        setDate(todayIsoDate());
+        setDate("");
         setOdometerKm("");
         setAmount("");
         setWorkshop("");
         setItems("");
-        setServiceKind("periodic");
-        setKindTouched(false);
+        setServiceKind("misc");
+        setBillFile(null);
+        setRemoveExistingBill(false);
         setModalOpen(true);
       }
 
@@ -235,42 +230,46 @@ export function ServicesTab({
       const parsed = await parseReceiptEntry("service", asset);
       const filled: string[] = [];
 
-      if (parsed.fields.title) {
-        setTitle(parsed.fields.title);
-        filled.push("title");
+      const hasUseful = Boolean(
+        parsed.fields.title ||
+          parsed.fields.date ||
+          parsed.fields.odometerKm !== null ||
+          parsed.fields.amount !== null ||
+          parsed.fields.workshop ||
+          parsed.fields.items.length > 0,
+      );
+      if (!hasUseful) {
+        setBillFile(null);
+        const msg =
+          parsed.warnings.length > 0
+            ? `No usable service details were found, so this file wasn't attached. (${parsed.warnings[0]})`
+            : "No usable service details were found in this file, so it wasn't attached. Try a clearer photo or PDF, or attach manually.";
+        setError(msg);
+        return;
       }
-      if (parsed.fields.date) {
-        setDate(parsed.fields.date);
-        filled.push("date");
-      }
-      if (parsed.fields.odometerKm !== null) {
-        setOdometerKm(String(parsed.fields.odometerKm));
-        filled.push("odometer");
-      }
-      if (parsed.fields.amount !== null) {
-        setAmount(String(parsed.fields.amount));
-        filled.push("amount");
-      }
-      if (parsed.fields.workshop) {
-        setWorkshop(parsed.fields.workshop);
-        filled.push("workshop");
-      }
-      if (parsed.fields.items.length > 0) {
-        setItems(parsed.fields.items.join(", "));
-        filled.push("items");
-      }
-      const nextTitle = parsed.fields.title ?? title;
-      const nextItems =
-        parsed.fields.items.length > 0
-          ? parsed.fields.items
-          : items
-              .split(",")
-              .map((i) => i.trim())
-              .filter(Boolean);
-      const periodic =
-        parsed.fields.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems);
+
+      setBillFile(asset);
+      setRemoveExistingBill(false);
+
+      setTitle(parsed.fields.title ?? "");
+      if (parsed.fields.title) filled.push("title");
+
+      setDate(parsed.fields.date ?? "");
+      if (parsed.fields.date) filled.push("date");
+
+      setOdometerKm(parsed.fields.odometerKm !== null ? String(parsed.fields.odometerKm) : "");
+      if (parsed.fields.odometerKm !== null) filled.push("odometer");
+
+      setAmount(parsed.fields.amount !== null ? String(parsed.fields.amount) : "");
+      if (parsed.fields.amount !== null) filled.push("amount");
+
+      setWorkshop(parsed.fields.workshop ?? "");
+      if (parsed.fields.workshop) filled.push("workshop");
+
+      setItems(parsed.fields.items.join(", "));
+      if (parsed.fields.items.length > 0) filled.push("items");
+      const periodic = parsed.fields.isPeriodicService === true;
       setServiceKind(periodic ? "periodic" : "misc");
-      setKindTouched(true);
       if (parsed.fields.isPeriodicService != null) {
         filled.push(parsed.fields.isPeriodicService ? "periodic service" : "misc work");
       }
@@ -437,16 +436,7 @@ export function ServicesTab({
         <TextField
           label="Title *"
           value={title}
-          onChangeText={(next) => {
-            setTitle(next);
-            if (!kindTouched) {
-              const parsedItems = items
-                .split(",")
-                .map((i) => i.trim())
-                .filter(Boolean);
-              setServiceKind(isPeriodicServiceTitle(next, parsedItems) ? "periodic" : "misc");
-            }
-          }}
+          onChangeText={setTitle}
           placeholder="e.g. 10,000 km Service"
         />
         <DateField label="Date" value={date} onChangeText={setDate} />
@@ -456,26 +446,14 @@ export function ServicesTab({
         <TextField
           label="Items (comma-separated)"
           value={items}
-          onChangeText={(next) => {
-            setItems(next);
-            if (!kindTouched) {
-              const parsedItems = next
-                .split(",")
-                .map((i) => i.trim())
-                .filter(Boolean);
-              setServiceKind(isPeriodicServiceTitle(title, parsedItems) ? "periodic" : "misc");
-            }
-          }}
+          onChangeText={setItems}
           placeholder="Engine oil, Filter"
         />
         <ChipSelector<ServiceKind>
           label="Service type"
           options={SERVICE_KIND_OPTIONS}
           value={serviceKind}
-          onChange={(next) => {
-            setServiceKind(next);
-            setKindTouched(true);
-          }}
+          onChange={setServiceKind}
         />
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           {serviceKind === "periodic"

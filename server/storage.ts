@@ -24,7 +24,7 @@ import {
   pushTokens,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, desc, inArray, gt } from "drizzle-orm";
+import { eq, and, or, desc, inArray, gt, count } from "drizzle-orm";
 import { generateAlias, generateAvatarColor } from "./alias";
 import { sortServiceRecordsDesc } from "@shared/service-schedule";
 
@@ -88,6 +88,9 @@ export interface IStorage {
   // Mobile OAuth user upsert
   findOrCreateGoogleUser(input: { googleId: string; email: string; name: string; picture: string | null }): Promise<User>;
   findOrCreateAppleUser(input: { appleId: string; email: string | null; emailVerified: boolean; name: string | null }): Promise<User>;
+
+  // Public anonymous aggregate stats
+  getPublicStats(): Promise<{ users: number; vehicles: number; entries: number }>;
 
   // Account cleanup
   getOwnedDocumentFileUrls(userId: string): Promise<string[]>;
@@ -634,6 +637,24 @@ export class DbStorage implements IStorage {
       vehicleShares: allShares,
       notifications: allNotifications,
       exportedAt: new Date().toISOString(),
+    };
+  }
+
+  async getPublicStats(): Promise<{ users: number; vehicles: number; entries: number }> {
+    const [userRows, vehicleRows, serviceRows, fuelRows, docRows] = await Promise.all([
+      db.select({ value: count() }).from(users),
+      db.select({ value: count() }).from(vehicles),
+      db.select({ value: count() }).from(serviceRecords),
+      db.select({ value: count() }).from(fuelLogs),
+      db.select({ value: count() }).from(vehicleDocuments),
+    ]);
+    return {
+      users: Number(userRows[0]?.value ?? 0),
+      vehicles: Number(vehicleRows[0]?.value ?? 0),
+      entries:
+        Number(serviceRows[0]?.value ?? 0) +
+        Number(fuelRows[0]?.value ?? 0) +
+        Number(docRows[0]?.value ?? 0),
     };
   }
 
