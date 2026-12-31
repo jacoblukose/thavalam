@@ -69,8 +69,7 @@ export function ServicesTab({
   const [amount, setAmount] = useState("");
   const [workshop, setWorkshop] = useState("");
   const [items, setItems] = useState("");
-  const [serviceKind, setServiceKind] = useState<ServiceKind>("periodic");
-  const [kindTouched, setKindTouched] = useState(false);
+  const [serviceKind, setServiceKind] = useState<ServiceKind>("misc");
   const [billFile, setBillFile] = useState<UploadFileAsset | null>(null);
   const [removeExistingBill, setRemoveExistingBill] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -134,8 +133,7 @@ export function ServicesTab({
     setAmount("");
     setWorkshop("");
     setItems("");
-    setServiceKind("periodic");
-    setKindTouched(false);
+    setServiceKind("misc");
     setBillFile(null);
     setRemoveExistingBill(false);
     setError(null);
@@ -152,7 +150,6 @@ export function ServicesTab({
     setWorkshop(record.workshop);
     setItems(record.items.join(", "));
     setServiceKind(record.resetsInterval === false ? "misc" : "periodic");
-    setKindTouched(true);
     setBillFile(null);
     setRemoveExistingBill(false);
     setError(null);
@@ -226,8 +223,7 @@ export function ServicesTab({
         setAmount("");
         setWorkshop("");
         setItems("");
-        setServiceKind("periodic");
-        setKindTouched(false);
+        setServiceKind("misc");
         setModalOpen(true);
       }
 
@@ -270,7 +266,6 @@ export function ServicesTab({
       const periodic =
         parsed.fields.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems);
       setServiceKind(periodic ? "periodic" : "misc");
-      setKindTouched(true);
       if (parsed.fields.isPeriodicService != null) {
         filled.push(parsed.fields.isPeriodicService ? "periodic service" : "misc work");
       }
@@ -437,16 +432,7 @@ export function ServicesTab({
         <TextField
           label="Title *"
           value={title}
-          onChangeText={(next) => {
-            setTitle(next);
-            if (!kindTouched) {
-              const parsedItems = items
-                .split(",")
-                .map((i) => i.trim())
-                .filter(Boolean);
-              setServiceKind(isPeriodicServiceTitle(next, parsedItems) ? "periodic" : "misc");
-            }
-          }}
+          onChangeText={setTitle}
           placeholder="e.g. 10,000 km Service"
         />
         <DateField label="Date" value={date} onChangeText={setDate} />
@@ -456,26 +442,14 @@ export function ServicesTab({
         <TextField
           label="Items (comma-separated)"
           value={items}
-          onChangeText={(next) => {
-            setItems(next);
-            if (!kindTouched) {
-              const parsedItems = next
-                .split(",")
-                .map((i) => i.trim())
-                .filter(Boolean);
-              setServiceKind(isPeriodicServiceTitle(title, parsedItems) ? "periodic" : "misc");
-            }
-          }}
+          onChangeText={setItems}
           placeholder="Engine oil, Filter"
         />
         <ChipSelector<ServiceKind>
           label="Service type"
           options={SERVICE_KIND_OPTIONS}
           value={serviceKind}
-          onChange={(next) => {
-            setServiceKind(next);
-            setKindTouched(true);
-          }}
+          onChange={setServiceKind}
         />
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           {serviceKind === "periodic"

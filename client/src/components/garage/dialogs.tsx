@@ -517,8 +517,7 @@ export function AddMaintenanceDialog({
     workshop: "",
     items: "",
   });
-  const [resetsInterval, setResetsInterval] = useState(true);
-  const [resetsIntervalTouched, setResetsIntervalTouched] = useState(false);
+  const [resetsInterval, setResetsInterval] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -556,7 +555,6 @@ export function AddMaintenanceDialog({
       setResetsInterval(
         f.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems),
       );
-      setResetsIntervalTouched(true);
       const parsedDate = parseIsoDateToLocalDate(f.date);
       if (parsedDate) setSelectedDate(parsedDate);
       setAutoFillInfo(buildAutoFillSummary(result));
@@ -575,8 +573,7 @@ export function AddMaintenanceDialog({
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       onOpenChange(false);
       setForm({ title: "", odometerKm: "", amount: "", workshop: "", items: "" });
-      setResetsInterval(true);
-      setResetsIntervalTouched(false);
+      setResetsInterval(false);
       setBillFile(null);
       setSelectedDate(new Date());
       setAutoFillInfo(null);
@@ -603,17 +600,7 @@ export function AddMaintenanceDialog({
   };
 
   const update = (key: string, value: string) =>
-    setForm((prev) => {
-      const next = { ...prev, [key]: value };
-      if (!resetsIntervalTouched && (key === "title" || key === "items")) {
-        const parsedItems = next.items
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean);
-        setResetsInterval(isPeriodicServiceTitle(next.title, parsedItems));
-      }
-      return next;
-    });
+    setForm((prev) => ({ ...prev, [key]: value }));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -743,10 +730,7 @@ export function AddMaintenanceDialog({
             <input
               type="checkbox"
               checked={resetsInterval}
-              onChange={(e) => {
-                setResetsInterval(e.target.checked);
-                setResetsIntervalTouched(true);
-              }}
+              onChange={(e) => setResetsInterval(e.target.checked)}
               className="mt-0.5 size-4 rounded border-border accent-[#55692A]"
             />
             <span>
@@ -754,7 +738,7 @@ export function AddMaintenanceDialog({
                 Counts as periodic service
               </span>
               <span className="block text-muted-foreground">
-                Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+                Check only for scheduled periodic services. Leave unchecked for top-ups, tyres, bulbs, washes, or minor repairs.
               </span>
             </span>
           </label>
@@ -977,7 +961,7 @@ export function EditMaintenanceDialog({
                 Counts as periodic service
               </span>
               <span className="block text-muted-foreground">
-                Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+                Check only for scheduled periodic services. Leave unchecked for top-ups, tyres, bulbs, washes, or minor repairs.
               </span>
             </span>
           </label>

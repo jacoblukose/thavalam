@@ -148,7 +148,7 @@ export function ScanReceiptDialog({
     amount: "",
     workshop: "",
     items: "",
-    resetsInterval: true,
+    resetsInterval: false,
   });
   const [fuelDraft, setFuelDraft] = useState<FuelDraft>({
     date: todayIsoDate(),
@@ -600,7 +600,7 @@ export function ScanReceiptDialog({
                         Counts as periodic service
                       </span>
                       <span className="block text-muted-foreground">
-                        Resets next service schedule. Uncheck for top-ups, tyres, bulbs, washes, or minor repairs.
+                        Check only for scheduled periodic services. Leave unchecked for top-ups, tyres, bulbs, washes, or minor repairs.
                       </span>
                     </span>
                   </label>
