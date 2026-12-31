@@ -537,16 +537,15 @@ export function AddMaintenanceDialog({
       const result = await parseReceiptEntry("service", prepared);
       setBillFile(prepared);
       const f = result.fields;
-      setForm((prev) => ({
-        title: f.title ?? prev.title,
-        odometerKm: f.odometerKm != null ? String(f.odometerKm) : prev.odometerKm,
-        amount: f.amount != null ? String(f.amount) : prev.amount,
-        workshop: f.workshop ?? prev.workshop,
-        items: f.items.length > 0 ? f.items.join(", ") : prev.items,
-      }));
+      setForm({
+        title: f.title ?? "",
+        odometerKm: f.odometerKm != null ? String(f.odometerKm) : "",
+        amount: f.amount != null ? String(f.amount) : "",
+        workshop: f.workshop ?? "",
+        items: f.items.join(", "),
+      });
       setResetsInterval(f.isPeriodicService === true);
-      const parsedDate = parseIsoDateToLocalDate(f.date);
-      if (parsedDate) setSelectedDate(parsedDate);
+      setSelectedDate(parseIsoDateToLocalDate(f.date));
       setAutoFillInfo(buildAutoFillSummary(result));
     } catch (err) {
       setScanError(err instanceof Error ? err.message : "Could not scan service bill.");
@@ -1044,11 +1043,10 @@ export function AddDocumentDialog({
       setFile(prepared);
       setForm((prev) => ({
         ...prev,
-        label: f.label ?? prev.label,
-        notes: f.notes ?? prev.notes,
+        label: f.label ?? "",
+        notes: f.notes ?? "",
       }));
-      const parsedDate = parseIsoDateToLocalDate(f.expiryDate);
-      if (parsedDate) setSelectedDate(parsedDate);
+      setSelectedDate(parseIsoDateToLocalDate(f.expiryDate));
       setAutoFillInfo(buildAutoFillSummary(result));
     } catch (err) {
       setScanError(err instanceof Error ? err.message : "Could not scan document.");

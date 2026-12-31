@@ -217,7 +217,7 @@ export function ServicesTab({
       if (!modalOpen) {
         setEditing(null);
         setTitle("");
-        setDate(todayIsoDate());
+        setDate("");
         setOdometerKm("");
         setAmount("");
         setWorkshop("");
@@ -230,30 +230,23 @@ export function ServicesTab({
       const parsed = await parseReceiptEntry("service", asset);
       const filled: string[] = [];
 
-      if (parsed.fields.title) {
-        setTitle(parsed.fields.title);
-        filled.push("title");
-      }
-      if (parsed.fields.date) {
-        setDate(parsed.fields.date);
-        filled.push("date");
-      }
-      if (parsed.fields.odometerKm !== null) {
-        setOdometerKm(String(parsed.fields.odometerKm));
-        filled.push("odometer");
-      }
-      if (parsed.fields.amount !== null) {
-        setAmount(String(parsed.fields.amount));
-        filled.push("amount");
-      }
-      if (parsed.fields.workshop) {
-        setWorkshop(parsed.fields.workshop);
-        filled.push("workshop");
-      }
-      if (parsed.fields.items.length > 0) {
-        setItems(parsed.fields.items.join(", "));
-        filled.push("items");
-      }
+      setTitle(parsed.fields.title ?? "");
+      if (parsed.fields.title) filled.push("title");
+
+      setDate(parsed.fields.date ?? "");
+      if (parsed.fields.date) filled.push("date");
+
+      setOdometerKm(parsed.fields.odometerKm !== null ? String(parsed.fields.odometerKm) : "");
+      if (parsed.fields.odometerKm !== null) filled.push("odometer");
+
+      setAmount(parsed.fields.amount !== null ? String(parsed.fields.amount) : "");
+      if (parsed.fields.amount !== null) filled.push("amount");
+
+      setWorkshop(parsed.fields.workshop ?? "");
+      if (parsed.fields.workshop) filled.push("workshop");
+
+      setItems(parsed.fields.items.join(", "));
+      if (parsed.fields.items.length > 0) filled.push("items");
       const periodic = parsed.fields.isPeriodicService === true;
       setServiceKind(periodic ? "periodic" : "misc");
       if (parsed.fields.isPeriodicService != null) {

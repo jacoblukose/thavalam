@@ -165,7 +165,7 @@ export function DocumentsTab({
         setEditing(null);
         setDocType(targetType);
         setLabel("");
-        setExpiryDate(todayIsoDate());
+        setExpiryDate("");
         setNotes("");
         setRemoveExistingFile(false);
         setModalOpen(true);
@@ -185,18 +185,14 @@ export function DocumentsTab({
       const parsed = await parseReceiptEntry(category, asset);
       const filled: string[] = [];
 
-      if (parsed.fields.label) {
-        setLabel(parsed.fields.label);
-        filled.push("label");
-      }
-      if (parsed.fields.expiryDate) {
-        setExpiryDate(parsed.fields.expiryDate);
-        filled.push("expiry date");
-      }
-      if (parsed.fields.notes) {
-        setNotes(parsed.fields.notes);
-        filled.push("notes");
-      }
+      setLabel(parsed.fields.label ?? "");
+      if (parsed.fields.label) filled.push("label");
+
+      setExpiryDate(parsed.fields.expiryDate ?? "");
+      if (parsed.fields.expiryDate) filled.push("expiry date");
+
+      setNotes(parsed.fields.notes ?? "");
+      if (parsed.fields.notes) filled.push("notes");
 
       triggerSuccessHaptic();
       setAutoFillInfo({ fields: filled, warnings: parsed.warnings });

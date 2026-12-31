@@ -142,10 +142,10 @@ export function FuelTab({
       // Open modal immediately so user sees live progress while parsing.
       if (!modalOpen) {
         setEditing(null);
-        setDate(todayIsoDate());
+        setDate("");
         setAmount("");
         setCost("");
-        setOdoKm(String(vehicle.odoKm || ""));
+        setOdoKm("");
         setFullTank(true);
         setStation("");
         setNotes("");
@@ -156,34 +156,26 @@ export function FuelTab({
       const parsed = await parseReceiptEntry("fuel", asset);
       const filled: string[] = [];
 
-      if (parsed.fields.date) {
-        setDate(parsed.fields.date);
-        filled.push("date");
-      }
-      if (parsed.fields.amount) {
-        setAmount(parsed.fields.amount);
-        filled.push("quantity");
-      }
-      if (parsed.fields.cost !== null) {
-        setCost(String(parsed.fields.cost / 100));
-        filled.push("cost");
-      }
-      if (parsed.fields.odoKm !== null) {
-        setOdoKm(String(parsed.fields.odoKm));
-        filled.push("odometer");
-      }
-      if (parsed.fields.fullTank !== null) {
-        setFullTank(parsed.fields.fullTank);
-        filled.push("full tank");
-      }
-      if (parsed.fields.station) {
-        setStation(parsed.fields.station);
-        filled.push("station");
-      }
-      if (parsed.fields.notes) {
-        setNotes(parsed.fields.notes);
-        filled.push("notes");
-      }
+      setDate(parsed.fields.date ?? "");
+      if (parsed.fields.date) filled.push("date");
+
+      setAmount(parsed.fields.amount ?? "");
+      if (parsed.fields.amount) filled.push("quantity");
+
+      setCost(parsed.fields.cost !== null ? String(parsed.fields.cost / 100) : "");
+      if (parsed.fields.cost !== null) filled.push("cost");
+
+      setOdoKm(parsed.fields.odoKm !== null ? String(parsed.fields.odoKm) : "");
+      if (parsed.fields.odoKm !== null) filled.push("odometer");
+
+      setFullTank(parsed.fields.fullTank ?? true);
+      if (parsed.fields.fullTank !== null) filled.push("full tank");
+
+      setStation(parsed.fields.station ?? "");
+      if (parsed.fields.station) filled.push("station");
+
+      setNotes(parsed.fields.notes ?? "");
+      if (parsed.fields.notes) filled.push("notes");
 
       triggerSuccessHaptic();
       setAutoFillInfo({
