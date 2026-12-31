@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Generates draft voiceover audio per scene using macOS `say` (Indian-English Rishi).
-# Override voice with: VOICE="Samantha" RATE=172 bash scripts/generate-voiceover.sh
-VOICE="${VOICE:-Rishi}"
-RATE="${RATE:-170}"
+# Generates upbeat, energetic story voiceover per scene using macOS `say`.
+# Default: Samantha (bright, energetic female voice). Try VOICE="Karen" or VOICE="Moira".
+# For final studio Indian-English female voice, export via Azure AI Speech (`en-IN-NeerjaNeural`)
+# or ElevenLabs and drop over scene-01.m4a .. scene-06.m4a.
+VOICE="${VOICE:-Samantha}"
+RATE="${RATE:-192}"
 OUT_DIR="$(cd "$(dirname "$0")/.." && pwd)/public/audio"
 mkdir -p "$OUT_DIR"
 
@@ -19,11 +21,11 @@ make_line() {
   echo "Generated $m4a"
 }
 
-make_line "scene-01" "Most workshops lose half their repeat customers the moment a car drives out the gate. Thermal bills fade, reminders get ignored, and WhatsApp chats get buried."
-make_line "scene-02" "With Pocket Garage, your desk enters the number plate, attaches the invoice, and generates a clean, branded bill card in twenty seconds, even for walk-in customers with no app account."
-make_line "scene-03" "Send the share-safe summary straight on WhatsApp. Your shop name stays front and center, while private contact details stay off the image."
-make_line "scene-04" "To unlock the full PDF, warranty, and service alerts, the owner signs in and verifies their plate with a one-time link or invoice number, stopping strangers from hijacking forwarded screenshots."
-make_line "scene-05" "The instant they claim it, your shop wins repeat revenue. Next-visit reminders point back to your bays, a Google review triggers at peak trust, and your verified stamp lives on the car even when it is sold."
-make_line "scene-06" "And to fill empty bays, reach matching unknown cars anonymously with zero personal data shared, or sync closed repair orders straight from your Honda or Toyota DMS. Pocket Garage. Verified service history that brings cars back."
+make_line "scene-01" "Saturday morning! Rohan pulls his Hyundai Creta into Arjun's garage for its forty thousand K service. Normally? Arjun hands over a faded paper slip, says see you next time, and honestly, Rohan loses it by Monday!"
+make_line "scene-02" "Now watch what happens with Pocket Garage! Arjun finishes the oil and brakes, types Rohan's plate, attaches the invoice, and adds one quick note: check rear tyres at forty eight thousand K! Boom! Twenty seconds, done!"
+make_line "scene-03" "One tap, and Rohan gets a crisp, gorgeous Pocket Garage bill card right on WhatsApp, with Arjun's garage stamped right at the top! Zero login needed to view it, and zero private details leaked if Rohan shares it!"
+make_line "scene-04" "Later that evening, Rohan taps the private link to grab his full PDF. He signs in, types his plate, and verifies with his invoice number, so nobody else can claim it! Just like that, his Creta is registered, verified, and tracked!"
+make_line "scene-05" "Fast forward six months! Rohan's Creta hits forty eight thousand K, and Pocket Garage reminds him: time to recheck those rear tyres at TorqueWorks! Rohan taps Book Again, drops a five star Google review, and Arjun wins a repeat customer at zero ad spend!"
+make_line "scene-06" "Got empty bays on a quiet Thursday? Arjun pings matching local cars anonymously, with zero personal data shared! And Honda or Toyota dealers can sync straight from their D M S! Pocket Garage! Every service story brings cars back!"
 
-echo "All draft voiceover scenes ready in $OUT_DIR"
+echo "All energetic story voiceover scenes ready in $OUT_DIR"

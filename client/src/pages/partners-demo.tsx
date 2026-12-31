@@ -2903,7 +2903,7 @@ function PartnersDemoContent() {
         <DialogContent className="max-w-4xl bg-[#FAF7F2] border-[#E4DDD0]">
           <DialogHeader>
             <DialogTitle className="rg-title text-[17px] text-[#473C33]">
-              Pocket Garage — Partner &amp; OEM Pitch Video (77s)
+              Pocket Garage — Rohan &amp; Arjun Story Video (84s)
             </DialogTitle>
             <DialogDescription className="text-[12px] text-[#695C50]">
               Narrated animated walkthrough covering walk-in bill cards, plate verification, repeat ROI, anonymous reach, and OEM DMS sync.
