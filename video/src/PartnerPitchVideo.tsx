@@ -31,13 +31,13 @@ export const SCENES: SceneSpec[] = [
     id: "scene-01",
     chapter: "PART 1 · REPEAT CUSTOMERS",
     audioFile: "audio/scene-01.mp3",
-    durationInFrames: 615,
+    durationInFrames: 790,
     kicker: "SATURDAY MORNING · TORQUEWORKS",
-    headline: "Meet Rohan & his Creta.",
+    headline: "Meet Arjun & his customer Rohan.",
     subline:
-      "Normally, Arjun hands over a faded paper slip for the 40k service — and Rohan loses it by Monday.",
+      "Arjun owns TorqueWorks Garage. Rohan brings his Creta for a 40k service — normally ending with a faded slip lost by Monday.",
     illustration: "illustrations/hero-garage.jpg",
-    chips: ["40,000 km Service", "Faded paper slip", "Lost by Monday"],
+    chips: ["Arjun · Garage Owner", "Rohan · Creta Owner", "40,000 km Service"],
   },
   {
     id: "scene-02",

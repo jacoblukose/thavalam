@@ -2903,7 +2903,7 @@ function PartnersDemoContent() {
         <DialogContent className="max-w-4xl bg-[#FAF7F2] border-[#E4DDD0]">
           <DialogHeader>
             <DialogTitle className="rg-title text-[17px] text-[#473C33]">
-              Pocket Garage — Repeat Customers &amp; New Reach Story (3m 20s)
+              Pocket Garage — Repeat Customers &amp; New Reach Story (3m 26s)
             </DialogTitle>
             <DialogDescription className="text-[12px] text-[#695C50]">
               Part 1: Rohan &amp; Arjun (repeat customer loop). Part 2: Reaching unknown customers anonymously + Honda / Toyota DMS sync.

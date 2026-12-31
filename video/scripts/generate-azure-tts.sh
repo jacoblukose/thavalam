@@ -53,7 +53,7 @@ EOF
   echo "Generated $out ($VOICE · $style)"
 }
 
-synth "scene-01" "Picture a busy Saturday morning! Rohan rolls his Hyundai Creta into Arjun's garage for its forty thousand kilometre service. Normally? Arjun hands over a faded paper slip, waves goodbye, and by Monday, Rohan has already lost the bill — and forgotten when to come back!" "excited"
+synth "scene-01" "Picture a busy Saturday morning! Meet Arjun — he owns TorqueWorks, a neighborhood multi-brand garage. Today, his customer Rohan rolls in with his Hyundai Creta for its forty thousand kilometre service. Normally? Arjun hands over a faded paper slip, waves goodbye, and by Monday, Rohan has already lost the bill — and forgotten when to come back!" "excited"
 synth "scene-02" "Now watch how Arjun runs that exact same checkout with Pocket Garage! He finishes the oil change and front brakes, types Rohan's plate — K A zero five, A B seven seven eight eight — attaches the invoice, and adds one smart note: rear tyres at forty percent, recheck at forty eight thousand K! Twenty seconds flat!" "cheerful"
 synth "scene-03" "One tap, and Rohan gets a crisp, gorgeous Pocket Garage bill card right on WhatsApp — with TorqueWorks stamped proudly at the top! Rohan doesn't even need an app account to view it, and zero private phone numbers or addresses appear if he forwards it to friends!" "cheerful"
 synth "scene-04" "That evening, Rohan taps the private link to grab his full itemized PDF and warranty notes. He signs in, types his plate, and confirms with his invoice number — so nobody else can ever hijack a forwarded screenshot! Boom! His Creta is registered, verified, and tracked forever!" "excited"
