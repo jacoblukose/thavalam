@@ -179,6 +179,23 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Public anonymous aggregate stats (cached 60s, no PII)
+  let publicStatsCache: { data: { users: number; vehicles: number; entries: number }; expiresAt: number } | null = null;
+  app.get("/api/stats", async (_req, res) => {
+    try {
+      const now = Date.now();
+      if (!publicStatsCache || publicStatsCache.expiresAt <= now) {
+        const data = await storage.getPublicStats();
+        publicStatsCache = { data, expiresAt: now + 60_000 };
+      }
+      res.set("Cache-Control", "public, max-age=60");
+      res.json(publicStatsCache.data);
+    } catch (err) {
+      console.error("Error fetching public stats:", err instanceof Error ? err.message : "unknown error");
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
   // All vehicle routes require auth
   app.use("/api/vehicles", requireAuth as RequestHandler);
 

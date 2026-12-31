@@ -14,6 +14,18 @@ export type AuthUser = {
   timezone: string;
 };
 
+export interface PublicStats {
+  users: number;
+  vehicles: number;
+  entries: number;
+}
+
+export async function fetchPublicStats(): Promise<PublicStats> {
+  const res = await fetch(`${API_BASE}/stats`);
+  if (!res.ok) throw new Error("Failed to fetch stats");
+  return res.json();
+}
+
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   const res = await fetch(`${API_BASE}/auth/me`);
   if (res.status === 401) return null;

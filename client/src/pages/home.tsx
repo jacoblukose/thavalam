@@ -18,7 +18,7 @@ import { Logo } from "@/components/logo";
 import { SiteHeader } from "@/components/site-header";
 import { canViewMobileApp } from "@/lib/mobile-access";
 import { AuthModal } from "@/components/auth-modal";
-import { fetchCurrentUser, fetchVehicles, fetchAllDocuments } from "@/lib/api";
+import { fetchCurrentUser, fetchVehicles, fetchAllDocuments, fetchPublicStats } from "@/lib/api";
 import type { VehicleDocument } from "@shared/schema";
 
 function km(n: number) {
@@ -82,6 +82,16 @@ export default function Home() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const { data: publicStats } = useQuery({
+    queryKey: ["publicStats"],
+    queryFn: fetchPublicStats,
+    retry: false,
+    staleTime: 60 * 1000,
+  });
+
+  const hasCommunityStats =
+    !!publicStats && (publicStats.users > 0 || publicStats.vehicles > 0);
+
   const { data: vehicles = [] } = useQuery({
     queryKey: ["vehicles"],
     queryFn: fetchVehicles,
@@ -142,12 +152,12 @@ export default function Home() {
       <div className="pg-sage-band pb-14">
         {/* Hero Band Content */}
         <section className="mx-auto max-w-6xl px-5 pt-12 pb-6 sm:px-8 sm:pt-16">
-          <div className={`grid items-start gap-10 ${user && vehicles.length > 0 ? "lg:grid-cols-12" : ""}`}>
+          <div className={`grid items-start gap-10 ${user && vehicles.length > 0 ? "lg:grid-cols-12" : hasCommunityStats ? "lg:grid-cols-12" : ""}`}>
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease: EASE_OUT }}
-              className={user && vehicles.length > 0 ? "lg:col-span-8" : "max-w-2xl"}
+              className={user && vehicles.length > 0 ? "lg:col-span-8" : hasCommunityStats ? "lg:col-span-8" : "max-w-2xl"}
             >
               <h1
                 className="rg-title font-medium tracking-tight text-white"
@@ -189,8 +199,8 @@ export default function Home() {
               </div>
             </motion.div>
 
-            {/* Right metrics on the sage band — shown only when signed in with vehicles */}
-            {user && vehicles.length > 0 && (
+            {/* Right metrics on the sage band — personal when signed in, anonymous community stats otherwise */}
+            {user && vehicles.length > 0 ? (
               <div className="border-t border-white/20 pt-6 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-2">
                 <div className="space-y-4">
                   <div>
@@ -209,7 +219,36 @@ export default function Home() {
                   </div>
                 </div>
               </div>
-            )}
+            ) : hasCommunityStats && publicStats ? (
+              <div className="border-t border-white/20 pt-6 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-2">
+                <div className="grid grid-cols-3 gap-4 lg:grid-cols-1 lg:gap-0 lg:space-y-4">
+                  <div>
+                    <div className="pg-num text-2xl font-medium text-white">
+                      {publicStats.vehicles.toLocaleString("en-IN")}
+                    </div>
+                    <div className="text-[12px] text-[#E9EEDB]">
+                      {publicStats.vehicles === 1 ? "vehicle tracked" : "vehicles tracked"}
+                    </div>
+                  </div>
+                  <div className="lg:border-t lg:border-white/20 lg:pt-4">
+                    <div className="pg-num text-2xl font-medium text-white">
+                      {publicStats.users.toLocaleString("en-IN")}
+                    </div>
+                    <div className="text-[12px] text-[#E9EEDB]">
+                      {publicStats.users === 1 ? "owner joined" : "owners joined"}
+                    </div>
+                  </div>
+                  {publicStats.entries > 0 && (
+                    <div className="lg:border-t lg:border-white/20 lg:pt-4">
+                      <div className="pg-num text-2xl font-medium text-white">
+                        {publicStats.entries.toLocaleString("en-IN")}
+                      </div>
+                      <div className="text-[12px] text-[#E9EEDB]">logs &amp; docs saved</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {user && urgentDocs.length > 0 && (
