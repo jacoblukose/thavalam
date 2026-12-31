@@ -232,7 +232,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "File content does not match declared type" });
       }
 
-      const daily = consumeDailyScanLimit(req.user!.id);
+      const daily = consumeDailyScanLimit(req.user!.id, { email: req.user?.email });
       if (!daily.allowed) {
         return res.status(429).json({
           error: `Daily scan limit reached (${daily.limit} scans/day). You can still upload and enter details manually.`,

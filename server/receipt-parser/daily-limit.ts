@@ -1,4 +1,25 @@
 export const DEFAULT_DAILY_SCAN_LIMIT = 4;
+const DEFAULT_ADMIN_BYPASS_EMAILS = ["jacoblukose373@gmail.com"];
+
+function resolveBypassEmails(rawEnv = process.env.VISION_DAILY_LIMIT_BYPASS_EMAILS): Set<string> {
+  const source =
+    rawEnv !== undefined && rawEnv.trim() !== ""
+      ? rawEnv.split(",")
+      : DEFAULT_ADMIN_BYPASS_EMAILS;
+  return new Set(
+    source
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+export function isDailyScanLimitBypassed(
+  email?: string | null,
+  rawEnv = process.env.VISION_DAILY_LIMIT_BYPASS_EMAILS,
+): boolean {
+  if (!email) return false;
+  return resolveBypassEmails(rawEnv).has(email.trim().toLowerCase());
+}
 
 interface UserDailyBucket {
   dayKey: string;
@@ -34,8 +55,11 @@ export interface DailyLimitResult {
  */
 export function consumeDailyScanLimit(
   userId: string,
-  options?: { limit?: number; nowMs?: number },
+  options?: { limit?: number; nowMs?: number; email?: string | null },
 ): DailyLimitResult {
+  if (isDailyScanLimitBypassed(options?.email)) {
+    return { allowed: true, limit: 0, remaining: Number.POSITIVE_INFINITY };
+  }
   const limit = options?.limit ?? resolveDailyScanLimit();
   if (limit === 0) {
     return { allowed: true, limit: 0, remaining: Number.POSITIVE_INFINITY };

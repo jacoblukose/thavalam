@@ -581,5 +581,18 @@ describe("receipt-parser", () => {
 
     // Limit 0 disables cap
     expect(consumeDailyScanLimit("user-a", { limit: 0, nowMs: day2 }).allowed).toBe(true);
+
+    // Super-admin email bypasses cap regardless of count (case-insensitive)
+    for (let i = 0; i < 6; i++) {
+      expect(
+        consumeDailyScanLimit("admin-user", {
+          limit: 2,
+          nowMs: day2,
+          email: "  JacobLukose373@Gmail.com ",
+        }).allowed,
+      ).toBe(true);
+    }
+    expect(consumeDailyScanLimit("user-a", { limit: 2, nowMs: day2, email: "other@example.com" }).allowed).toBe(true);
+    expect(consumeDailyScanLimit("user-a", { limit: 2, nowMs: day2, email: "other@example.com" }).allowed).toBe(false);
   });
 });
