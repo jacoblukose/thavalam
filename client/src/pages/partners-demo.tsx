@@ -20,18 +20,27 @@ import {
   Droplets,
   FileText,
   Gauge,
+  KeyRound,
   Link2,
+  Lock,
+  LogIn,
+  Megaphone,
+  Play,
   Plus,
   QrCode,
+  Repeat,
   RotateCcw,
   ScanLine,
   Search,
   Send,
+  Share2,
   ShieldCheck,
   Sparkles,
+  Star,
   Store,
   Upload,
   UserCheck,
+  Users,
   Wrench,
   X,
   XCircle,
@@ -63,21 +72,28 @@ import {
   buildVehiclePassMatrix,
   createInitialDemoState,
   formatInr,
+  generateClaimToken,
   generateInvoiceNumber,
   loadDemoState,
+  normalizePlate,
   saveDemoState,
   type BillPreset,
   type DemoBillAttachment,
   type DemoProvider,
   type DemoServiceRecord,
+  type DemoSharedBill,
   type DemoState,
   type DemoVehicle,
   type ProviderCategory,
 } from "@/lib/partner-demo-data";
+import { ShareBillDialog } from "@/components/partners/share-bill-dialog";
+import { PARTNER_TOUR_STEPS, PartnerTourBanner } from "@/components/partners/partner-tour";
+import { PartnerExplainerReel } from "@/components/partners/partner-explainer-reel";
+import type { ShareBillCardInput } from "@/lib/share-bill-card";
 
 type ViewMode = "split" | "partner" | "customer";
-type PartnerTab = "upload" | "register" | "api" | "sent";
-type CustomerTab = "services" | "pass";
+type PartnerTab = "upload" | "reach" | "register" | "api" | "sent";
+type CustomerTab = "services" | "claim" | "pass";
 
 function CategoryIcon({ category, className = "size-4" }: { category: ProviderCategory | "general"; className?: string }) {
   switch (category) {
@@ -146,6 +162,9 @@ function PartnersDemoContent() {
   const [viewMode, setViewMode] = useState<ViewMode>("split");
   const [partnerTab, setPartnerTab] = useState<PartnerTab>("upload");
   const [customerTab, setCustomerTab] = useState<CustomerTab>("services");
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const [videoOpen, setVideoOpen] = useState(false);
 
   const [activeProviderId, setActiveProviderId] = useState<string>(state.providers[0]?.id ?? "prov-honda-apex");
   const [customerVehicleId, setCustomerVehicleId] = useState<string>(state.vehicles[0]?.id ?? "veh-city");
@@ -154,6 +173,19 @@ function PartnersDemoContent() {
   const [lookupQuery, setLookupQuery] = useState<string>("PG-4829");
   const [matchedVehicleId, setMatchedVehicleId] = useState<string>("veh-city");
   const [scanAnimating, setScanAnimating] = useState(false);
+  const [walkInMode, setWalkInMode] = useState(false);
+  const [walkInPlate, setWalkInPlate] = useState("KA 05 AB 7788");
+  const [walkInModel, setWalkInModel] = useState("Hyundai Creta SX");
+
+  // Shareable Bill Card dialog & Customer Claim state
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [shareCardInput, setShareCardInput] = useState<ShareBillCardInput | null>(null);
+  const [shareCardClaimed, setShareCardClaimed] = useState(false);
+  const [activeClaimBillId, setActiveClaimBillId] = useState<string | null>(null);
+  const [claimSignedIn, setClaimSignedIn] = useState(false);
+  const [claimPlateInput, setClaimPlateInput] = useState("");
+  const [claimVerifyInput, setClaimVerifyInput] = useState("");
+  const [claimError, setClaimError] = useState<string | null>(null);
 
   // Bill form state
   const initialPreset = BILL_PRESETS[0];
@@ -163,7 +195,18 @@ function PartnersDemoContent() {
   const [billDate, setBillDate] = useState("2026-12-30");
   const [billItemsText, setBillItemsText] = useState(initialPreset.items.join("\n"));
   const [billNotes, setBillNotes] = useState(initialPreset.notes);
+  const [billNextVisitHook, setBillNextVisitHook] = useState(
+    "40,000 km service due in 6 mo · Book at Apex Honda",
+  );
   const [billResetsInterval, setBillResetsInterval] = useState(initialPreset.resetsInterval);
+  const [shareCardNextHook, setShareCardNextHook] = useState<string | undefined>(undefined);
+  const [lastClaimWin, setLastClaimWin] = useState<{
+    workshop: string;
+    regNumber: string;
+    vehicleModel: string;
+    hook: string;
+    amount: number;
+  } | null>(null);
   const [uploadedFile, setUploadedFile] = useState<{ name: string; mimeType: string; objectUrl: string } | null>(null);
   const [autoFilling, setAutoFilling] = useState(false);
   const [dmsSyncing, setDmsSyncing] = useState(false);
@@ -175,6 +218,50 @@ function PartnersDemoContent() {
   const [regCity, setRegCity] = useState("Bengaluru");
   const [regEmail, setRegEmail] = useState("");
   const [regGst, setRegGst] = useState("");
+
+  // Reach New (Unknown Customer Discovery) state
+  type CampaignType = "idle_bay" | "service_due" | "inspection_camp" | "group_unlock";
+  interface DemoCampaign {
+    id: string;
+    type: CampaignType;
+    typeLabel: string;
+    providerId: string;
+    workshop: string;
+    title: string;
+    perk: string;
+    segmentLabel: string;
+    targetMake: "all" | "honda" | "toyota";
+    matchedCount: number;
+    estTicket: number;
+    spotsLeft: number;
+    claimedByCustomer: boolean;
+    dismissedByCustomer: boolean;
+    createdAt: string;
+  }
+  const [campType, setCampType] = useState<CampaignType>("idle_bay");
+  const [campMake, setCampMake] = useState<"all" | "honda" | "toyota">("all");
+  const [campArea, setCampArea] = useState("Indiranagar · 5 km");
+  const [campTitle, setCampTitle] = useState("2 Empty Bays Thu 11am–3pm · 25% Off");
+  const [campPerk, setCampPerk] = useState("Free 15-point brake & fluid inspection included");
+  const [campaigns, setCampaigns] = useState<DemoCampaign[]>([
+    {
+      id: "camp-seed-1",
+      type: "service_due",
+      typeLabel: "Service-Due Match",
+      providerId: "prov-torqueworks",
+      workshop: "TorqueWorks FNG Garage",
+      title: "₹750 off 30k Periodic Service",
+      perk: "Verified parts + free pickup within 4 km",
+      segmentLabel: "Cars due within 2,000 km · Koramangala",
+      targetMake: "all",
+      matchedCount: 18,
+      estTicket: 5800,
+      spotsLeft: 5,
+      claimedByCustomer: false,
+      dismissedByCustomer: false,
+      createdAt: "2026-12-31T09:00:00.000Z",
+    },
+  ]);
 
   // Customer UI state
   const [showNotifs, setShowNotifs] = useState(false);
@@ -217,6 +304,10 @@ function PartnersDemoContent() {
   );
 
   const unreadNotifs = state.notifications.filter((n) => !n.read).length;
+  const unclaimedBills = useMemo(
+    () => state.sharedBills.filter((b) => b.claimStatus === "unclaimed"),
+    [state.sharedBills],
+  );
 
   const sentByPartner = useMemo(
     () =>
@@ -225,6 +316,148 @@ function PartnersDemoContent() {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [state.records],
   );
+
+  const partnerStats = useMemo(() => {
+    const acceptedPartnerRecords = state.records.filter(
+      (r) => r.source !== "user" && r.status === "accepted",
+    );
+    const connectedCars = new Set(acceptedPartnerRecords.map((r) => r.vehicleId)).size;
+    const armedFollowUps = acceptedPartnerRecords.filter((r) => Boolean(r.nextVisitHook));
+    const estRepeatValue = armedFollowUps.reduce(
+      (sum, r) => sum + Math.round(r.amount * 0.85),
+      0,
+    );
+    const cardsSent = state.sharedBills.length;
+    const cardsClaimed = state.sharedBills.filter((b) => b.claimStatus === "claimed").length;
+    const newLeadsClaimed = campaigns.filter((c) => c.claimedByCustomer).length;
+    const newLeadValue = campaigns
+      .filter((c) => c.claimedByCustomer)
+      .reduce((sum, c) => sum + c.estTicket, 0);
+    return {
+      connectedCars,
+      armedFollowUps,
+      estRepeatValue: estRepeatValue + newLeadValue,
+      cardsSent,
+      cardsClaimed,
+      newLeadsClaimed,
+    };
+  }, [state.records, state.sharedBills, campaigns]);
+
+  const CAMPAIGN_OPTIONS: {
+    id: CampaignType;
+    label: string;
+    shortDesc: string;
+    defaultTitle: string;
+    defaultPerk: string;
+    estTicket: number;
+    baseReach: number;
+  }[] = [
+    {
+      id: "idle_bay",
+      label: "Idle-Bay Flash Drop",
+      shortDesc: "Fill dead Tue–Thu bays with cars actually due this week",
+      defaultTitle: "2 Empty Bays Thu 11am–3pm · 25% Off",
+      defaultPerk: "Free 15-point brake & fluid inspection included",
+      estTicket: 4200,
+      baseReach: 14,
+    },
+    {
+      id: "service_due",
+      label: "Service-Due Match",
+      shortDesc: "Show offer only when an unknown car hits service km/date",
+      defaultTitle: "₹750 Off Your Next Periodic Service",
+      defaultPerk: "Itemized verified bill + 6-mo follow-up reminder",
+      estTicket: 6500,
+      baseReach: 22,
+    },
+    {
+      id: "inspection_camp",
+      label: "Free Inspection Camp",
+      shortDesc: "OEM or specialist FNG diagnostic camp (converts to repairs)",
+      defaultTitle: "Free Monsoon Brake & AC Checkup",
+      defaultPerk: "Written health report sent straight to your garage",
+      estTicket: 5200,
+      baseReach: 31,
+    },
+    {
+      id: "group_unlock",
+      label: "Apartment / Club Drop",
+      shortDesc: "Unlocks discounted rate once 10 cars in an area join",
+      defaultTitle: "Weekend Wash & Sealant Pop-Up (₹499)",
+      defaultPerk: "Unlocks once 10 neighbours in your society join",
+      estTicket: 2800,
+      baseReach: 45,
+    },
+  ];
+
+  const selectedCampOption =
+    CAMPAIGN_OPTIONS.find((o) => o.id === campType) ?? CAMPAIGN_OPTIONS[0];
+  const estimatedAnonymousReach =
+    selectedCampOption.baseReach - (campMake === "all" ? 0 : 9);
+
+  function handleLaunchCampaign() {
+    const segMake =
+      campMake === "honda"
+        ? "Honda owners"
+        : campMake === "toyota"
+          ? "Toyota owners"
+          : "All matching cars";
+    const nextCamp: DemoCampaign = {
+      id: `camp-${Date.now()}`,
+      type: campType,
+      typeLabel: selectedCampOption.label,
+      providerId: activeProvider.id,
+      workshop: activeProvider.name,
+      title: campTitle.trim() || selectedCampOption.defaultTitle,
+      perk: campPerk.trim() || selectedCampOption.defaultPerk,
+      segmentLabel: `${segMake} · ${campArea} (0 PII shared)`,
+      targetMake: campMake,
+      matchedCount: estimatedAnonymousReach,
+      estTicket: selectedCampOption.estTicket,
+      spotsLeft: campType === "group_unlock" ? 10 : 4,
+      claimedByCustomer: false,
+      dismissedByCustomer: false,
+      createdAt: new Date().toISOString(),
+    };
+    setCampaigns((prev) => [nextCamp, ...prev]);
+    setCustomerTab("services");
+    toast({
+      title: `Sent anonymously to ${nextCamp.matchedCount} owners`,
+      description: "Zero names, phones, or plates exposed — check the Customer Side perk banner.",
+    });
+  }
+
+  function handleClaimCampaignSpot(campId: string) {
+    const camp = campaigns.find((c) => c.id === campId);
+    if (!camp) return;
+    setCampaigns((prev) =>
+      prev.map((c) =>
+        c.id === campId
+          ? { ...c, claimedByCustomer: true, spotsLeft: Math.max(0, c.spotsLeft - 1) }
+          : c,
+      ),
+    );
+    toast({
+      title: `Spot booked with ${camp.workshop} (demo)`,
+      description: `First time your plate is shared — only because YOU opted in. Partner ROI updated (+${formatInr(camp.estTicket)}).`,
+    });
+  }
+
+  function handleDismissCampaign(campId: string) {
+    setCampaigns((prev) =>
+      prev.map((c) => (c.id === campId ? { ...c, dismissedByCustomer: true } : c)),
+    );
+  }
+
+  const customerVisibleCampaigns = useMemo(() => {
+    const modelLower = customerVehicle.model.toLowerCase();
+    return campaigns.filter((c) => {
+      if (c.dismissedByCustomer) return false;
+      if (c.targetMake === "honda") return modelLower.includes("honda");
+      if (c.targetMake === "toyota") return modelLower.includes("toyota");
+      return true;
+    });
+  }, [campaigns, customerVehicle.model]);
 
   const sampleApiPayload = useMemo(() => {
     const items = billItemsText
@@ -275,9 +508,302 @@ function PartnersDemoContent() {
         v.nickname.toLowerCase().includes(q),
     );
     if (hit) {
+      setWalkInMode(false);
       setMatchedVehicleId(hit.id);
       setBillOdo(String(hit.odoKm + 250));
+    } else if (normalizePlate(query).length >= 6) {
+      setWalkInMode(true);
+      setWalkInPlate(query.toUpperCase());
     }
+  }
+
+  function toShareCardFromSharedBill(bill: DemoSharedBill): ShareBillCardInput {
+    const provider = state.providers.find((p) => p.id === bill.providerId);
+    const verifiedLabel =
+      bill.category === "oem"
+        ? "Verified OEM"
+        : provider?.verified
+          ? "Verified Partner"
+          : "Pocket Garage Bill";
+    return {
+      workshop: bill.workshop,
+      category: bill.category,
+      verifiedLabel,
+      city: bill.city,
+      title: bill.title,
+      date: bill.date,
+      odometerKm: bill.odometerKm,
+      amount: bill.amount,
+      regNumber: bill.regNumber,
+      vehicleModel: bill.vehicleModel,
+      items: bill.items,
+      resetsInterval: bill.resetsInterval,
+      invoiceNumber: bill.invoiceNumber,
+      claimToken: bill.claimToken,
+    };
+  }
+
+  function toShareCardFromRecord(rec: DemoServiceRecord): ShareBillCardInput {
+    const veh = state.vehicles.find((v) => v.id === rec.vehicleId);
+    const provider = getProvider(rec.providerId);
+    const verifiedLabel =
+      rec.source === "oem_api"
+        ? "Verified OEM"
+        : rec.source === "partner_portal"
+          ? "Verified Partner"
+          : "Owner Logged";
+    return {
+      workshop: rec.workshop,
+      category: rec.category,
+      verifiedLabel,
+      city: provider?.city || "Bengaluru",
+      title: rec.title,
+      date: rec.date,
+      odometerKm: rec.odometerKm,
+      amount: rec.amount,
+      regNumber: veh?.regNumber || "KA 03 MN 4829",
+      vehicleModel: veh?.model || "Vehicle",
+      items: rec.items,
+      resetsInterval: rec.resetsInterval,
+      invoiceNumber: rec.attachment?.invoiceNumber || "INV-DEMO",
+    };
+  }
+
+  function openShareCardForBill(bill: DemoSharedBill) {
+    setShareCardInput(toShareCardFromSharedBill(bill));
+    setShareCardClaimed(bill.claimStatus === "claimed");
+    setShareCardNextHook(bill.nextVisitHook);
+    setActiveClaimBillId(bill.id);
+    setShareDialogOpen(true);
+  }
+
+  function openClaimFlowForBill(bill: DemoSharedBill) {
+    setActiveClaimBillId(bill.id);
+    setClaimPlateInput(bill.regNumber);
+    setClaimVerifyInput(bill.claimToken);
+    setClaimError(null);
+    setClaimSignedIn(false);
+    setCustomerTab("claim");
+    if (viewMode === "partner") setViewMode("split");
+  }
+
+  function handleGenerateShareableCard() {
+    const amount = Math.max(0, Number(billAmount) || 0);
+    const odo = Math.max(0, Number(billOdo) || (walkInMode ? 24000 : matchedVehicle.odoKm));
+    const items = billItemsText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const regDisplay = walkInMode
+      ? walkInPlate.trim().toUpperCase() || "KA 05 AB 7788"
+      : matchedVehicle.regNumber;
+    const regKey = normalizePlate(regDisplay);
+    if (regKey.length < 4) {
+      toast({ title: "Enter a valid vehicle number plate", variant: "destructive" });
+      return;
+    }
+
+    const vehicleModel = walkInMode
+      ? walkInModel.trim() || "Customer Vehicle"
+      : matchedVehicle.model;
+    const invoiceNumber = generateInvoiceNumber(activeProvider);
+    const claimToken = generateClaimToken(regKey);
+
+    const newSharedBill: DemoSharedBill = {
+      id: `sb-${Date.now()}`,
+      claimToken,
+      providerId: activeProvider.id,
+      workshop: activeProvider.name,
+      category: activeProvider.category,
+      city: activeProvider.city,
+      vehicleModel,
+      regNumber: regDisplay,
+      regKey,
+      title: billTitle.trim() || "Service Visit",
+      date: billDate,
+      odometerKm: odo,
+      amount,
+      items: items.length > 0 ? items : ["General service & inspection"],
+      resetsInterval: billResetsInterval,
+      invoiceNumber,
+      notes: billNotes.trim() || undefined,
+      nextVisitHook:
+        billNextVisitHook.trim() || `Next checkup recommended · Book at ${activeProvider.name}`,
+      attachmentName: uploadedFile?.name ?? `${activeProvider.name.replace(/\s+/g, "-")}-${billDate}.pdf`,
+      attachmentMimeType: uploadedFile?.mimeType ?? "application/pdf",
+      attachmentObjectUrl: uploadedFile?.objectUrl,
+      claimStatus: "unclaimed",
+      createdAt: new Date().toISOString(),
+    };
+
+    setState((prev) => ({
+      ...prev,
+      sharedBills: [newSharedBill, ...prev.sharedBills],
+    }));
+    openShareCardForBill(newSharedBill);
+    toast({
+      title: "Shareable bill card generated",
+      description: `Send PNG or WhatsApp link for ${regDisplay} — zero app account required to preview.`,
+    });
+  }
+
+  function handleClaimSharedBill(e: React.FormEvent) {
+    e.preventDefault();
+    setClaimError(null);
+
+    if (!claimSignedIn) {
+      setClaimError("Sign in first so we can save this verified bill to your account.");
+      return;
+    }
+
+    const normalizedInput = normalizePlate(claimPlateInput);
+    if (normalizedInput.length < 4) {
+      setClaimError("Enter your vehicle registration number (e.g., KA 05 AB 7788).");
+      return;
+    }
+
+    const bill = state.sharedBills.find(
+      (b) => b.claimStatus === "unclaimed" && b.regKey === normalizedInput && (!activeClaimBillId || b.id === activeClaimBillId),
+    ) ?? state.sharedBills.find(
+      (b) => b.claimStatus === "unclaimed" && b.regKey === normalizedInput,
+    );
+
+    if (!bill) {
+      setClaimError(
+        `No unclaimed bill found for ${normalizedInput}. Check the number plate or generate one from the Partner Side.`,
+      );
+      return;
+    }
+
+    const proof = claimVerifyInput.trim().toUpperCase();
+    const matchesToken = proof === bill.claimToken.toUpperCase();
+    const matchesInvoice = proof === bill.invoiceNumber.toUpperCase();
+    if (!matchesToken && !matchesInvoice) {
+      setClaimError(
+        "Ownership check failed. Enter the private WhatsApp claim token OR exact Invoice # printed on your receipt.",
+      );
+      return;
+    }
+
+    // Match existing vehicle by normalized plate, or auto-register the walk-in vehicle!
+    const existingVeh = state.vehicles.find((v) => normalizePlate(v.regNumber) === bill.regKey);
+    const targetVehicleId = existingVeh ? existingVeh.id : `veh-${Date.now()}`;
+    const shortNick = bill.vehicleModel.split(/\s+/).slice(-2).join(" ");
+
+    const newRecord: DemoServiceRecord = {
+      id: `rec-claim-${Date.now()}`,
+      vehicleId: targetVehicleId,
+      title: bill.title,
+      category: bill.category,
+      date: bill.date,
+      odometerKm: bill.odometerKm,
+      amount: bill.amount,
+      workshop: bill.workshop,
+      providerId: bill.providerId,
+      items: bill.items,
+      resetsInterval: bill.resetsInterval,
+      source: bill.category === "oem" ? "oem_api" : "partner_portal",
+      status: "accepted",
+      autoAdded: false,
+      createdAt: new Date().toISOString(),
+      attachment: {
+        name: bill.attachmentName,
+        mimeType: bill.attachmentMimeType,
+        objectUrl: bill.attachmentObjectUrl,
+        invoiceNumber: bill.invoiceNumber,
+        isUploadedFile: Boolean(bill.attachmentObjectUrl),
+      },
+      notes: bill.notes
+        ? `${bill.notes} · Claimed via verified WhatsApp link`
+        : "Claimed via verified WhatsApp link & vehicle plate match.",
+      nextVisitHook:
+        bill.nextVisitHook || `Next recommended visit · Book at ${bill.workshop}`,
+    };
+
+    const nextVehicles: DemoVehicle[] = existingVeh
+      ? state.vehicles.map((v) =>
+          v.id !== existingVeh.id
+            ? v
+            : {
+                ...v,
+                odoKm: Math.max(v.odoKm, bill.odometerKm),
+                lastServiceKm: bill.resetsInterval ? bill.odometerKm : v.lastServiceKm,
+                lastServiceDate: bill.resetsInterval ? bill.date : v.lastServiceDate,
+                nextServiceKm: bill.resetsInterval ? bill.odometerKm + v.serviceIntervalKm : v.nextServiceKm,
+              },
+        )
+      : [
+          ...state.vehicles,
+          {
+            id: targetVehicleId,
+            ownerName: "Aarav Nair",
+            ownerEmail: "aarav.nair@example.com",
+            nickname: shortNick,
+            model: bill.vehicleModel,
+            year: bill.date.slice(0, 4),
+            regNumber: bill.regNumber,
+            passCode: `PG-${bill.regKey.slice(-4)}`,
+            vinMasked: "VERIFIED•ON•CLAIM",
+            odoKm: bill.odometerKm,
+            lastServiceKm: bill.resetsInterval ? bill.odometerKm : 0,
+            lastServiceDate: bill.resetsInterval ? bill.date : "",
+            serviceIntervalKm: 10000,
+            serviceIntervalMonths: 12,
+            nextServiceKm: bill.odometerKm + 10000,
+            fuelType: "Petrol",
+            linkedProviderIds: [bill.providerId],
+          },
+        ];
+
+    setState((prev) => ({
+      ...prev,
+      vehicles: nextVehicles,
+      records: [newRecord, ...prev.records],
+      sharedBills: prev.sharedBills.map((b) =>
+        b.id === bill.id
+          ? {
+              ...b,
+              claimStatus: "claimed",
+              claimedVehicleId: targetVehicleId,
+              claimedAt: new Date().toISOString(),
+            }
+          : b,
+      ),
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          vehicleId: targetVehicleId,
+          title: `Claimed verified bill from ${bill.workshop}`,
+          message: existingVeh
+            ? `${bill.title} (${formatInr(bill.amount)}) added to ${existingVeh.nickname}.`
+            : `Registered ${bill.vehicleModel} (${bill.regNumber}) and unlocked your full PDF bill!`,
+          createdAt: new Date().toISOString(),
+          read: false,
+          kind: "approved",
+        },
+        ...prev.notifications,
+      ],
+    }));
+
+    setCustomerVehicleId(targetVehicleId);
+    setActiveClaimBillId(null);
+    setClaimVerifyInput("");
+    setHighlightedRecordId(newRecord.id);
+    setLastClaimWin({
+      workshop: bill.workshop,
+      regNumber: bill.regNumber,
+      vehicleModel: bill.vehicleModel,
+      hook: bill.nextVisitHook || `Next recommended visit · Book at ${bill.workshop}`,
+      amount: bill.amount,
+    });
+    setPartnerTab("sent");
+    setCustomerTab("services");
+
+    toast({
+      title: existingVeh ? "Bill claimed into your garage!" : "Vehicle registered & bill unlocked!",
+      description: `${bill.workshop} now has an armed follow-up alert on ${bill.regNumber} for repeat visits.`,
+    });
   }
 
   function simulateQrScan() {
@@ -295,12 +821,32 @@ function PartnersDemoContent() {
     }, 650);
   }
 
+  function defaultHookForCategory(cat: ProviderCategory, shopName: string) {
+    switch (cat) {
+      case "oem":
+        return `Next periodic service in 6 mo · Book at ${shopName}`;
+      case "detailing":
+        return `6-month ceramic top-up & inspection due · Book at ${shopName}`;
+      case "wash":
+        return `Wash pass: 4 of 5 remaining · Next wash at ${shopName}`;
+      case "tyre":
+        return `Alignment & tread check in 5,000 km · Book at ${shopName}`;
+      case "fng":
+      default:
+        return `Brake & fluid recheck in 5,000 km · Book at ${shopName}`;
+    }
+  }
+
   function applyPreset(preset: BillPreset) {
     setBillTitle(preset.title);
     setBillAmount(String(preset.amount));
     setBillOdo(String(matchedVehicle.odoKm + preset.odoDelta));
     setBillItemsText(preset.items.join("\n"));
     setBillNotes(preset.notes);
+    const provider = state.providers.find((p) => p.id === preset.recommendedProviderId);
+    setBillNextVisitHook(
+      defaultHookForCategory(preset.category, provider?.name || activeProvider.name),
+    );
     setBillResetsInterval(preset.resetsInterval);
     setActiveProviderId(preset.recommendedProviderId);
     setUploadedFile(null);
@@ -374,6 +920,9 @@ function PartnersDemoContent() {
       createdAt: new Date().toISOString(),
       attachment,
       notes: billNotes.trim() || undefined,
+      nextVisitHook:
+        billNextVisitHook.trim() ||
+        defaultHookForCategory(activeProvider.category, activeProvider.name),
     };
 
     const newNotification = {
@@ -581,11 +1130,119 @@ function PartnersDemoContent() {
     setMatchedVehicleId(fresh.vehicles[0].id);
     setCustomerVehicleId(fresh.vehicles[0].id);
     setLookupQuery(fresh.vehicles[0].passCode);
+    setWalkInMode(false);
+    setWalkInPlate("KA 05 AB 7788");
+    setWalkInModel("Hyundai Creta SX");
+    setClaimSignedIn(false);
+    setClaimPlateInput("");
+    setClaimVerifyInput("");
+    setClaimError(null);
+    setActiveClaimBillId(null);
     setUploadedFile(null);
     setLastApiResponse(null);
+    setLastClaimWin(null);
+    setShareCardNextHook(undefined);
     setPartnerTab("upload");
     setCustomerTab("services");
+    setTourOpen(false);
+    setTourStep(0);
     toast({ title: "Demo reset", description: "Restored sample OEMs, shops, and vehicles." });
+  }
+
+  function goToTourStep(nextIndex: number) {
+    const clamped = Math.max(0, Math.min(PARTNER_TOUR_STEPS.length - 1, nextIndex));
+    setTourStep(clamped);
+    setViewMode("split");
+
+    const stepId = PARTNER_TOUR_STEPS[clamped].id;
+    switch (stepId) {
+      case "intro":
+        setWalkInMode(false);
+        setPartnerTab("upload");
+        setCustomerTab("services");
+        break;
+      case "share-card":
+        setWalkInMode(true);
+        setWalkInPlate("KA 05 AB 7788");
+        setWalkInModel("Hyundai Creta SX");
+        setPartnerTab("upload");
+        setCustomerTab("services");
+        break;
+      case "claim": {
+        const pending = state.sharedBills.find((b) => b.claimStatus === "unclaimed");
+        setPartnerTab("sent");
+        setCustomerTab("claim");
+        if (pending) {
+          setActiveClaimBillId(pending.id);
+          setClaimPlateInput(pending.regNumber);
+          setClaimVerifyInput(pending.claimToken);
+          setClaimError(null);
+        }
+        break;
+      }
+      case "roi":
+        setPartnerTab("sent");
+        setCustomerTab("services");
+        break;
+      case "reach-new":
+        setPartnerTab("reach");
+        setCustomerTab("services");
+        break;
+      case "oem-dms":
+        setWalkInMode(false);
+        setActiveProviderId("prov-honda-apex");
+        setPartnerTab("api");
+        setCustomerTab("services");
+        break;
+      case "trust":
+        setPartnerTab("upload");
+        setCustomerTab("pass");
+        break;
+    }
+  }
+
+  function handleTourAction(stepId: string) {
+    switch (stepId) {
+      case "share-card": {
+        const pending = state.sharedBills.find((b) => b.claimStatus === "unclaimed");
+        if (pending) openShareCardForBill(pending);
+        else handleGenerateShareableCard();
+        break;
+      }
+      case "claim": {
+        setClaimSignedIn(true);
+        const pending = state.sharedBills.find((b) => b.claimStatus === "unclaimed");
+        if (pending) {
+          setActiveClaimBillId(pending.id);
+          setClaimPlateInput(pending.regNumber);
+          setClaimVerifyInput(pending.claimToken);
+          toast({
+            title: "Signed in & link pre-loaded",
+            description: "Now click 'Verify & Claim Bill into Garage' on the right!",
+          });
+        } else {
+          toast({
+            title: "All sample bills already claimed",
+            description: "Click Reset in the top bar or generate a new Share Bill Card.",
+          });
+        }
+        break;
+      }
+      case "roi":
+        setPartnerTab("sent");
+        setCustomerTab("services");
+        toast({
+          title: "Look at the Partner ROI Strip",
+          description: "Connected Cars, Armed Follow-ups, and Repeat Pipeline live-track every claim.",
+        });
+        break;
+      case "reach-new":
+        handleLaunchCampaign();
+        break;
+      case "oem-dms":
+        handleSimulateDmsPush();
+        break;
+    }
   }
 
   function markAllRead() {
@@ -647,6 +1304,16 @@ function PartnersDemoContent() {
             <Button
               variant="outline"
               size="sm"
+              onClick={() => setVideoOpen(true)}
+              className="h-8 border-[#FEC868] bg-[#FEC868] text-[#473C33] hover:bg-[#f5bd58] font-medium"
+            >
+              <Play className="size-3.5" />
+              <span className="hidden sm:inline">Pitch Video</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
               onClick={resetDemo}
               className="h-8 border-white/25 bg-transparent text-white hover:bg-white/15 hover:text-white"
             >
@@ -689,6 +1356,18 @@ function PartnersDemoContent() {
 
       {/* Main workspace */}
       <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+        <PartnerExplainerReel />
+        <PartnerTourBanner
+          open={tourOpen}
+          stepIndex={tourStep}
+          onStart={() => {
+            setTourOpen(true);
+            goToTourStep(0);
+          }}
+          onClose={() => setTourOpen(false)}
+          onGoToStep={goToTourStep}
+          onTriggerAction={handleTourAction}
+        />
         <div
           className={`grid gap-5 items-start ${
             viewMode === "split" ? "grid-cols-1 xl:grid-cols-12" : "grid-cols-1 max-w-4xl mx-auto"
@@ -744,14 +1423,51 @@ function PartnersDemoContent() {
                   </div>
                 </div>
 
+                {/* Live Partner ROI Strip */}
+                <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-lg border border-[#E4DDD0] bg-white px-2.5 py-2">
+                    <p className="text-[10px] uppercase tracking-[0.06em] text-[#695C50]">
+                      Connected Cars
+                    </p>
+                    <p className="pg-num text-[16px] font-medium text-[#473C33]">
+                      {partnerStats.connectedCars}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[#CFD9B5] bg-[#EDF1E1]/70 px-2.5 py-2">
+                    <p className="text-[10px] uppercase tracking-[0.06em] text-[#55692A]">
+                      Alerts Armed
+                    </p>
+                    <p className="pg-num text-[16px] font-medium text-[#55692A]">
+                      {partnerStats.armedFollowUps.length}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[#E4DDD0] bg-white px-2.5 py-2">
+                    <p className="text-[10px] uppercase tracking-[0.06em] text-[#695C50]">
+                      Cards Claimed
+                    </p>
+                    <p className="pg-num text-[16px] font-medium text-[#473C33]">
+                      {partnerStats.cardsClaimed}/{partnerStats.cardsSent}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[#EFCBA9] bg-[#FAECE0]/70 px-2.5 py-2">
+                    <p className="text-[10px] uppercase tracking-[0.06em] text-[#9B4E19]">
+                      Repeat Pipeline
+                    </p>
+                    <p className="pg-num text-[16px] font-medium text-[#9B4E19]">
+                      {formatInr(partnerStats.estRepeatValue)}
+                    </p>
+                  </div>
+                </div>
+
                 {/* Partner sub-tabs */}
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {(
                     [
                       { id: "upload", label: "Send Bill", icon: Upload },
+                      { id: "reach", label: "Reach New", icon: Megaphone },
                       { id: "register", label: "Register Shop", icon: Plus },
                       { id: "api", label: "OEM API / DMS", icon: Code2 },
-                      { id: "sent", label: `Sent (${sentByPartner.length})`, icon: Clock },
+                      { id: "sent", label: `Sent (${sentByPartner.length + state.sharedBills.length})`, icon: Clock },
                     ] as const
                   ).map((t) => {
                     const Icon = t.icon;
@@ -823,34 +1539,82 @@ function PartnersDemoContent() {
                       ))}
                     </div>
 
-                    {/* Matched vehicle summary */}
+                    {/* Matched vehicle summary OR Walk-in / New customer plate */}
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E4DDD0] bg-white px-3 py-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex size-8 items-center justify-center rounded-lg bg-[#EDF1E1] text-[#5F7536]">
-                          <Car className="size-4" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-medium text-[#473C33]">
-                              {matchedVehicle.model}
-                            </span>
-                            <span className="pg-plate">{matchedVehicle.regNumber}</span>
+                      {!walkInMode ? (
+                        <>
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex size-8 items-center justify-center rounded-lg bg-[#EDF1E1] text-[#5F7536]">
+                              <Car className="size-4" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[13px] font-medium text-[#473C33]">
+                                  {matchedVehicle.model}
+                                </span>
+                                <span className="pg-plate">{matchedVehicle.regNumber}</span>
+                              </div>
+                              <p className="text-[11px] text-[#695C50]">
+                                Owner: {matchedVehicle.ownerName} · Odo:{" "}
+                                <span className="pg-num">{matchedVehicle.odoKm.toLocaleString("en-IN")} km</span>
+                              </p>
+                            </div>
                           </div>
-                          <p className="text-[11px] text-[#695C50]">
-                            Owner: {matchedVehicle.ownerName} · Odo:{" "}
-                            <span className="pg-num">{matchedVehicle.odoKm.toLocaleString("en-IN")} km</span>
-                          </p>
-                        </div>
-                      </div>
 
-                      {willAutoAccept ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#CFD9B5] bg-[#EDF1E1] px-2.5 py-0.5 text-[11px] font-medium text-[#55692A]">
-                          <Link2 className="size-3" /> Linked · auto-adds
-                        </span>
+                          <div className="flex items-center gap-2">
+                            {willAutoAccept ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-[#CFD9B5] bg-[#EDF1E1] px-2.5 py-0.5 text-[11px] font-medium text-[#55692A]">
+                                <Link2 className="size-3" /> Linked · auto-adds
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-[#EFCBA9] bg-[#FAECE0] px-2.5 py-0.5 text-[11px] font-medium text-[#9B4E19]">
+                                <ShieldCheck className="size-3" /> Unlinked · asks approval
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setWalkInMode(true);
+                                setLookupQuery(walkInPlate);
+                              }}
+                              className="text-[11px] text-[#55692A] underline-offset-2 hover:underline cursor-pointer"
+                            >
+                              New walk-in?
+                            </button>
+                          </div>
+                        </>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#EFCBA9] bg-[#FAECE0] px-2.5 py-0.5 text-[11px] font-medium text-[#9B4E19]">
-                          <ShieldCheck className="size-3" /> Unlinked · asks approval
-                        </span>
+                        <div className="w-full space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#EFCBA9] bg-[#FAECE0] px-2.5 py-0.5 text-[11px] font-medium text-[#9B4E19]">
+                              <Share2 className="size-3" /> Not on Pocket Garage yet — share bill card on WhatsApp
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setWalkInMode(false);
+                                setLookupQuery(matchedVehicle.passCode);
+                              }}
+                              className="text-[11px] text-[#695C50] hover:text-[#473C33] cursor-pointer"
+                            >
+                              Back to registered
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <Input
+                              value={walkInPlate}
+                              onChange={(e) => setWalkInPlate(e.target.value.toUpperCase())}
+                              placeholder="Vehicle plate (e.g., KA 05 AB 7788)"
+                              className="h-8 bg-[#F9F6F0] border-[#D2C9B8] font-mono text-[12px]"
+                            />
+                            <Input
+                              value={walkInModel}
+                              onChange={(e) => setWalkInModel(e.target.value)}
+                              placeholder="Model (e.g., Hyundai Creta SX)"
+                              className="h-8 bg-[#F9F6F0] border-[#D2C9B8] text-[12px]"
+                            />
+                          </div>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -999,18 +1763,184 @@ function PartnersDemoContent() {
                           className="mt-1 bg-white border-[#D2C9B8] text-[12px]"
                         />
                       </div>
+                      <div className="sm:col-span-2">
+                        <Label htmlFor="bill-hook" className="text-[12px] text-[#55692A] flex items-center gap-1.5 font-medium">
+                          <Repeat className="size-3.5" />
+                          Next-visit hook (what brings the customer back to you)
+                        </Label>
+                        <Input
+                          id="bill-hook"
+                          value={billNextVisitHook}
+                          onChange={(e) => setBillNextVisitHook(e.target.value)}
+                          placeholder="e.g., Rear tyres at 40% — recheck at 48,000 km"
+                          className="mt-1 h-9 bg-[#EDF1E1]/40 border-[#CFD9B5] text-[12px]"
+                        />
+                        <p className="mt-1 text-[10px] text-[#695C50]">
+                          Once the customer claims this bill, this reminder locks into their Pocket Garage alerts with your shop name.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        onClick={handleGenerateShareableCard}
+                        className="w-full h-10 bg-[#FEC868] text-[#473C33] hover:bg-[#f5bd58] font-medium text-[13px]"
+                      >
+                        <Share2 className="size-4" />
+                        Share Bill Card (WhatsApp)
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={walkInMode}
+                        onClick={() => deliverBill("partner_portal")}
+                        className="w-full h-10 border-[#5F7536] bg-white text-[#55692A] hover:bg-[#EDF1E1] font-medium text-[13px]"
+                      >
+                        <Send className="size-4" />
+                        {walkInMode
+                          ? "Direct push (needs account)"
+                          : willAutoAccept
+                            ? `Push straight to ${matchedVehicle.nickname}`
+                            : `Push for 1-tap approval`}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB: Reach New (Anonymous Discovery of Unknown Customers) */}
+                {partnerTab === "reach" && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-[#CFD9B5] bg-[#EDF1E1]/70 p-3 text-[12px] text-[#55692A]">
+                      <strong>Acquiring unknown customers without selling their data:</strong> Pocket Garage never shares owner names, phones, or plates. You pick a <strong>vehicle-state cohort</strong>; we deliver the offer anonymously. Identity is shared <em>only if the owner taps Book Spot</em>.
+                    </div>
+
+                    {/* 4 Acquisition Mechanics */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {CAMPAIGN_OPTIONS.map((opt) => {
+                        const active = campType === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setCampType(opt.id);
+                              setCampTitle(opt.defaultTitle);
+                              setCampPerk(opt.defaultPerk);
+                            }}
+                            className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                              active
+                                ? "border-[#5F7536] bg-[#EDF1E1] text-[#473C33]"
+                                : "border-[#E4DDD0] bg-[#F9F6F0] text-[#473C33] hover:bg-white"
+                            }`}
+                          >
+                            <p className="text-[12px] font-medium flex items-center justify-between gap-1">
+                              <span>{opt.label}</span>
+                              <span className="pg-num text-[10px] text-[#55692A]">
+                                ~{formatInr(opt.estTicket)}
+                              </span>
+                            </p>
+                            <p className="mt-1 text-[11px] text-[#695C50] leading-snug">
+                              {opt.shortDesc}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Audience Filter (Zero PII) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[#E4DDD0] bg-[#F9F6F0] p-3.5">
+                      <div>
+                        <Label className="text-[11px] text-[#695C50]">Target vehicle make</Label>
+                        <Select
+                          value={campMake}
+                          onValueChange={(v) => setCampMake(v as "all" | "honda" | "toyota")}
+                        >
+                          <SelectTrigger className="mt-1 h-8 bg-white border-[#D2C9B8] text-[12px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All models (due soon)</SelectItem>
+                            <SelectItem value="honda">Honda owners only</SelectItem>
+                            <SelectItem value="toyota">Toyota owners only</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-[11px] text-[#695C50]">Area / radius</Label>
+                        <Input
+                          value={campArea}
+                          onChange={(e) => setCampArea(e.target.value)}
+                          className="mt-1 h-8 bg-white border-[#D2C9B8] text-[12px]"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Label className="text-[11px] text-[#695C50]">Offer headline</Label>
+                        <Input
+                          value={campTitle}
+                          onChange={(e) => setCampTitle(e.target.value)}
+                          className="mt-1 h-8 bg-white border-[#D2C9B8] text-[12px]"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Label className="text-[11px] text-[#695C50]">Extra perk</Label>
+                        <Input
+                          value={campPerk}
+                          onChange={(e) => setCampPerk(e.target.value)}
+                          className="mt-1 h-8 bg-white border-[#D2C9B8] text-[12px]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CFD9B5] bg-white px-3 py-2 text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 text-[#55692A] font-medium">
+                          <Users className="size-3.5" />
+                          {estimatedAnonymousReach} anonymous owners matched
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[#695C50]">
+                          <Lock className="size-3" /> 0 names / phones / plates exposed
+                        </span>
+                      </div>
                     </div>
 
                     <Button
                       type="button"
-                      onClick={() => deliverBill("partner_portal")}
-                      className="w-full h-10 bg-[#FEC868] text-[#473C33] hover:bg-[#f5bd58] font-medium"
+                      onClick={handleLaunchCampaign}
+                      className="w-full h-10 bg-[#FEC868] text-[#473C33] hover:bg-[#f5bd58] font-medium text-[13px]"
                     >
-                      <Send className="size-4" />
-                      {willAutoAccept
-                        ? `Send straight to ${matchedVehicle.nickname}`
-                        : `Send to ${matchedVehicle.ownerName} for 1-tap approval`}
+                      <Megaphone className="size-4" />
+                      Send Anonymous Offer to {estimatedAnonymousReach} Unknown Owners
                     </Button>
+
+                    {/* Campaign Performance */}
+                    <div className="space-y-2 pt-1">
+                      <p className="text-[11px] uppercase tracking-[0.08em] text-[#695C50] font-medium">
+                        Live Campaign Attribution ({campaigns.length})
+                      </p>
+                      {campaigns.map((c) => (
+                        <div
+                          key={c.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4DDD0] bg-white px-3 py-2.5 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-[#473C33] truncate">{c.title}</p>
+                            <p className="text-[#695C50] truncate">
+                              {c.typeLabel} · {c.workshop} · Reached {c.matchedCount}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full border px-2 py-0.5 font-medium ${
+                              c.claimedByCustomer
+                                ? "border-[#CFD9B5] bg-[#EDF1E1] text-[#55692A]"
+                                : "border-[#E4DDD0] bg-[#F9F6F0] text-[#695C50]"
+                            }`}
+                          >
+                            {c.claimedByCustomer
+                              ? `Booked (+${formatInr(c.estTicket)})`
+                              : `${c.spotsLeft} spots left`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -1154,8 +2084,112 @@ function PartnersDemoContent() {
 
                 {/* TAB: Sent Bills Log */}
                 {partnerTab === "sent" && (
-                  <div className="space-y-2.5">
-                    {sentByPartner.length === 0 ? (
+                  <div className="space-y-4">
+                    {/* Live win banner when a customer claims a share card */}
+                    {lastClaimWin && (
+                      <div className="rounded-xl border border-[#5F7536] bg-[#EDF1E1] p-3.5 space-y-1.5">
+                        <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#55692A]">
+                          <CheckCircle2 className="size-3.5" />
+                          Customer just claimed your bill — here&apos;s what {lastClaimWin.workshop} won:
+                        </p>
+                        <p className="text-[13px] font-medium text-[#473C33]">
+                          {lastClaimWin.vehicleModel} ({lastClaimWin.regNumber}) is now connected
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#CFD9B5] bg-white px-2.5 py-0.5 text-[#55692A]">
+                            <Repeat className="size-3" /> Armed: {lastClaimWin.hook}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#EFCBA9] bg-[#FAECE0] px-2.5 py-0.5 text-[#9B4E19]">
+                            <Star className="size-3" /> Google review unlocked
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#CFD9B5] bg-white px-2.5 py-0.5 text-[#473C33]">
+                            Est. repeat value: +{formatInr(Math.round(lastClaimWin.amount * 0.85))}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Armed Repeat Follow-Ups */}
+                    {partnerStats.armedFollowUps.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] uppercase tracking-[0.08em] text-[#55692A] font-medium">
+                          Armed Repeat-Visit Reminders ({partnerStats.armedFollowUps.length})
+                        </p>
+                        {partnerStats.armedFollowUps.slice(0, 4).map((rec) => {
+                          const veh = state.vehicles.find((v) => v.id === rec.vehicleId);
+                          return (
+                            <div
+                              key={`hook-${rec.id}`}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CFD9B5] bg-white px-3 py-2 text-[11px]"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-medium text-[#473C33] truncate">
+                                  {veh?.nickname ?? "Vehicle"} ({veh?.regNumber}) → {rec.workshop}
+                                </p>
+                                <p className="text-[#55692A] truncate">{rec.nextVisitHook}</p>
+                              </div>
+                              <span className="pg-num shrink-0 rounded-full bg-[#EDF1E1] px-2 py-0.5 text-[10px] font-medium text-[#55692A]">
+                                ~{formatInr(Math.round(rec.amount * 0.85))}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Shared WhatsApp Bill Cards */}
+                    {state.sharedBills.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] uppercase tracking-[0.08em] text-[#695C50] font-medium">
+                          Shareable Bill Cards (WhatsApp / Link)
+                        </p>
+                        {state.sharedBills.map((bill) => (
+                          <div
+                            key={bill.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CFD9B5] bg-[#EDF1E1]/45 px-3.5 py-2.5"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="truncate text-[13px] font-medium text-[#473C33]">
+                                  {bill.title}
+                                </span>
+                                <span className="pg-plate text-[10px]">{bill.regNumber}</span>
+                              </div>
+                              <p className="text-[11px] text-[#695C50]">
+                                {bill.workshop} · {bill.vehicleModel} ·{" "}
+                                <span className="pg-num">{formatInr(bill.amount)}</span> · Inv{" "}
+                                <span className="font-mono">{bill.invoiceNumber}</span>
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openShareCardForBill(bill)}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#D2C9B8] bg-white px-2.5 py-1 text-[11px] font-medium text-[#473C33] hover:bg-[#F9F6F0] cursor-pointer"
+                              >
+                                <Share2 className="size-3 text-[#5F7536]" />
+                                Card
+                              </button>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                                  bill.claimStatus === "claimed"
+                                    ? "border-[#CFD9B5] bg-[#EDF1E1] text-[#55692A]"
+                                    : "border-[#EFCBA9] bg-[#FAECE0] text-[#9B4E19]"
+                                }`}
+                              >
+                                {bill.claimStatus === "claimed" ? "Claimed" : "Unclaimed"}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="space-y-2.5">
+                      <p className="text-[11px] uppercase tracking-[0.08em] text-[#695C50] font-medium">
+                        Direct Pushes & DMS Syncs
+                      </p>
+                      {sentByPartner.length === 0 ? (
                       <p className="py-8 text-center text-[13px] text-[#695C50]">
                         No partner bills sent yet.
                       </p>
@@ -1204,6 +2238,7 @@ function PartnersDemoContent() {
                         );
                       })
                     )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1320,6 +2355,18 @@ function PartnersDemoContent() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setCustomerTab("claim")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] cursor-pointer ${
+                        customerTab === "claim"
+                          ? "bg-[#FEC868] text-[#473C33] font-medium"
+                          : "bg-white/10 text-[#E9EEDB] hover:text-white"
+                      }`}
+                    >
+                      <KeyRound className="size-3" />
+                      Claim ({unclaimedBills.length})
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setCustomerTab("pass")}
                       className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] cursor-pointer ${
                         customerTab === "pass"
@@ -1335,6 +2382,66 @@ function PartnersDemoContent() {
               </div>
 
               <div className="p-4 sm:p-5 space-y-4">
+                {/* Matched Anonymous Offer from Unknown Brand (Acquisition Loop) */}
+                {customerTab === "services" && customerVisibleCampaigns.length > 0 && (
+                  <div className="space-y-2">
+                    {customerVisibleCampaigns.slice(0, 2).map((camp) => (
+                      <div
+                        key={camp.id}
+                        className="rounded-xl border border-[#CFD9B5] bg-white p-3.5 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF1E1] px-2 py-0.5 text-[10px] font-medium text-[#55692A]">
+                              <Megaphone className="size-2.5" />
+                              {camp.typeLabel} · Matched anonymously
+                            </span>
+                            <h3 className="mt-1 text-[13px] font-medium text-[#473C33]">
+                              {camp.title}
+                            </h3>
+                            <p className="text-[11px] text-[#695C50]">
+                              {camp.workshop} · {camp.perk}
+                            </p>
+                          </div>
+                          <span className="text-[10px] text-[#695C50] shrink-0">
+                            {camp.spotsLeft} left
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] text-[#695C50]">
+                            <Lock className="size-2.5" />
+                            Shop can&apos;t see you unless you opt in
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {camp.claimedByCustomer ? (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[#EDF1E1] px-2.5 py-1 text-[11px] font-medium text-[#55692A]">
+                                <CheckCircle2 className="size-3" /> Spot reserved!
+                              </span>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDismissCampaign(camp.id)}
+                                  className="rounded-md border border-[#E4DDD0] px-2 py-1 text-[11px] text-[#695C50] hover:text-[#473C33] cursor-pointer"
+                                >
+                                  Dismiss
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleClaimCampaignSpot(camp.id)}
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#5F7536] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#51652d] cursor-pointer"
+                                >
+                                  Opt in &amp; book spot
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Pending approvals banner */}
                 {customerTab === "services" && pendingRecords.length > 0 && (
                   <div className="space-y-2.5">
@@ -1476,6 +2583,42 @@ function PartnersDemoContent() {
                               ))}
                             </ul>
 
+                            {/* Next-visit retention hook & Google review moment (visible customer <-> partner payoff) */}
+                            {rec.source !== "user" && rec.nextVisitHook && (
+                              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CFD9B5] bg-[#EDF1E1]/55 px-3 py-2 text-[11px]">
+                                <span className="inline-flex items-center gap-1.5 text-[#55692A] font-medium">
+                                  <Repeat className="size-3 shrink-0" />
+                                  {rec.nextVisitHook}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      toast({
+                                        title: "Google review prompt (demo)",
+                                        description: `Opens ${rec.workshop}'s Google Maps review link at peak customer happiness.`,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded border border-[#EFCBA9] bg-[#FAECE0] px-2 py-0.5 text-[10px] font-medium text-[#9B4E19] hover:bg-[#f6e0cc] cursor-pointer"
+                                  >
+                                    <Star className="size-2.5" /> Rate shop
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      toast({
+                                        title: `Book next visit at ${rec.workshop} (demo)`,
+                                        description: "Opens shop WhatsApp / slot booking with vehicle plate & history pre-filled.",
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded bg-[#5F7536] px-2 py-0.5 text-[10px] font-medium text-white hover:bg-[#51652d] cursor-pointer"
+                                  >
+                                    Book again
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4DDD0] pt-2.5 text-[11px] text-[#695C50]">
                               <div className="flex flex-wrap items-center gap-3">
                                 <span className="pg-num">
@@ -1490,21 +2633,193 @@ function PartnersDemoContent() {
                                 </span>
                               </div>
 
-                              {rec.attachment && (
+                              <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => setPreviewRecord(rec)}
-                                  className="inline-flex items-center gap-1 rounded-md border border-[#D2C9B8] bg-[#F9F6F0] px-2.5 py-1 text-[11px] font-medium text-[#473C33] hover:bg-[#EDF1E1] cursor-pointer"
+                                  onClick={() => {
+                                    setShareCardInput(toShareCardFromRecord(rec));
+                                    setShareCardClaimed(true);
+                                    setShareCardNextHook(rec.nextVisitHook);
+                                    setActiveClaimBillId(null);
+                                    setShareDialogOpen(true);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#D2C9B8] bg-white px-2.5 py-1 text-[11px] font-medium text-[#473C33] hover:bg-[#EDF1E1] cursor-pointer"
                                 >
-                                  <FileText className="size-3 text-[#5F7536]" />
-                                  View bill
-                                  <ChevronRight className="size-3" />
+                                  <Share2 className="size-3 text-[#5F7536]" />
+                                  Share card
                                 </button>
-                              )}
+                                {rec.attachment && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewRecord(rec)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#D2C9B8] bg-[#F9F6F0] px-2.5 py-1 text-[11px] font-medium text-[#473C33] hover:bg-[#EDF1E1] cursor-pointer"
+                                  >
+                                    <FileText className="size-3 text-[#5F7536]" />
+                                    View bill
+                                    <ChevronRight className="size-3" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </article>
                         );
                       })}
+                  </div>
+                )}
+
+                {/* Customer Claim Bill Flow (from WhatsApp share card) */}
+                {customerTab === "claim" && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-[#CFD9B5] bg-[#EDF1E1]/70 p-3.5 text-[12px] text-[#55692A]">
+                      <strong>From WhatsApp screenshot → Verified Garage:</strong> Anyone can view the clean summary image sent by the shop. To unlock the full itemized PDF, warranty & reminders, sign in and register the vehicle number plate.
+                    </div>
+
+                    {/* Pick an unclaimed bill to simulate clicking */}
+                    {unclaimedBills.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] uppercase tracking-[0.08em] text-[#695C50] font-medium">
+                          Waiting to be claimed ({unclaimedBills.length})
+                        </p>
+                        {unclaimedBills.map((bill) => {
+                          const selected = activeClaimBillId === bill.id;
+                          return (
+                            <div
+                              key={bill.id}
+                              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 bg-white ${
+                                selected ? "border-[#5F7536] ring-1 ring-[#ABC270]" : "border-[#E4DDD0]"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="truncate text-[13px] font-medium text-[#473C33]">
+                                    {bill.title}
+                                  </span>
+                                  <span className="pg-plate text-[10px]">{bill.regNumber}</span>
+                                </div>
+                                <p className="text-[11px] text-[#695C50]">
+                                  {bill.workshop} · <span className="pg-num">{formatInr(bill.amount)}</span> ·{" "}
+                                  <span className="font-mono">Inv {bill.invoiceNumber}</span>
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openShareCardForBill(bill)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#D2C9B8] bg-[#F9F6F0] px-2 py-1 text-[11px] text-[#473C33] hover:bg-[#EDF1E1] cursor-pointer"
+                                >
+                                  <Share2 className="size-3 text-[#5F7536]" /> Card
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveClaimBillId(bill.id);
+                                    setClaimPlateInput(bill.regNumber);
+                                    setClaimVerifyInput(bill.claimToken);
+                                    setClaimError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#5F7536] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#51652d] cursor-pointer"
+                                >
+                                  Load link
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleClaimSharedBill} className="rounded-xl border border-[#E4DDD0] bg-white p-4 space-y-4">
+                      {/* Step 1: Sign in */}
+                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E4DDD0]">
+                        <div>
+                          <p className="text-[12px] font-medium text-[#473C33]">
+                            1. Sign in to Pocket Garage
+                          </p>
+                          <p className="text-[11px] text-[#695C50]">
+                            {claimSignedIn
+                              ? "Signed in as aarav.nair@example.com (demo)"
+                              : "Required before viewing full PDF or registering a plate"}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={claimSignedIn ? "outline" : "default"}
+                          onClick={() => {
+                            setClaimSignedIn((s) => !s);
+                            setClaimError(null);
+                          }}
+                          className={
+                            claimSignedIn
+                              ? "h-8 border-[#CFD9B5] bg-[#EDF1E1] text-[#55692A] text-[12px]"
+                              : "h-8 bg-[#FEC868] text-[#473C33] hover:bg-[#f5bd58] text-[12px]"
+                          }
+                        >
+                          {claimSignedIn ? (
+                            <>
+                              <CheckCircle2 className="size-3.5" /> Signed in
+                            </>
+                          ) : (
+                            <>
+                              <LogIn className="size-3.5" /> Sign in (demo)
+                            </>
+                          )}
+                        </Button>
+                      </div>
+
+                      {/* Step 2: Register vehicle number plate */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="claim-plate" className="text-[12px] font-medium text-[#473C33]">
+                          2. Register / confirm vehicle number plate
+                        </Label>
+                        <Input
+                          id="claim-plate"
+                          value={claimPlateInput}
+                          onChange={(e) => setClaimPlateInput(e.target.value.toUpperCase())}
+                          placeholder="e.g., ka-05-ab-7788 (format-insensitive)"
+                          className="h-9 bg-[#F9F6F0] border-[#D2C9B8] font-mono text-[13px]"
+                        />
+                        <p className="text-[10px] text-[#695C50]">
+                          Normalized key:{" "}
+                          <span className="font-mono text-[#473C33]">
+                            {normalizePlate(claimPlateInput) || "—"}
+                          </span>
+                          . If it&apos;s a new car, claiming registers it in your garage automatically.
+                        </p>
+                      </div>
+
+                      {/* Step 3: Ownership check */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="claim-verify" className="text-[12px] font-medium text-[#473C33] flex items-center gap-1.5">
+                          <Lock className="size-3.5 text-[#5F7536]" />
+                          3. Private claim token OR Invoice #
+                        </Label>
+                        <Input
+                          id="claim-verify"
+                          value={claimVerifyInput}
+                          onChange={(e) => setClaimVerifyInput(e.target.value)}
+                          placeholder="From WhatsApp link (TW-7788-K9P) or receipt (TWF-26-7788)"
+                          className="h-9 bg-[#F9F6F0] border-[#D2C9B8] font-mono text-[12px]"
+                        />
+                        <p className="text-[10px] text-[#695C50]">
+                          Prevents strangers who only see the public screenshot/plate from hijacking the bill.
+                        </p>
+                      </div>
+
+                      {claimError && (
+                        <div className="rounded-lg border border-[#EFCBA9] bg-[#FAECE0] px-3 py-2 text-[12px] text-[#9B4E19]">
+                          {claimError}
+                        </div>
+                      )}
+
+                      <Button
+                        type="submit"
+                        className="w-full h-10 bg-[#5F7536] text-white hover:bg-[#51652d] font-medium text-[13px]"
+                      >
+                        <ShieldCheck className="size-4" />
+                        Verify & Claim Bill into Garage
+                      </Button>
+                    </form>
                   </div>
                 )}
 
@@ -1582,6 +2897,43 @@ function PartnersDemoContent() {
           )}
         </div>
       </main>
+
+      {/* Pitch Video Modal (Narrated MP4) */}
+      <Dialog open={videoOpen} onOpenChange={setVideoOpen}>
+        <DialogContent className="max-w-4xl bg-[#FAF7F2] border-[#E4DDD0]">
+          <DialogHeader>
+            <DialogTitle className="rg-title text-[17px] text-[#473C33]">
+              Pocket Garage — Partner &amp; OEM Pitch Video (77s)
+            </DialogTitle>
+            <DialogDescription className="text-[12px] text-[#695C50]">
+              Narrated animated walkthrough covering walk-in bill cards, plate verification, repeat ROI, anonymous reach, and OEM DMS sync.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-hidden rounded-xl border border-[#E4DDD0] bg-[#2F2823]">
+            <video
+              controls
+              autoPlay
+              playsInline
+              poster="/illustrations/partner-handoff.jpg"
+              className="w-full max-h-[68vh] bg-[#F9F6F0]"
+              src="/videos/partner-pitch.mp4"
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Shareable Bill Card PNG / WhatsApp Modal */}
+      <ShareBillDialog
+        open={shareDialogOpen}
+        onOpenChange={setShareDialogOpen}
+        cardInput={shareCardInput}
+        alreadyClaimed={shareCardClaimed}
+        nextVisitHook={shareCardNextHook}
+        onTryClaimFlow={() => {
+          const bill = state.sharedBills.find((b) => b.id === activeClaimBillId);
+          if (bill) openClaimFlowForBill(bill);
+        }}
+      />
 
       {/* Bill Preview Modal */}
       <Dialog open={Boolean(previewRecord)} onOpenChange={(open) => !open && setPreviewRecord(null)}>
