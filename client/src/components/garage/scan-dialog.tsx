@@ -37,6 +37,8 @@ import {
 import {
   buildAutoFillSummary,
   formatServiceDateFromIso,
+  hasUsefulParsedFields,
+  NO_USEFUL_SCAN_DETAILS_MSG,
   prepareReceiptFile,
   todayIsoDate,
   type AutoFillSummary,
@@ -209,6 +211,15 @@ export function ScanReceiptDialog({
     try {
       const prepared = await prepareReceiptFile(rawFile);
       const result = await parseReceiptEntry(category, prepared);
+      if (!hasUsefulParsedFields(result)) {
+        setScannedFile(null);
+        setError(
+          result.warnings.length > 0
+            ? `${NO_USEFUL_SCAN_DETAILS_MSG} (${result.warnings[0]})`
+            : NO_USEFUL_SCAN_DETAILS_MSG,
+        );
+        return;
+      }
       setScannedFile(prepared);
       setSummary(buildAutoFillSummary(result));
 

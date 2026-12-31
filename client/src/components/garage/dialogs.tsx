@@ -55,6 +55,8 @@ import {
 } from "@/lib/api";
 import {
   buildAutoFillSummary,
+  hasUsefulParsedFields,
+  NO_USEFUL_SCAN_DETAILS_MSG,
   parseIsoDateToLocalDate,
   prepareReceiptFile,
   type AutoFillSummary,
@@ -535,6 +537,15 @@ export function AddMaintenanceDialog({
     try {
       const prepared = await prepareReceiptFile(rawFile);
       const result = await parseReceiptEntry("service", prepared);
+      if (!hasUsefulParsedFields(result)) {
+        setBillFile(null);
+        setScanError(
+          result.warnings.length > 0
+            ? `${NO_USEFUL_SCAN_DETAILS_MSG} (${result.warnings[0]})`
+            : NO_USEFUL_SCAN_DETAILS_MSG,
+        );
+        return;
+      }
       setBillFile(prepared);
       const f = result.fields;
       setForm({
@@ -1039,6 +1050,15 @@ export function AddDocumentDialog({
             ? "warranty"
             : "insurance";
       const result = await parseReceiptEntry(parseCat, prepared);
+      if (!hasUsefulParsedFields(result)) {
+        setFile(null);
+        setScanError(
+          result.warnings.length > 0
+            ? `${NO_USEFUL_SCAN_DETAILS_MSG} (${result.warnings[0]})`
+            : NO_USEFUL_SCAN_DETAILS_MSG,
+        );
+        return;
+      }
       const f = result.fields;
       setFile(prepared);
       setForm((prev) => ({

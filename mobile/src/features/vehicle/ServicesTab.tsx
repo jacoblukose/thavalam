@@ -211,8 +211,6 @@ export function ServicesTab({
     try {
       const asset = await pickReceiptFromSource(source);
       if (!asset) return;
-      setBillFile(asset);
-      setRemoveExistingBill(false);
 
       if (!modalOpen) {
         setEditing(null);
@@ -223,12 +221,35 @@ export function ServicesTab({
         setWorkshop("");
         setItems("");
         setServiceKind("misc");
+        setBillFile(null);
+        setRemoveExistingBill(false);
         setModalOpen(true);
       }
 
       setScanning(true);
       const parsed = await parseReceiptEntry("service", asset);
       const filled: string[] = [];
+
+      const hasUseful = Boolean(
+        parsed.fields.title ||
+          parsed.fields.date ||
+          parsed.fields.odometerKm !== null ||
+          parsed.fields.amount !== null ||
+          parsed.fields.workshop ||
+          parsed.fields.items.length > 0,
+      );
+      if (!hasUseful) {
+        setBillFile(null);
+        const msg =
+          parsed.warnings.length > 0
+            ? `No usable service details were found, so this file wasn't attached. (${parsed.warnings[0]})`
+            : "No usable service details were found in this file, so it wasn't attached. Try a clearer photo or PDF, or attach manually.";
+        setError(msg);
+        return;
+      }
+
+      setBillFile(asset);
+      setRemoveExistingBill(false);
 
       setTitle(parsed.fields.title ?? "");
       if (parsed.fields.title) filled.push("title");

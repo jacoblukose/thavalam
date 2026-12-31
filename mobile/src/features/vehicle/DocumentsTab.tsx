@@ -171,9 +171,7 @@ export function DocumentsTab({
         setModalOpen(true);
       }
 
-      // Reuse the scanned asset as the attachment so the user doesn't pick it twice.
-      setFile(asset);
-      setRemoveExistingFile(false);
+      // Only attach the scanned asset after confirming it contains usable details.
       setScanning(true);
 
       const category =
@@ -183,6 +181,20 @@ export function DocumentsTab({
             ? "warranty"
             : "insurance";
       const parsed = await parseReceiptEntry(category, asset);
+      const hasUseful = Boolean(
+        parsed.fields.label || parsed.fields.expiryDate || parsed.fields.notes,
+      );
+      if (!hasUseful) {
+        setFile(null);
+        const msg =
+          parsed.warnings.length > 0
+            ? `No usable document details were found, so this file wasn't attached. (${parsed.warnings[0]})`
+            : "No usable document details were found in this file, so it wasn't attached. Try a clearer photo or PDF, or attach manually.";
+        setError(msg);
+        return;
+      }
+      setFile(asset);
+      setRemoveExistingFile(false);
       const filled: string[] = [];
 
       setLabel(parsed.fields.label ?? "");

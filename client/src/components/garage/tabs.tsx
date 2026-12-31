@@ -662,13 +662,13 @@ export function FuelTab({
         />
       </td>
       <td className="px-3 py-2">
-        <Input type="number" step="0.01" value={form.amount} onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))} placeholder="10.0" className="h-8 rounded-lg text-xs pg-num" />
+        <Input type="number" step="0.01" value={form.amount} onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))} placeholder="Qty" className="h-8 rounded-lg text-xs pg-num" />
       </td>
       <td className="px-3 py-2">
-        <Input type="number" step="0.01" value={form.cost} onChange={(e) => setForm((p) => ({ ...p, cost: e.target.value }))} placeholder="1000" className="h-8 rounded-lg text-xs pg-num" />
+        <Input type="number" step="0.01" value={form.cost} onChange={(e) => setForm((p) => ({ ...p, cost: e.target.value }))} placeholder="Cost" className="h-8 rounded-lg text-xs pg-num" />
       </td>
       <td className="px-3 py-2">
-        <Input type="number" value={form.odoKm} onChange={(e) => setForm((p) => ({ ...p, odoKm: e.target.value }))} placeholder="14280" className="h-8 rounded-lg text-xs pg-num" />
+        <Input type="number" value={form.odoKm} onChange={(e) => setForm((p) => ({ ...p, odoKm: e.target.value }))} placeholder="Odo (km)" className="h-8 rounded-lg text-xs pg-num" />
       </td>
       <td className="px-3 py-2">
         <Select value={form.fullTank ? "yes" : "no"} onValueChange={(v) => setForm((p) => ({ ...p, fullTank: v === "yes" }))}>

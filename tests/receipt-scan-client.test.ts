@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildAutoFillSummary,
   formatServiceDateFromIso,
+  hasUsefulParsedFields,
   parseIsoDateToLocalDate,
   prepareReceiptFile,
   RECEIPT_MAX_BYTES,
@@ -123,5 +124,62 @@ describe("client receipt-scan helpers", () => {
   it("rejects unsupported file types", async () => {
     const txt = new File(["hello"], "notes.txt", { type: "text/plain" });
     await expect(prepareReceiptFile(txt)).rejects.toThrow(/Unsupported file type/);
+  });
+
+  it("detects whether a scan extracted at least one useful field", () => {
+    expect(
+      hasUsefulParsedFields({
+        category: "service",
+        provider: "test",
+        model: "m",
+        fields: { title: null, date: null, odometerKm: null, amount: null, workshop: null, items: [], isPeriodicService: false },
+        warnings: [],
+      }),
+    ).toBe(false);
+    expect(
+      hasUsefulParsedFields({
+        category: "service",
+        provider: "test",
+        model: "m",
+        fields: { title: null, date: null, odometerKm: 42000, amount: null, workshop: null, items: [], isPeriodicService: null },
+        warnings: [],
+      }),
+    ).toBe(true);
+    expect(
+      hasUsefulParsedFields({
+        category: "fuel",
+        provider: "test",
+        model: "m",
+        fields: { date: null, amount: null, cost: null, odoKm: null, fullTank: true, station: null, notes: null },
+        warnings: [],
+      }),
+    ).toBe(false);
+    expect(
+      hasUsefulParsedFields({
+        category: "odometer",
+        provider: "test",
+        model: "m",
+        fields: { odoKm: null, notes: "blurry" },
+        warnings: [],
+      }),
+    ).toBe(false);
+    expect(
+      hasUsefulParsedFields({
+        category: "odometer",
+        provider: "test",
+        model: "m",
+        fields: { odoKm: 12345, notes: null },
+        warnings: [],
+      }),
+    ).toBe(true);
+    expect(
+      hasUsefulParsedFields({
+        category: "insurance",
+        provider: "test",
+        model: "m",
+        fields: { label: null, expiryDate: null, notes: null },
+        warnings: [],
+      }),
+    ).toBe(false);
   });
 });

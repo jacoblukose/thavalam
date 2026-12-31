@@ -154,6 +154,22 @@ export function FuelTab({
 
       setScanning(true);
       const parsed = await parseReceiptEntry("fuel", asset);
+      const hasUseful = Boolean(
+        parsed.fields.date ||
+          parsed.fields.amount ||
+          parsed.fields.cost !== null ||
+          parsed.fields.odoKm !== null ||
+          parsed.fields.station ||
+          parsed.fields.notes,
+      );
+      if (!hasUseful) {
+        const msg =
+          parsed.warnings.length > 0
+            ? `No usable fuel details were found. (${parsed.warnings[0]})`
+            : "No usable fuel details were found in this file. Try a clearer photo or PDF, or enter manually.";
+        setError(msg);
+        return;
+      }
       const filled: string[] = [];
 
       setDate(parsed.fields.date ?? "");

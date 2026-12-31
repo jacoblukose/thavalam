@@ -279,3 +279,38 @@ export function buildAutoFillSummary<C extends ParseCategory>(
   }
   return { fields, warnings: result.warnings };
 }
+
+export const NO_USEFUL_SCAN_DETAILS_MSG =
+  "No usable details were found in this file, so it wasn't attached. Try a clearer photo or PDF, or enter and attach manually.";
+
+/**
+ * Returns true only when the scan extracted at least one real data field
+ * (ignores boolean-only defaults like isPeriodicService or fullTank).
+ */
+export function hasUsefulParsedFields<C extends ParseCategory>(
+  result: ParseEntryResult<C>,
+): boolean {
+  if (result.category === "service") {
+    const f = result.fields as ParsedServiceFields;
+    return Boolean(
+      f.title ||
+        f.date ||
+        f.odometerKm != null ||
+        f.amount != null ||
+        f.workshop ||
+        f.items.length > 0,
+    );
+  }
+  if (result.category === "fuel") {
+    const f = result.fields as ParsedFuelFields;
+    return Boolean(
+      f.date || f.amount || f.cost != null || f.odoKm != null || f.station || f.notes,
+    );
+  }
+  if (result.category === "odometer") {
+    const f = result.fields as ParsedOdometerFields;
+    return f.odoKm != null;
+  }
+  const f = result.fields as ParsedDocumentFields;
+  return Boolean(f.label || f.expiryDate || f.notes);
+}
