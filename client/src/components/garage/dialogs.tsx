@@ -197,7 +197,7 @@ export function AddVehicleDialog({
             <Input
               id="odoKm"
               type="number"
-              placeholder="12450"
+              placeholder="e.g. 12450"
               value={form.odoKm}
               onChange={(e) => update("odoKm", e.target.value)}
               className="rounded-xl pg-num"
@@ -686,7 +686,7 @@ export function AddMaintenanceDialog({
               <Input
                 id="svc-odo"
                 type="number"
-                placeholder="15000"
+                placeholder="Enter km"
                 value={form.odometerKm}
                 onChange={(e) => update("odometerKm", e.target.value)}
                 className="rounded-xl pg-num"
@@ -698,7 +698,7 @@ export function AddMaintenanceDialog({
               <Input
                 id="svc-amount"
                 type="number"
-                placeholder="3860"
+                placeholder="Enter amount"
                 value={form.amount}
                 onChange={(e) => update("amount", e.target.value)}
                 className="rounded-xl pg-num"
