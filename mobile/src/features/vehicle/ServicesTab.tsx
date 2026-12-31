@@ -27,7 +27,6 @@ import {
 } from "@/components/ui";
 import { previewFileAsync } from "../../../modules/quick-look";
 import {
-  isPeriodicServiceTitle,
   SERVICE_LOG_SORT_OPTIONS,
   sortServiceRecords,
   type ServiceLogSortMode,
@@ -255,16 +254,7 @@ export function ServicesTab({
         setItems(parsed.fields.items.join(", "));
         filled.push("items");
       }
-      const nextTitle = parsed.fields.title ?? title;
-      const nextItems =
-        parsed.fields.items.length > 0
-          ? parsed.fields.items
-          : items
-              .split(",")
-              .map((i) => i.trim())
-              .filter(Boolean);
-      const periodic =
-        parsed.fields.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems);
+      const periodic = parsed.fields.isPeriodicService === true;
       setServiceKind(periodic ? "periodic" : "misc");
       if (parsed.fields.isPeriodicService != null) {
         filled.push(parsed.fields.isPeriodicService ? "periodic service" : "misc work");

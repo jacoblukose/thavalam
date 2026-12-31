@@ -61,7 +61,7 @@ import {
 } from "@/lib/receipt-scan";
 import { ReceiptAutoFillBanner } from "./scan-dialog";
 import type { ServiceRecord, Vehicle, VehicleDocument } from "@shared/schema";
-import { computeSyncedVehicleFields, isPeriodicServiceTitle } from "@shared/service-schedule";
+import { computeSyncedVehicleFields } from "@shared/service-schedule";
 
 export const DOC_TYPES = [
   { value: "insurance", label: "Insurance" },
@@ -537,14 +537,6 @@ export function AddMaintenanceDialog({
       const result = await parseReceiptEntry("service", prepared);
       setBillFile(prepared);
       const f = result.fields;
-      const nextTitle = f.title ?? form.title;
-      const nextItems =
-        f.items.length > 0
-          ? f.items
-          : form.items
-              .split(",")
-              .map((t) => t.trim())
-              .filter(Boolean);
       setForm((prev) => ({
         title: f.title ?? prev.title,
         odometerKm: f.odometerKm != null ? String(f.odometerKm) : prev.odometerKm,
@@ -552,9 +544,7 @@ export function AddMaintenanceDialog({
         workshop: f.workshop ?? prev.workshop,
         items: f.items.length > 0 ? f.items.join(", ") : prev.items,
       }));
-      setResetsInterval(
-        f.isPeriodicService ?? isPeriodicServiceTitle(nextTitle, nextItems),
-      );
+      setResetsInterval(f.isPeriodicService === true);
       const parsedDate = parseIsoDateToLocalDate(f.date);
       if (parsedDate) setSelectedDate(parsedDate);
       setAutoFillInfo(buildAutoFillSummary(result));

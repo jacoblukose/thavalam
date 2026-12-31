@@ -47,7 +47,6 @@ import {
   type ParsedServiceFields,
 } from "@/lib/receipt-scan";
 import type { Vehicle } from "@shared/schema";
-import { isPeriodicServiceTitle } from "@shared/service-schedule";
 
 const CATEGORY_OPTIONS: Array<{ value: ParseCategory; label: string }> = [
   { value: "service", label: "Service" },
@@ -222,7 +221,7 @@ export function ScanReceiptDialog({
           amount: f.amount != null ? String(f.amount) : "",
           workshop: f.workshop ?? "",
           items: f.items.join(", "),
-          resetsInterval: f.isPeriodicService ?? isPeriodicServiceTitle(f.title, f.items),
+          resetsInterval: f.isPeriodicService === true,
         });
       } else if (category === "fuel") {
         const f = result.fields as ParsedFuelFields;

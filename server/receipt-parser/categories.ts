@@ -176,6 +176,7 @@ Rules:
 - For totalAmount, use the final grand total (including tax/labor), in major currency units.
 - Set isPeriodicService to true ONLY for scheduled/periodic/annual/major/free/paid general service visits.
 - Set isPeriodicService to false for miscellaneous repairs, coolant/fluid top-ups, punctures, tyres, brake pads, bulbs, wipers, washes, alignment, chain lube, battery swaps, or accessories.
+- Set isPeriodicService to null if no clear service/invoice details are visible or you are unsure.
 - Convert dates like "26/12/2026" or "26 Dec 2026" to ISO "2026-12-26".
 - ${UNTRUSTED_INPUT_GUARD}`;
 
