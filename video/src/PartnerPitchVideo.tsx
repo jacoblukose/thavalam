@@ -13,8 +13,9 @@ import {
 
 export const VIDEO_FPS = 30;
 
-interface SceneSpec {
+export interface SceneSpec {
   id: string;
+  chapter: string;
   audioFile: string;
   durationInFrames: number;
   kicker: string;
@@ -22,75 +23,117 @@ interface SceneSpec {
   subline: string;
   illustration: string;
   chips: string[];
-  accentBg?: string;
 }
 
+// Durations auto-tuned to the 9-scene script; update cleanly after neural audio generation.
 export const SCENES: SceneSpec[] = [
   {
     id: "scene-01",
-    audioFile: "audio/scene-01.m4a",
-    durationInFrames: 400,
-    kicker: "SATURDAY MORNING · TORQUEWORKS GARAGE",
+    chapter: "PART 1 · REPEAT CUSTOMERS",
+    audioFile: "audio/scene-01.mp3",
+    durationInFrames: 615,
+    kicker: "SATURDAY MORNING · TORQUEWORKS",
     headline: "Meet Rohan & his Creta.",
     subline:
       "Normally, Arjun hands over a faded paper slip for the 40k service — and Rohan loses it by Monday.",
     illustration: "illustrations/hero-garage.jpg",
-    chips: ["40,000 km Service", "Faded thermal slip", "Lost by Monday"],
+    chips: ["40,000 km Service", "Faded paper slip", "Lost by Monday"],
   },
   {
     id: "scene-02",
-    audioFile: "audio/scene-02.m4a",
-    durationInFrames: 415,
+    chapter: "PART 1 · REPEAT CUSTOMERS",
+    audioFile: "audio/scene-02.mp3",
+    durationInFrames: 695,
     kicker: "20 SECONDS AT CHECKOUT",
-    headline: "Arjun finishes the job & bills in Pocket Garage.",
+    headline: "Bill + next-visit note in one go.",
     subline:
-      "Oil & brakes done. Arjun types KA 05 AB 7788, snaps the bill, and adds: “Check rear tyres at 48,000 km!”",
+      "Oil & brakes done. Arjun enters KA 05 AB 7788, attaches the invoice, and adds: “Check rear tyres at 48k!”",
     illustration: "illustrations/mobile-receipt.jpg",
-    chips: ["KA 05 AB 7788 · ₹9,250", "Tyre note armed", "No app needed first"],
+    chips: ["KA 05 AB 7788 · ₹9,250", "Tyre hook armed", "No app needed yet"],
   },
   {
     id: "scene-03",
-    audioFile: "audio/scene-03.m4a",
-    durationInFrames: 375,
-    kicker: "ONE TAP ON WHATSAPP",
-    headline: "Rohan gets a crisp branded card.",
+    chapter: "PART 1 · REPEAT CUSTOMERS",
+    audioFile: "audio/scene-03.mp3",
+    durationInFrames: 535,
+    kicker: "WHATSAPP HANDOFF",
+    headline: "Crisp branded card on WhatsApp.",
     subline:
-      "TorqueWorks is stamped right at the top. Zero login to view — and zero phone or address leaked if shared.",
+      "TorqueWorks sits proudly at the top. Zero login to view — and zero private contact details on the image.",
     illustration: "illustrations/partner-handoff.jpg",
-    chips: ["Instant WhatsApp card", "Zero PII on screenshot", "Shop name travels"],
+    chips: ["Share-safe PNG", "Zero PII exposed", "Shop name travels"],
   },
   {
     id: "scene-04",
-    audioFile: "audio/scene-04.m4a",
-    durationInFrames: 445,
-    kicker: "THAT EVENING · SAFE CLAIM",
-    headline: "Rohan claims his full PDF in one tap.",
+    chapter: "PART 1 · REPEAT CUSTOMERS",
+    audioFile: "audio/scene-04.mp3",
+    durationInFrames: 660,
+    kicker: "SAFE OWNERSHIP CLAIM",
+    headline: "Rohan claims his full PDF.",
     subline:
-      "He signs in, enters his plate, and verifies with his Invoice # — nobody else can hijack his bill!",
+      "Signs in once, enters his plate, and verifies with his Invoice # — stopping forwarded-screenshot hijackers.",
     illustration: "illustrations/feature-docs.jpg",
-    chips: ["ka-05-ab-7788 → KA05AB7788", "Invoice # verified", "Creta auto-registered"],
+    chips: ["ka-05-ab-7788 → KA05AB7788", "Invoice # proof", "Creta auto-registered"],
   },
   {
     id: "scene-05",
-    audioFile: "audio/scene-05.m4a",
-    durationInFrames: 470,
+    chapter: "PART 1 · REPEAT CUSTOMERS",
+    audioFile: "audio/scene-05.mp3",
+    durationInFrames: 775,
     kicker: "SIX MONTHS LATER · 48,000 KM",
     headline: "The reminder brings Rohan right back!",
     subline:
-      "Pocket Garage pings: “Recheck rear tyres at TorqueWorks.” Rohan taps Book Again & drops a 5★ Google review.",
+      "He taps Book Again, leaves a 5★ Google review, and TorqueWorks stays stamped on the car even at resale.",
     illustration: "illustrations/feature-service.jpg",
     chips: ["Book Again tapped", "5★ Google review", "₹0 ad spend"],
   },
   {
     id: "scene-06",
-    audioFile: "audio/scene-06.m4a",
-    durationInFrames: 430,
-    kicker: "EMPTY BAYS & OEM SCALE",
+    chapter: "PART 2 · REACH UNKNOWN CUSTOMERS",
+    audioFile: "audio/scene-06.mp3",
+    durationInFrames: 790,
+    kicker: "IDLE-BAY FLASH DROP",
+    headline: "Fill empty Thursday bays anonymously.",
+    subline:
+      "Two empty bays burning rent? Send 25% off strictly to nearby cars due this week — zero PII shared.",
+    illustration: "illustrations/partner-reach.jpg",
+    chips: ["2 empty bays filled", "Matched by car state", "0 names / phones shared"],
+  },
+  {
+    id: "scene-07",
+    chapter: "PART 2 · REACH UNKNOWN CUSTOMERS",
+    audioFile: "audio/scene-07.mp3",
+    durationInFrames: 615,
+    kicker: "SERVICE-DUE & FREE CAMPS",
+    headline: "Show up right when cars need you.",
+    subline:
+      "Reach unknown Honda Citys hitting 30k km — or invite nearby owners to a free monsoon brake & AC camp.",
+    illustration: "illustrations/mobile-receipt.jpg",
+    chips: ["Service-Due Match", "Free Inspection Camp", "High-intent bookings"],
+  },
+  {
+    id: "scene-08",
+    chapter: "PART 2 · REACH UNKNOWN CUSTOMERS",
+    audioFile: "audio/scene-08.mp3",
+    durationInFrames: 635,
+    kicker: "APARTMENT & CLUB GROUP DROPS",
+    headline: "10–20 cars in a single weekend.",
+    subline:
+      "Residents share one pop-up link inside their society WhatsApp group to unlock ₹499 wash & sealant pricing.",
+    illustration: "illustrations/hero-garage.jpg",
+    chips: ["Unlocks at 10 cars", "Society WhatsApp virality", "Zero ad waste"],
+  },
+  {
+    id: "scene-09",
+    chapter: "OEM SCALE & OUTRO",
+    audioFile: "audio/scene-09.mp3",
+    durationInFrames: 690,
+    kicker: "HONDA / TOYOTA DMS + OUTRO",
     headline: "Every service story brings cars back.",
     subline:
-      "Fill quiet Thursdays with anonymous local drops (0 PII) — or sync Honda & Toyota DMS with one webhook.",
-    illustration: "illustrations/partner-reach.jpg",
-    chips: ["22 cars matched · 0 PII", "Honda / Toyota DMS", "pocketgarage.club"],
+      "Authorized dealers sync closed repair orders via one signed webhook — zero portal training needed.",
+    illustration: "illustrations/partner-handoff.jpg",
+    chips: ["POST /api/partners/v1", "Verified OEM Sync", "pocketgarage.club"],
   },
 ];
 
@@ -100,7 +143,10 @@ const FONT_STACK =
   '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const MONO_STACK = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
-const BrandHeader: React.FC<{ sceneIndex: number }> = ({ sceneIndex }) => {
+const BrandHeader: React.FC<{ sceneIndex: number; chapter: string }> = ({
+  sceneIndex,
+  chapter,
+}) => {
   return (
     <div
       style={{
@@ -147,26 +193,27 @@ const BrandHeader: React.FC<{ sceneIndex: number }> = ({ sceneIndex }) => {
         >
           Pocket Garage
         </span>
-        <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 24 }}>|</span>
+        <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 22 }}>|</span>
         <span
           style={{
-            color: "#E9EEDB",
-            fontSize: 20,
-            fontWeight: 500,
+            color: "#FEC868",
+            fontSize: 17,
+            fontWeight: 700,
+            letterSpacing: "0.08em",
             fontFamily: FONT_STACK,
           }}
         >
-          Partner &amp; OEM Verified Sync
+          {chapter}
         </span>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         {SCENES.map((s, i) => (
           <div
             key={s.id}
             style={{
-              height: 10,
-              width: i === sceneIndex ? 38 : 12,
+              height: 9,
+              width: i === sceneIndex ? 32 : 10,
               borderRadius: 999,
               backgroundColor:
                 i === sceneIndex
@@ -193,24 +240,24 @@ const SceneWidget: React.FC<{ sceneId: string; frame: number; fps: number }> = (
     return (
       <div
         style={{
-          marginTop: 28,
-          transform: `translateY(${interpolate(pop, [0, 1], [32, 0])}px)`,
+          marginTop: 26,
+          transform: `translateY(${interpolate(pop, [0, 1], [30, 0])}px)`,
           opacity: pop,
           backgroundColor: "#FFFFFF",
           border: "2px solid #E4DDD0",
           borderRadius: 22,
-          padding: "22px 28px",
+          padding: "20px 26px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          maxWidth: 740,
+          maxWidth: 760,
         }}
       >
         <div>
-          <div style={{ fontSize: 15, color: "#55692A", fontWeight: 700, letterSpacing: "0.06em" }}>
+          <div style={{ fontSize: 14, color: "#55692A", fontWeight: 700, letterSpacing: "0.06em" }}>
             VERIFIED PARTNER BILL CARD
           </div>
-          <div style={{ fontSize: 26, color: "#473C33", fontWeight: 600, marginTop: 4 }}>
+          <div style={{ fontSize: 25, color: "#473C33", fontWeight: 600, marginTop: 4 }}>
             TorqueWorks FNG · Hyundai Creta SX
           </div>
           <div style={{ fontSize: 17, color: "#695C50", marginTop: 4, fontFamily: MONO_STACK }}>
@@ -221,8 +268,8 @@ const SceneWidget: React.FC<{ sceneId: string; frame: number; fps: number }> = (
           style={{
             backgroundColor: "#FEC868",
             color: "#473C33",
-            padding: "14px 24px",
-            borderRadius: 16,
+            padding: "12px 22px",
+            borderRadius: 14,
             fontFamily: MONO_STACK,
             fontSize: 30,
             fontWeight: 700,
@@ -239,23 +286,23 @@ const SceneWidget: React.FC<{ sceneId: string; frame: number; fps: number }> = (
     return (
       <div
         style={{
-          marginTop: 28,
+          marginTop: 26,
           transform: `translateY(${interpolate(pop, [0, 1], [28, 0])}px)`,
           opacity: pop,
           display: "inline-flex",
           alignItems: "center",
-          gap: 18,
+          gap: 16,
           backgroundColor: "#EDF1E1",
           border: "2px solid #CFD9B5",
           borderRadius: 18,
-          padding: "18px 26px",
+          padding: "16px 24px",
         }}
       >
-        <span style={{ fontFamily: MONO_STACK, fontSize: 24, color: "#695C50" }}>
+        <span style={{ fontFamily: MONO_STACK, fontSize: 23, color: "#695C50" }}>
           ka-05-ab-7788
         </span>
-        <span style={{ fontSize: 24, color: "#5F7536", fontWeight: 700 }}>→</span>
-        <span style={{ fontFamily: MONO_STACK, fontSize: 26, color: "#473C33", fontWeight: 700 }}>
+        <span style={{ fontSize: 23, color: "#5F7536", fontWeight: 700 }}>→</span>
+        <span style={{ fontFamily: MONO_STACK, fontSize: 25, color: "#473C33", fontWeight: 700 }}>
           KA05AB7788
         </span>
         <span
@@ -263,9 +310,9 @@ const SceneWidget: React.FC<{ sceneId: string; frame: number; fps: number }> = (
             transform: `scale(${checkProgress})`,
             backgroundColor: "#5F7536",
             color: "#FFFFFF",
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: 700,
-            padding: "6px 16px",
+            padding: "6px 15px",
             borderRadius: 999,
           }}
         >
@@ -276,17 +323,17 @@ const SceneWidget: React.FC<{ sceneId: string; frame: number; fps: number }> = (
   }
 
   if (sceneId === "scene-05") {
-    const cars = Math.round(interpolate(frame, [20, 120], [1, 24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
-    const alerts = Math.round(interpolate(frame, [25, 130], [1, 19], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
+    const cars = Math.round(interpolate(frame, [20, 130], [1, 24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
+    const alerts = Math.round(interpolate(frame, [25, 140], [1, 19], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
     const pipeline = Math.round(
-      interpolate(frame, [30, 145], [9250, 148000], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+      interpolate(frame, [30, 155], [9250, 148000], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
     );
     return (
       <div
         style={{
-          marginTop: 28,
+          marginTop: 26,
           display: "flex",
-          gap: 18,
+          gap: 16,
           transform: `translateY(${interpolate(pop, [0, 1], [28, 0])}px)`,
           opacity: pop,
         }}
@@ -308,8 +355,8 @@ const SceneWidget: React.FC<{ sceneId: string; frame: number; fps: number }> = (
               backgroundColor: card.bg,
               border: `2px solid ${card.border}`,
               borderRadius: 18,
-              padding: "16px 26px",
-              minWidth: 190,
+              padding: "16px 24px",
+              minWidth: 185,
             }}
           >
             <div style={{ fontSize: 13, fontWeight: 700, color: "#695C50", letterSpacing: "0.06em" }}>
@@ -317,7 +364,7 @@ const SceneWidget: React.FC<{ sceneId: string; frame: number; fps: number }> = (
             </div>
             <div
               style={{
-                fontSize: 34,
+                fontSize: 32,
                 fontWeight: 700,
                 color: card.fg,
                 fontFamily: MONO_STACK,
@@ -332,11 +379,42 @@ const SceneWidget: React.FC<{ sceneId: string; frame: number; fps: number }> = (
     );
   }
 
-  if (sceneId === "scene-06") {
+  if (sceneId === "scene-06" || sceneId === "scene-07" || sceneId === "scene-08") {
+    const label =
+      sceneId === "scene-06"
+        ? "14 anonymous cars due this week · 0 PII exposed"
+        : sceneId === "scene-07"
+          ? "22 unknown Honda Citys nearing 30k km · Opt-in only"
+          : "10 neighbours unlocked ₹499 popup · 1 society link";
     return (
       <div
         style={{
-          marginTop: 28,
+          marginTop: 26,
+          transform: `translateY(${interpolate(pop, [0, 1], [24, 0])}px)`,
+          opacity: pop,
+          backgroundColor: "#EDF1E1",
+          border: "2px solid #CFD9B5",
+          borderRadius: 16,
+          padding: "15px 24px",
+          fontSize: 21,
+          fontWeight: 600,
+          color: "#55692A",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 12,
+        }}
+      >
+        <span style={{ width: 12, height: 12, borderRadius: 999, backgroundColor: "#5F7536" }} />
+        {label}
+      </div>
+    );
+  }
+
+  if (sceneId === "scene-09") {
+    return (
+      <div
+        style={{
+          marginTop: 26,
           transform: `translateY(${interpolate(pop, [0, 1], [28, 0])}px)`,
           opacity: pop,
           backgroundColor: "#2F2823",
@@ -382,7 +460,7 @@ const SceneView: React.FC<{ scene: SceneSpec; index: number }> = ({ scene, index
       }}
     >
       <Audio src={staticFile(scene.audioFile)} />
-      <BrandHeader sceneIndex={index} />
+      <BrandHeader sceneIndex={index} chapter={scene.chapter} />
 
       <div
         style={{
@@ -411,9 +489,11 @@ const SceneView: React.FC<{ scene: SceneSpec; index: number }> = ({ scene, index
               alignItems: "center",
               padding: "8px 18px",
               borderRadius: 999,
-              backgroundColor: "#EDF1E1",
-              border: "1.5px solid #CFD9B5",
-              color: "#55692A",
+              backgroundColor: scene.chapter.includes("PART 2") ? "#FAECE0" : "#EDF1E1",
+              border: scene.chapter.includes("PART 2")
+                ? "1.5px solid #EFCBA9"
+                : "1.5px solid #CFD9B5",
+              color: scene.chapter.includes("PART 2") ? "#9B4E19" : "#55692A",
               fontSize: 16,
               fontWeight: 700,
               letterSpacing: "0.09em",
@@ -424,13 +504,13 @@ const SceneView: React.FC<{ scene: SceneSpec; index: number }> = ({ scene, index
 
           <h1
             style={{
-              fontSize: 68,
+              fontSize: 64,
               lineHeight: 1.08,
               fontWeight: 700,
               color: "#473C33",
               letterSpacing: "-0.03em",
-              marginTop: 24,
-              marginBottom: 20,
+              marginTop: 22,
+              marginBottom: 18,
             }}
           >
             {scene.headline}
@@ -438,7 +518,7 @@ const SceneView: React.FC<{ scene: SceneSpec; index: number }> = ({ scene, index
 
           <p
             style={{
-              fontSize: 28,
+              fontSize: 27,
               lineHeight: 1.45,
               color: "#695C50",
               margin: 0,
@@ -450,7 +530,7 @@ const SceneView: React.FC<{ scene: SceneSpec; index: number }> = ({ scene, index
 
           <SceneWidget sceneId={scene.id} frame={frame} fps={fps} />
 
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 32 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 30 }}>
             {scene.chips.map((chip, idx) => {
               const chipPop = spring({
                 frame: frame - (10 + idx * 8),
@@ -493,8 +573,8 @@ const SceneView: React.FC<{ scene: SceneSpec; index: number }> = ({ scene, index
             src={staticFile(scene.illustration)}
             style={{
               width: "100%",
-              maxWidth: 660,
-              maxHeight: 640,
+              maxWidth: 650,
+              maxHeight: 620,
               objectFit: "contain",
               mixBlendMode: "multiply",
               transform: `scale(${imgScale}) translateY(${imgFloatY}px)`,
@@ -524,8 +604,8 @@ const SceneView: React.FC<{ scene: SceneSpec; index: number }> = ({ scene, index
       >
         <span>
           {scene.id === "scene-05"
-            ? "*Illustrative pilot projection · Verified partner retention loop"
-            : "Zero-effort verified service history · pocketgarage.club"}
+            ? "*Illustrative pilot projection · Repeat customer retention loop"
+            : "Pocket Garage · Repeat customers + anonymous new reach · pocketgarage.club"}
         </span>
         <span style={{ fontFamily: MONO_STACK, fontWeight: 600, color: "#55692A" }}>
           0{index + 1} / 0{SCENES.length}
