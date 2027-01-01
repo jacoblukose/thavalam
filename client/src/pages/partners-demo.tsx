@@ -166,6 +166,7 @@ function PartnersDemoContent() {
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
 
   const [activeProviderId, setActiveProviderId] = useState<string>(state.providers[0]?.id ?? "prov-honda-apex");
   const [customerVehicleId, setCustomerVehicleId] = useState<string>(state.vehicles[0]?.id ?? "veh-city");
@@ -1305,10 +1306,7 @@ function PartnersDemoContent() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                setViewMode("partner");
-                setPartnerTab("poster");
-              }}
+              onClick={() => setPosterOpen(true)}
               className="h-8 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
             >
               <QrCode className="size-3.5" />
@@ -2915,6 +2913,21 @@ function PartnersDemoContent() {
           )}
         </div>
       </main>
+
+      {/* OEM-Safe Dealership Counter Poster Modal */}
+      <Dialog open={posterOpen} onOpenChange={setPosterOpen}>
+        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto bg-[#FAF7F2] border-[#E4DDD0]">
+          <DialogHeader>
+            <DialogTitle className="rg-title text-[17px] text-[#473C33]">
+              Dealership Counter Poster (Printable A4 · OEM-Safe)
+            </DialogTitle>
+            <DialogDescription className="text-[12px] text-[#695C50]">
+              Customize for any bike or car service desk, preview live, download as A4 PNG, or print straight to a table tent.
+            </DialogDescription>
+          </DialogHeader>
+          <DealerPosterPanel />
+        </DialogContent>
+      </Dialog>
 
       {/* Pitch Video Modal (Narrated MP4) */}
       <Dialog open={videoOpen} onOpenChange={setVideoOpen}>
