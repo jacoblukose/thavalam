@@ -12,6 +12,9 @@ import {
   type InsertFuelLog,
   type Notification,
   type PushToken,
+  type ServiceProvider,
+  type InsertServiceProvider,
+  type SharedBill,
   vehicles,
   serviceRecords,
   buildNotes,
@@ -22,6 +25,9 @@ import {
   notifications,
   authTokens,
   pushTokens,
+  serviceProviders,
+  sharedBills,
+  normalizePlateKey,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, inArray, gt, count } from "drizzle-orm";
@@ -91,6 +97,36 @@ export interface IStorage {
 
   // Public anonymous aggregate stats
   getPublicStats(): Promise<{ users: number; vehicles: number; entries: number }>;
+
+  // Service Partners & Shareable Bills
+  getServiceProviderByOwner(userId: string): Promise<ServiceProvider | undefined>;
+  getServiceProviderById(id: string): Promise<ServiceProvider | undefined>;
+  createServiceProvider(ownerUserId: string, input: InsertServiceProvider): Promise<ServiceProvider>;
+  getSharedBillsByProvider(providerId: string): Promise<SharedBill[]>;
+  getSharedBillByIdForProvider(id: string, providerId: string): Promise<SharedBill | undefined>;
+  getSharedBillByToken(claimToken: string): Promise<SharedBill | undefined>;
+  getUnclaimedBillsByRegistrationKey(regKey: string): Promise<SharedBill[]>;
+  getUnclaimedBillById(id: string): Promise<SharedBill | undefined>;
+  createSharedBill(input: {
+    providerId: string;
+    claimToken: string;
+    registrationNumber: string;
+    registrationKey: string;
+    vehicleModel: string;
+    title: string;
+    date: string;
+    odometerKm: number;
+    amount: number;
+    items: string[];
+    resetsInterval: boolean;
+    invoiceNumber: string;
+    nextVisitHook: string | null;
+    notes: string | null;
+    fileUrl: string | null;
+    fileName: string | null;
+  }): Promise<SharedBill>;
+  markSharedBillClaimed(id: string, userId: string, vehicleId: string): Promise<SharedBill | undefined>;
+  findVehicleByRegistrationKey(userId: string, regKey: string): Promise<Vehicle | undefined>;
 
   // Account cleanup
   getOwnedDocumentFileUrls(userId: string): Promise<string[]>;
@@ -656,6 +692,133 @@ export class DbStorage implements IStorage {
         Number(fuelRows[0]?.value ?? 0) +
         Number(docRows[0]?.value ?? 0),
     };
+  }
+
+  async getServiceProviderByOwner(userId: string): Promise<ServiceProvider | undefined> {
+    const [row] = await db
+      .select()
+      .from(serviceProviders)
+      .where(eq(serviceProviders.ownerUserId, userId));
+    return row;
+  }
+
+  async getServiceProviderById(id: string): Promise<ServiceProvider | undefined> {
+    const [row] = await db
+      .select()
+      .from(serviceProviders)
+      .where(eq(serviceProviders.id, id));
+    return row;
+  }
+
+  async createServiceProvider(ownerUserId: string, input: InsertServiceProvider): Promise<ServiceProvider> {
+    const [row] = await db
+      .insert(serviceProviders)
+      .values({
+        ownerUserId,
+        name: input.name,
+        category: input.category,
+        city: input.city,
+        gstin: input.gstin ?? null,
+        contactEmail: input.contactEmail ?? null,
+        whatsappNumber: input.whatsappNumber ?? null,
+        verified: false,
+        status: "active",
+      })
+      .returning();
+    return row;
+  }
+
+  async getSharedBillsByProvider(providerId: string): Promise<SharedBill[]> {
+    return db
+      .select()
+      .from(sharedBills)
+      .where(eq(sharedBills.providerId, providerId))
+      .orderBy(desc(sharedBills.createdAt));
+  }
+
+  async getSharedBillByIdForProvider(id: string, providerId: string): Promise<SharedBill | undefined> {
+    const [row] = await db
+      .select()
+      .from(sharedBills)
+      .where(and(eq(sharedBills.id, id), eq(sharedBills.providerId, providerId)));
+    return row;
+  }
+
+  async getSharedBillByToken(claimToken: string): Promise<SharedBill | undefined> {
+    const [row] = await db
+      .select()
+      .from(sharedBills)
+      .where(eq(sharedBills.claimToken, claimToken));
+    return row;
+  }
+
+  async getUnclaimedBillsByRegistrationKey(regKey: string): Promise<SharedBill[]> {
+    const normalized = normalizePlateKey(regKey);
+    if (!normalized) return [];
+    return db
+      .select()
+      .from(sharedBills)
+      .where(
+        and(
+          eq(sharedBills.registrationKey, normalized),
+          eq(sharedBills.claimStatus, "unclaimed"),
+        ),
+      )
+      .orderBy(desc(sharedBills.createdAt));
+  }
+
+  async getUnclaimedBillById(id: string): Promise<SharedBill | undefined> {
+    const [row] = await db
+      .select()
+      .from(sharedBills)
+      .where(and(eq(sharedBills.id, id), eq(sharedBills.claimStatus, "unclaimed")));
+    return row;
+  }
+
+  async createSharedBill(input: {
+    providerId: string;
+    claimToken: string;
+    registrationNumber: string;
+    registrationKey: string;
+    vehicleModel: string;
+    title: string;
+    date: string;
+    odometerKm: number;
+    amount: number;
+    items: string[];
+    resetsInterval: boolean;
+    invoiceNumber: string;
+    nextVisitHook: string | null;
+    notes: string | null;
+    fileUrl: string | null;
+    fileName: string | null;
+  }): Promise<SharedBill> {
+    const [row] = await db.insert(sharedBills).values(input).returning();
+    return row;
+  }
+
+  async markSharedBillClaimed(id: string, userId: string, vehicleId: string): Promise<SharedBill | undefined> {
+    const [row] = await db
+      .update(sharedBills)
+      .set({
+        claimStatus: "claimed",
+        claimedByUserId: userId,
+        claimedVehicleId: vehicleId,
+        claimedAt: new Date(),
+      })
+      .where(and(eq(sharedBills.id, id), eq(sharedBills.claimStatus, "unclaimed")))
+      .returning();
+    return row;
+  }
+
+  async findVehicleByRegistrationKey(userId: string, regKey: string): Promise<Vehicle | undefined> {
+    const normalized = normalizePlateKey(regKey);
+    if (!normalized) return undefined;
+    const [row] = await db
+      .select()
+      .from(vehicles)
+      .where(and(eq(vehicles.userId, userId), eq(vehicles.registrationKey, normalized)));
+    return row;
   }
 
   async deleteUserAccount(userId: string): Promise<void> {

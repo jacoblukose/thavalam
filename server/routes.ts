@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { z } from "zod";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema, type ServiceRecord } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema, normalizePlateKey, type ServiceRecord } from "@shared/schema";
 import {
   computeSyncedVehicleFields,
   parseScheduleOverrides,
@@ -15,6 +15,7 @@ import { fromError } from "zod-validation-error";
 import { uploadToSupabase, deleteFromSupabase, createSignedUrl, downloadFromSupabase, extractObjectPath } from "./supabase-storage";
 import { isRequestAuthenticated } from "./mobile-tokens";
 import { sendPushToUser } from "./push-notifications";
+import { registerPartnerRoutes } from "./partner-routes";
 import {
   RECEIPT_MAX_BYTES,
   SUPPORTED_PARSE_CATEGORIES,
@@ -294,6 +295,16 @@ export async function registerRoutes(
       }
       const cleanData = {
         ...result.data,
+        ...(result.data.registrationNumber !== undefined
+          ? {
+              registrationNumber: result.data.registrationNumber?.trim()
+                ? result.data.registrationNumber.trim().toUpperCase()
+                : null,
+              registrationKey: result.data.registrationNumber?.trim()
+                ? normalizePlateKey(result.data.registrationNumber)
+                : null,
+            }
+          : {}),
         ...(result.data.serviceScheduleOverrides !== undefined
           ? {
               serviceScheduleOverrides: serializeScheduleOverrides(
@@ -339,6 +350,16 @@ export async function registerRoutes(
       }
       const cleanUpdates = {
         ...result.data,
+        ...(result.data.registrationNumber !== undefined
+          ? {
+              registrationNumber: result.data.registrationNumber?.trim()
+                ? result.data.registrationNumber.trim().toUpperCase()
+                : null,
+              registrationKey: result.data.registrationNumber?.trim()
+                ? normalizePlateKey(result.data.registrationNumber)
+                : null,
+            }
+          : {}),
         ...(result.data.serviceScheduleOverrides !== undefined
           ? {
               serviceScheduleOverrides: serializeScheduleOverrides(
@@ -1209,6 +1230,8 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to delete push token" });
     }
   });
+
+  registerPartnerRoutes(app);
 
   return httpServer;
 }

@@ -11,8 +11,8 @@ export function canViewMobileApp(email?: string | null): boolean {
 }
 
 /**
- * Gates direct /partners demo access to the owner account while the
- * nav tab stays hidden during iteration.
+ * Gates direct /partnerdemo access strictly to the owner account while
+ * the public invite-only partner portal lives at /partners.
  */
 export function canViewPartnerDemo(email?: string | null): boolean {
   if (!email) return false;
