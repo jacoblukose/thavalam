@@ -11,8 +11,8 @@ export function canViewMobileApp(email?: string | null): boolean {
 }
 
 /**
- * Temporarily gates the /partners demo tab & route to the owner account
- * while iterating on the partner portal & OEM sync concept.
+ * Gates direct /partners demo access to the owner account while the
+ * nav tab stays hidden during iteration.
  */
 export function canViewPartnerDemo(email?: string | null): boolean {
   if (!email) return false;

@@ -62,6 +62,7 @@ export interface DemoServiceRecord {
   createdAt: string;
   attachment: DemoBillAttachment | null;
   notes?: string;
+  nextVisitHook?: string;
 }
 
 export interface DemoNotification {
@@ -74,11 +75,40 @@ export interface DemoNotification {
   kind: "auto_added" | "pending" | "oem_sync" | "approved" | "declined";
 }
 
+export interface DemoSharedBill {
+  id: string;
+  claimToken: string;
+  providerId: string;
+  workshop: string;
+  category: ProviderCategory;
+  city: string;
+  vehicleModel: string;
+  regNumber: string;
+  regKey: string;
+  title: string;
+  date: string;
+  odometerKm: number;
+  amount: number;
+  items: string[];
+  resetsInterval: boolean;
+  invoiceNumber: string;
+  notes?: string;
+  nextVisitHook?: string;
+  attachmentName: string;
+  attachmentMimeType: string;
+  attachmentObjectUrl?: string;
+  claimStatus: "unclaimed" | "claimed";
+  claimedVehicleId?: string;
+  claimedAt?: string;
+  createdAt: string;
+}
+
 export interface DemoState {
   providers: DemoProvider[];
   vehicles: DemoVehicle[];
   records: DemoServiceRecord[];
   notifications: DemoNotification[];
+  sharedBills: DemoSharedBill[];
   autoAcceptLinked: boolean;
 }
 
@@ -256,6 +286,7 @@ export const INITIAL_RECORDS: DemoServiceRecord[] = [
       isUploadedFile: false,
     },
     notes: "Synced automatically via Apex Honda DMS integration.",
+    nextVisitHook: "30,000 km Periodic Service due Dec 2026 · Book at Apex Honda",
   },
   {
     id: "rec-102",
@@ -385,7 +416,53 @@ export const BILL_PRESETS: BillPreset[] = [
   },
 ];
 
-export const DEMO_STORAGE_KEY = "pg_partner_demo_v1";
+export const INITIAL_SHARED_BILLS: DemoSharedBill[] = [
+  {
+    id: "sb-walkin-creta",
+    claimToken: "TW-7788-K9P",
+    providerId: "prov-torqueworks",
+    workshop: "TorqueWorks FNG Garage",
+    category: "fng",
+    city: "Bengaluru",
+    vehicleModel: "Hyundai Creta SX",
+    regNumber: "KA 05 AB 7788",
+    regKey: "KA05AB7788",
+    title: "40,000 km Major Service & Brakes",
+    date: "2026-12-30",
+    odometerKm: 39840,
+    amount: 9250,
+    items: [
+      "Fully synthetic 5W-30 oil & filter",
+      "Front brake pads replacement",
+      "Cabin AC & engine air filter",
+      "Wheel alignment & balancing",
+    ],
+    resetsInterval: true,
+    invoiceNumber: "TWF-26-7788",
+    notes: "Rear tyres at ~40% tread — recheck at 48,000 km.",
+    nextVisitHook: "Rear tyres at ~40% tread · Recheck at 48,000 km",
+    attachmentName: "TorqueWorks-TWF-26-7788.pdf",
+    attachmentMimeType: "application/pdf",
+    claimStatus: "unclaimed",
+    createdAt: "2026-12-30T10:15:00.000Z",
+  },
+];
+
+export const DEMO_STORAGE_KEY = "pg_partner_demo_v2";
+
+export function normalizePlate(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15);
+}
+
+export function generateClaimToken(regKey: string): string {
+  const digits = regKey.slice(-4) || "0000";
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 3; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `PG-${digits}-${suffix}`;
+}
 
 export function createInitialDemoState(): DemoState {
   return {
@@ -393,6 +470,7 @@ export function createInitialDemoState(): DemoState {
     vehicles: INITIAL_VEHICLES,
     records: INITIAL_RECORDS,
     notifications: INITIAL_NOTIFICATIONS,
+    sharedBills: INITIAL_SHARED_BILLS,
     autoAcceptLinked: true,
   };
 }
@@ -407,6 +485,7 @@ export function loadDemoState(): DemoState {
     }
     return {
       ...parsed,
+      sharedBills: Array.isArray(parsed.sharedBills) ? parsed.sharedBills : INITIAL_SHARED_BILLS,
       // Object URLs do not survive reloads — clear stale references cleanly.
       records: parsed.records.map((r) =>
         r.attachment?.isUploadedFile ? { ...r, attachment: { ...r.attachment, objectUrl: undefined } } : r,
@@ -425,6 +504,9 @@ export function saveDemoState(state: DemoState) {
         r.attachment?.objectUrl
           ? { ...r, attachment: { ...r.attachment, objectUrl: undefined } }
           : r,
+      ),
+      sharedBills: state.sharedBills.map((b) =>
+        b.attachmentObjectUrl ? { ...b, attachmentObjectUrl: undefined } : b,
       ),
     };
     window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(serializable));
