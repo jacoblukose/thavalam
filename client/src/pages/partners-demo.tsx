@@ -89,10 +89,11 @@ import {
 import { ShareBillDialog } from "@/components/partners/share-bill-dialog";
 import { PARTNER_TOUR_STEPS, PartnerTourBanner } from "@/components/partners/partner-tour";
 import { PartnerExplainerReel } from "@/components/partners/partner-explainer-reel";
+import { DealerPosterPanel } from "@/components/partners/dealer-poster-tab";
 import type { ShareBillCardInput } from "@/lib/share-bill-card";
 
 type ViewMode = "split" | "partner" | "customer";
-type PartnerTab = "upload" | "reach" | "register" | "api" | "sent";
+type PartnerTab = "upload" | "reach" | "poster" | "register" | "api" | "sent";
 type CustomerTab = "services" | "claim" | "pass";
 
 function CategoryIcon({ category, className = "size-4" }: { category: ProviderCategory | "general"; className?: string }) {
@@ -1304,6 +1305,19 @@ function PartnersDemoContent() {
             <Button
               variant="outline"
               size="sm"
+              onClick={() => {
+                setViewMode("partner");
+                setPartnerTab("poster");
+              }}
+              className="h-8 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+            >
+              <QrCode className="size-3.5" />
+              <span className="hidden sm:inline">Poster</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setVideoOpen(true)}
               className="h-8 border-[#FEC868] bg-[#FEC868] text-[#473C33] hover:bg-[#f5bd58] font-medium"
             >
@@ -1465,6 +1479,7 @@ function PartnersDemoContent() {
                     [
                       { id: "upload", label: "Send Bill", icon: Upload },
                       { id: "reach", label: "Reach New", icon: Megaphone },
+                      { id: "poster", label: "Poster", icon: QrCode },
                       { id: "register", label: "Register Shop", icon: Plus },
                       { id: "api", label: "OEM API / DMS", icon: Code2 },
                       { id: "sent", label: `Sent (${sentByPartner.length + state.sharedBills.length})`, icon: Clock },
@@ -1807,6 +1822,9 @@ function PartnersDemoContent() {
                     </div>
                   </div>
                 )}
+
+                {/* TAB: OEM-Safe Dealership Counter Poster */}
+                {partnerTab === "poster" && <DealerPosterPanel />}
 
                 {/* TAB: Reach New (Anonymous Discovery of Unknown Customers) */}
                 {partnerTab === "reach" && (
