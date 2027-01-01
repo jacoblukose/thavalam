@@ -32,6 +32,7 @@ export function SiteHeader({
   const isHome = location === "/";
   const isGarage = location.startsWith("/garage");
   const isMobile = location.startsWith("/mobile");
+  const isPartners = location === "/partners" || location.startsWith("/partners/");
   const showMobileApp = canViewMobileApp(user?.email);
 
   function handleSectionNav(section: HomeSection) {
@@ -113,6 +114,17 @@ export function SiteHeader({
           >
             Garage
             {isGarage && (
+              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
+            )}
+          </Link>
+          <Link
+            href="/partners"
+            className={`relative py-4 whitespace-nowrap shrink-0 transition-colors ${
+              isPartners ? "text-white font-medium" : "hover:text-white"
+            }`}
+          >
+            Partners
+            {isPartners && (
               <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC868]" />
             )}
           </Link>
@@ -201,6 +213,15 @@ export function SiteHeader({
               }`}
             >
               Garage
+            </Link>
+            <Link
+              href="/partners"
+              onClick={() => setMenuOpen(false)}
+              className={`rounded-lg px-3 py-2.5 transition-colors ${
+                isPartners ? "bg-white/12 font-medium text-white" : "hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              Partners
             </Link>
             {showMobileApp && (
               <Link

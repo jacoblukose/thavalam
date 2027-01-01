@@ -33,6 +33,7 @@ interface ShareBillDialogProps {
   cardInput: ShareBillCardInput | null;
   alreadyClaimed?: boolean;
   nextVisitHook?: string;
+  claimUrlOverride?: string;
   onTryClaimFlow?: () => void;
 }
 
@@ -42,6 +43,7 @@ export function ShareBillDialog({
   cardInput,
   alreadyClaimed = false,
   nextVisitHook,
+  claimUrlOverride,
   onTryClaimFlow,
 }: ShareBillDialogProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -63,9 +65,11 @@ export function ShareBillDialog({
 
   if (!cardInput) return null;
 
-  const claimUrl = cardInput.claimToken
-    ? `https://pocketgarage.club/claim/${cardInput.claimToken}`
-    : "https://pocketgarage.club/garage";
+  const claimUrl =
+    claimUrlOverride ||
+    (cardInput.claimToken
+      ? `https://pocketgarage.club/claim/${cardInput.claimToken}`
+      : "https://pocketgarage.club/garage");
 
   async function handleDownload() {
     if (!cardInput) return;

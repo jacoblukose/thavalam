@@ -25,6 +25,8 @@ export const vehicles = pgTable("vehicles", {
   nickname: text("nickname").notNull(),
   model: text("model").notNull(),
   year: text("year").notNull(),
+  registrationNumber: text("registration_number"),
+  registrationKey: text("registration_key"),
   purchaseDate: text("purchase_date"), // ISO YYYY-MM-DD ownership start date
   odoKm: integer("odo_km").notNull().default(0),
   lastServiceKm: integer("last_service_km").notNull().default(0),
@@ -46,6 +48,8 @@ export const insertVehicleSchema = createInsertSchema(vehicles, {
   nickname: z.string().min(1).max(100),
   model: z.string().min(1).max(100),
   year: z.string().min(1).max(10),
+  registrationNumber: z.string().max(32).nullable().optional(),
+  registrationKey: z.string().max(20).nullable().optional(),
   purchaseDate: z.string().max(20).nullable().optional(),
   serviceScheduleOverrides: z.string().max(16000).nullable().optional(),
   location: z.string().max(200).optional().default(""),
@@ -212,3 +216,79 @@ export const insertPushTokenSchema = z.object({
 
 export type InsertPushToken = z.infer<typeof insertPushTokenSchema>;
 export type PushToken = typeof pushTokens.$inferSelect;
+
+export const PARTNER_CATEGORIES = ["oem", "fng", "detailing", "wash", "tyre"] as const;
+export type PartnerCategory = (typeof PARTNER_CATEGORIES)[number];
+
+/** Normalizes any vehicle registration plate into uppercase alphanumeric lookup form. */
+export function normalizePlateKey(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15);
+}
+
+export const serviceProviders = pgTable("service_providers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerUserId: varchar("owner_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  category: text("category").notNull().default("fng"), // oem | fng | detailing | wash | tyre
+  city: text("city").notNull().default(""),
+  gstin: text("gstin"),
+  contactEmail: text("contact_email"),
+  whatsappNumber: text("whatsapp_number"),
+  verified: boolean("verified").notNull().default(false),
+  status: text("status").notNull().default("active"), // active | suspended
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertServiceProviderSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  category: z.enum(PARTNER_CATEGORIES).default("fng"),
+  city: z.string().trim().min(2).max(80),
+  gstin: z.string().trim().max(20).nullable().optional(),
+  contactEmail: z.string().trim().email().max(160).nullable().optional(),
+  whatsappNumber: z.string().trim().max(24).nullable().optional(),
+});
+
+export type InsertServiceProvider = z.infer<typeof insertServiceProviderSchema>;
+export type ServiceProvider = typeof serviceProviders.$inferSelect;
+
+export const sharedBills = pgTable("shared_bills", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  providerId: varchar("provider_id").notNull().references(() => serviceProviders.id, { onDelete: "cascade" }),
+  claimToken: text("claim_token").notNull().unique(),
+  registrationNumber: text("registration_number").notNull(),
+  registrationKey: text("registration_key").notNull(),
+  vehicleModel: text("vehicle_model").notNull(),
+  title: text("title").notNull(),
+  date: text("date").notNull(),
+  odometerKm: integer("odometer_km").notNull().default(0),
+  amount: integer("amount").notNull().default(0), // whole major units (INR)
+  items: text("items").array().notNull().default(sql`ARRAY[]::text[]`),
+  resetsInterval: boolean("resets_interval").notNull().default(true),
+  invoiceNumber: text("invoice_number").notNull(),
+  nextVisitHook: text("next_visit_hook"),
+  notes: text("notes"),
+  fileUrl: text("file_url"),
+  fileName: text("file_name"),
+  claimStatus: text("claim_status").notNull().default("unclaimed"), // unclaimed | claimed
+  claimedByUserId: varchar("claimed_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  claimedVehicleId: varchar("claimed_vehicle_id").references(() => vehicles.id, { onDelete: "set null" }),
+  claimedAt: timestamp("claimed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSharedBillSchema = z.object({
+  registrationNumber: z.string().trim().min(4).max(32),
+  vehicleModel: z.string().trim().min(2).max(120),
+  title: z.string().trim().min(2).max(200),
+  date: z.string().trim().min(4).max(20),
+  odometerKm: z.coerce.number().int().min(0).max(2000000),
+  amount: z.coerce.number().int().min(0).max(50000000),
+  items: z.array(z.string().trim().min(1).max(200)).max(40).optional().default([]),
+  resetsInterval: z.boolean().optional().default(true),
+  invoiceNumber: z.string().trim().min(1).max(80).optional(),
+  nextVisitHook: z.string().trim().max(240).nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+});
+
+export type InsertSharedBill = z.infer<typeof insertSharedBillSchema>;
+export type SharedBill = typeof sharedBills.$inferSelect;

@@ -87,6 +87,7 @@ export function AddVehicleDialog({
     nickname: "",
     model: "",
     year: "",
+    registrationNumber: "",
     odoKm: "",
     location: "",
     tags: "",
@@ -103,6 +104,7 @@ export function AddVehicleDialog({
         nickname: "",
         model: "",
         year: "",
+        registrationNumber: "",
         odoKm: "",
         location: "",
         tags: "",
@@ -131,6 +133,9 @@ export function AddVehicleDialog({
       nickname: form.nickname,
       model: form.model,
       year: form.year,
+      registrationNumber: form.registrationNumber.trim()
+        ? form.registrationNumber.trim().toUpperCase()
+        : null,
       purchaseDate: null,
       odoKm,
       lastServiceKm: 0,
@@ -193,6 +198,16 @@ export function AddVehicleDialog({
                 required
               />
             </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="registrationNumber">Registration Number (optional)</Label>
+            <Input
+              id="registrationNumber"
+              placeholder="e.g. KA 05 AB 7788"
+              value={form.registrationNumber}
+              onChange={(e) => update("registrationNumber", e.target.value.toUpperCase())}
+              className="rounded-xl font-mono"
+            />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="odoKm">Odometer (km)</Label>
@@ -293,6 +308,7 @@ export function EditVehicleDialog({
     nickname: vehicle.nickname,
     model: vehicle.model,
     year: vehicle.year,
+    registrationNumber: vehicle.registrationNumber ?? "",
     odoKm: String(vehicle.odoKm),
     location: vehicle.location,
     tags: vehicle.tags.join(", "),
@@ -307,6 +323,7 @@ export function EditVehicleDialog({
         nickname: vehicle.nickname,
         model: vehicle.model,
         year: vehicle.year,
+        registrationNumber: vehicle.registrationNumber ?? "",
         odoKm: String(vehicle.odoKm),
         location: vehicle.location,
         tags: vehicle.tags.join(", "),
@@ -346,6 +363,9 @@ export function EditVehicleDialog({
       nickname: form.nickname,
       model: form.model,
       year: form.year,
+      registrationNumber: form.registrationNumber.trim()
+        ? form.registrationNumber.trim().toUpperCase()
+        : null,
       odoKm,
       nextServiceKm: synced.nextServiceKm,
       location: form.location,
@@ -400,6 +420,16 @@ export function EditVehicleDialog({
                 required
               />
             </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="edit-registrationNumber">Registration Number (optional)</Label>
+            <Input
+              id="edit-registrationNumber"
+              placeholder="e.g. KA 05 AB 7788"
+              value={form.registrationNumber}
+              onChange={(e) => update("registrationNumber", e.target.value.toUpperCase())}
+              className="rounded-xl font-mono"
+            />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="edit-odoKm">Odometer (km)</Label>

@@ -49,6 +49,7 @@ import {
   ShareVehicleDialog,
 } from "@/components/garage/dialogs";
 import { ScanReceiptDialog } from "@/components/garage/scan-dialog";
+import { PendingBillsBanner } from "@/components/garage/pending-bills-banner";
 import type { ParseCategory } from "@/lib/receipt-scan";
 import {
   BuildNotesTab,
@@ -619,6 +620,9 @@ export default function Garage() {
                     </>
                   );
                 })()}
+
+                {/* Pending partner bills indicator (plate match, locked behind Invoice #) */}
+                <PendingBillsBanner vehicle={activeVehicle} />
 
                 {/* Clean Underline Tabs */}
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-7 min-w-0 w-full sm:mt-8">

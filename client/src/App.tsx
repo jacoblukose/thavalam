@@ -14,6 +14,8 @@ import Profile from "@/pages/profile";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import PartnersDemo from "@/pages/partners-demo";
+import PartnersPage from "@/pages/partners";
+import ClaimBillPage from "@/pages/claim-bill";
 
 function ScrollToTop() {
   const [location] = useLocation();
@@ -36,7 +38,9 @@ function Router() {
         <Route path="/profile" component={Profile} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />
-        <Route path="/partners" component={PartnersDemo} />
+        <Route path="/partners" component={PartnersPage} />
+        <Route path="/partnerdemo" component={PartnersDemo} />
+        <Route path="/claim/:token" component={ClaimBillPage} />
         <Route component={NotFound} />
       </Switch>
     </>

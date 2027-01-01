@@ -15,7 +15,20 @@ import { deleteFromSupabase } from "./supabase-storage";
 declare module "express-session" {
   interface SessionData {
     passport: { user: string };
+    oauthReturnTo?: string;
   }
+}
+
+export function sanitizeOAuthReturnTo(raw: unknown): string {
+  if (typeof raw !== "string") return "/garage";
+  const trimmed = raw.trim();
+  if (trimmed === "/garage" || trimmed === "/partners") {
+    return trimmed;
+  }
+  if (/^\/claim\/[A-Za-z0-9_-]{6,48}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return "/garage";
 }
 
 declare global {
@@ -401,6 +414,12 @@ export function setupAuth(app: Express) {
 
     app.get(
       "/api/auth/google",
+      (req, _res, next) => {
+        if (req.session) {
+          req.session.oauthReturnTo = sanitizeOAuthReturnTo(req.query.returnTo);
+        }
+        next();
+      },
       passport.authenticate("google", {
         scope: ["profile", "email"],
       }) as RequestHandler
@@ -413,6 +432,7 @@ export function setupAuth(app: Express) {
       }) as RequestHandler,
       (req, res) => {
         const user = req.user;
+        const returnTo = sanitizeOAuthReturnTo(req.session?.oauthReturnTo);
         req.session.regenerate((err) => {
           if (err) {
             console.error("Session regeneration failed:", err);
@@ -423,7 +443,7 @@ export function setupAuth(app: Express) {
               console.error("Re-login after session regeneration failed:", loginErr);
               return res.redirect("/?error=auth");
             }
-            res.redirect("/garage");
+            res.redirect(returnTo);
           });
         });
       }
