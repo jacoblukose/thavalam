@@ -18,6 +18,7 @@ import { Logo } from "@/components/logo";
 import { SiteHeader } from "@/components/site-header";
 import { canViewMobileApp } from "@/lib/mobile-access";
 import { AuthModal } from "@/components/auth-modal";
+import { useBrandTheme } from "@/lib/brand-theme";
 import { fetchCurrentUser, fetchVehicles, fetchAllDocuments, fetchPublicStats } from "@/lib/api";
 import type { VehicleDocument } from "@shared/schema";
 
@@ -33,6 +34,8 @@ export default function Home() {
     mode: "signin",
   });
   const [activeSection, setActiveSection] = useState<"home" | "features" | "how-it-works">("home");
+  const { brand } = useBrandTheme();
+  const isPorsche = brand === "porsche";
   const scrollLockUntilRef = useRef(0);
 
   useEffect(() => {
@@ -148,10 +151,32 @@ export default function Home() {
         onSignInClick={() => setAuthModal({ open: true, mode: "signin" })}
       />
 
-      {/* Full-bleed Sage Hero Band */}
-      <div className="pg-sage-band pb-14">
+      {/* Full-bleed Sage Hero Band (transforms into moody Obsidian gallery backdrop in Porsche Edition) */}
+      <div
+        className={`relative overflow-hidden pg-sage-band ${
+          isPorsche ? "min-h-[430px] flex items-center pb-16 pt-4" : "pb-14"
+        }`}
+      >
+        {isPorsche && (
+          <>
+            <img
+              src="/illustrations/oem-porsche-backdrop.jpg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-85"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/95 via-[#0D0D0D]/70 to-[#0D0D0D]/20"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0D0D0D] to-transparent"
+            />
+          </>
+        )}
         {/* Hero Band Content */}
-        <section className="mx-auto max-w-6xl px-5 pt-12 pb-6 sm:px-8 sm:pt-16">
+        <section className="relative z-10 mx-auto w-full max-w-6xl px-5 pt-12 pb-6 sm:px-8 sm:pt-16">
           <div className={`grid items-start gap-10 ${user && vehicles.length > 0 ? "lg:grid-cols-12" : hasCommunityStats ? "lg:grid-cols-12" : ""}`}>
             <motion.div
               initial={{ opacity: 0, y: 12 }}
@@ -159,18 +184,35 @@ export default function Home() {
               transition={{ duration: 0.4, ease: EASE_OUT }}
               className={user && vehicles.length > 0 ? "lg:col-span-8" : hasCommunityStats ? "lg:col-span-8" : "max-w-2xl"}
             >
+              {isPorsche && (
+                <div className="mb-4 inline-flex items-center gap-2 border-l-2 border-[#B12B28] pl-3 text-[11px] font-medium uppercase tracking-[0.2em] text-[#D4D4D4]">
+                  Porsche Edition · White-Label Concept
+                </div>
+              )}
               <h1
                 className="rg-title font-medium tracking-tight text-white"
                 style={{ fontSize: "clamp(2.2rem, 4.2vw, 3.2rem)", lineHeight: 1.08 }}
               >
-                A warm, quiet home for
-                <span className="block font-normal text-[#E9EEDB]">
-                  every ride in your garage.
-                </span>
+                {isPorsche ? (
+                  <>
+                    Every kilometer,
+                    <span className="block font-normal text-[#D4D4D4]">
+                      documented to factory standard.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    A warm, quiet home for
+                    <span className="block font-normal text-[#E9EEDB]">
+                      every ride in your garage.
+                    </span>
+                  </>
+                )}
               </h1>
               <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[#E9EEDB]">
-                Track service history, fuel efficiency, and renewals for every vehicle in your
-                garage — quietly organized in one calm logbook.
+                {isPorsche
+                  ? "A dedicated digital service archive for your Porsche — verified dealer bills, provenance records, and renewal precision, powered by Pocket Garage."
+                  : "Track service history, fuel efficiency, and renewals for every vehicle in your garage — quietly organized in one calm logbook."}
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">

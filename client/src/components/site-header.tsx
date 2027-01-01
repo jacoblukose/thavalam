@@ -1,13 +1,22 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, X } from "lucide-react";
+import { Check, ChevronDown, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Logo } from "@/components/logo";
 import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { fetchCurrentUser } from "@/lib/api";
 import { canViewMobileApp } from "@/lib/mobile-access";
+import { BRAND_THEMES, useBrandTheme, type BrandTheme } from "@/lib/brand-theme";
 
 export type HomeSection = "home" | "features" | "how-it-works";
 
@@ -34,6 +43,8 @@ export function SiteHeader({
   const isMobile = location.startsWith("/mobile");
   const isPartners = location === "/partners" || location.startsWith("/partners/");
   const showMobileApp = canViewMobileApp(user?.email);
+  const { brand, setBrand, canSwitchBrand } = useBrandTheme();
+  const isPorsche = brand === "porsche";
 
   function handleSectionNav(section: HomeSection) {
     setMenuOpen(false);
@@ -58,16 +69,112 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-40 border-b border-white/20 bg-[#5F7536]/95 backdrop-blur-md">
       <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-3 px-4 sm:px-8 md:gap-8">
-        <button
-          type="button"
-          onClick={() => handleSectionNav("home")}
-          className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Logo className="size-5 text-white" />
-          <span className="rg-title text-[15px] font-medium tracking-tight">
-            Pocket Garage
-          </span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {canSwitchBrand ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer rounded-md px-1.5 py-1 hover:bg-white/10 transition-colors"
+                  aria-label="Switch brand edition"
+                >
+                  {isPorsche ? (
+                    <span className="flex items-center gap-2.5">
+                      {/* Minimalist crest-free geometric motorsport emblem */}
+                      <svg
+                        viewBox="0 0 24 28"
+                        className="h-6 w-5 shrink-0"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M2 2h20v14c0 5.5-4.8 9-10 10.5C6.8 25 2 21.5 2 16V2z"
+                          fill="#121212"
+                          stroke="#D4AF37"
+                          strokeWidth="1.5"
+                        />
+                        <rect x="6" y="6" width="3" height="14" fill="#B12B28" />
+                        <rect x="11" y="6" width="2" height="14" fill="#D4AF37" />
+                        <rect x="15" y="6" width="3" height="14" fill="#B12B28" />
+                      </svg>
+                      <span className="flex flex-col items-start leading-none">
+                        <span className="text-[13px] font-semibold tracking-[0.28em] text-white">
+                          PORSCHE
+                        </span>
+                        <span className="text-[9px] tracking-[0.08em] text-[#BDBDBD] mt-0.5">
+                          by Pocket Garage · Concept
+                        </span>
+                      </span>
+                    </span>
+                  ) : (
+                    <>
+                      <Logo className="size-5 text-white" />
+                      <span className="rg-title text-[15px] font-medium tracking-tight">
+                        Pocket Garage
+                      </span>
+                    </>
+                  )}
+                  <ChevronDown className="size-3.5 text-white/75" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64 bg-white border-[#DEDEDE] text-[#121212]">
+                <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.08em] text-[#695C50]">
+                  OEM Brand Preview (Owner-only)
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {(Object.keys(BRAND_THEMES) as BrandTheme[]).map((themeId) => {
+                  const opt = BRAND_THEMES[themeId];
+                  const active = brand === themeId;
+                  return (
+                    <DropdownMenuItem
+                      key={themeId}
+                      onClick={() => setBrand(themeId)}
+                      className="flex items-center justify-between gap-2 cursor-pointer py-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="size-5 rounded-full border border-black/15 shrink-0 flex items-center justify-center"
+                          style={{ backgroundColor: opt.swatch }}
+                        >
+                          <span
+                            className="size-2 rounded-full"
+                            style={{ backgroundColor: opt.accent }}
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-medium text-[#121212] truncate">
+                            {opt.label}
+                          </p>
+                          <p className="text-[10px] text-[#616161] truncate">
+                            {opt.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      {active && <Check className="size-4 text-[#B12B28] shrink-0" />}
+                    </DropdownMenuItem>
+                  );
+                })}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => handleSectionNav("home")}
+                  className="text-[11px] text-[#616161] cursor-pointer"
+                >
+                  Go to homepage
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleSectionNav("home")}
+              className="flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Logo className="size-5 text-white" />
+              <span className="rg-title text-[15px] font-medium tracking-tight">
+                Pocket Garage
+              </span>
+            </button>
+          )}
+        </div>
 
         <nav className="hidden md:flex items-center gap-7 text-[13px] font-normal text-[#E9EEDB]">
           <button

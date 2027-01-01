@@ -217,3 +217,132 @@
     background-color: #F9F6F0;
   }
 }
+
+/* ============================================================
+   White-Label OEM Concept Theme: Porsche Edition
+   Strictly activated via html[data-brand="porsche"] (owner-only preview)
+   Palette: Obsidian #0D0D0D · Alabaster #F7F7F7 · Motorsport Crimson #B12B28
+   ============================================================ */
+html[data-brand="porsche"] {
+  --background: 0 0% 97%;            /* #F7F7F7 architectural alabaster */
+  --foreground: 0 0% 7%;             /* #121212 obsidian ink */
+  --card: 0 0% 100%;                 /* #FFFFFF crisp studio surface */
+  --card-foreground: 0 0% 7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 7%;
+  --border: 0 0% 87%;                /* #DEDEDE fine machined hairline */
+  --input: 0 0% 78%;                 /* #C7C7C7 crisp border */
+  --ring: 1 63% 43%;                 /* #B12B28 motorsport crimson */
+  --primary: 1 63% 43%;              /* #B12B28 crimson CTA */
+  --primary-foreground: 0 0% 100%;   /* pure white ink */
+  --secondary: 0 0% 93%;             /* #EDEDED brushed silver */
+  --secondary-foreground: 0 0% 7%;
+  --muted: 0 0% 93%;
+  --muted-foreground: 0 0% 38%;      /* #616161 graphite */
+  --accent: 0 0% 92%;
+  --accent-foreground: 0 0% 7%;
+  --teal: 1 63% 43%;
+  --teal-foreground: 0 0% 100%;
+  --destructive: 1 68% 36%;
+  --destructive-foreground: 0 0% 100%;
+
+  --sage-band: #0D0D0D;
+  --sage-band-sub: #D6D6D6;
+  --sage-band-line: rgba(255, 255, 255, 0.16);
+  --sage-accent: #B12B28;
+  --sage-soft: #F1F1F1;
+  --sage-soft-border: #D9D9D9;
+  --sage-text: #121212;
+  --apricot: #B12B28;
+  --apricot-bg: #F9EEEE;
+  --apricot-border: #E5C1C0;
+  --apricot-text: #8F1F1C;
+
+  --radius: 0.25rem;
+  --paper-surface: #F7F7F7;
+  background-color: #F7F7F7;
+}
+
+html[data-brand="porsche"] body {
+  background-color: #F7F7F7;
+  color: #121212;
+}
+
+html[data-brand="porsche"] .rg-title {
+  letter-spacing: -0.015em;
+  font-weight: 500;
+}
+
+html[data-brand="porsche"] .pg-top-sheet {
+  background-color: #F7F7F7;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+html[data-brand="porsche"] .pg-plate {
+  border-color: #C7C7C7;
+  background-color: #FFFFFF;
+  color: #121212;
+  border-radius: 2px;
+}
+
+/* Override hardcoded Sage & Honey utility classes cleanly under Porsche theme */
+html[data-brand="porsche"] [class*="bg-[#5F7536]"] {
+  background-color: #0D0D0D !important;
+  color: #FFFFFF !important;
+}
+html[data-brand="porsche"] [class*="border-[#5F7536]"] {
+  border-color: #0D0D0D !important;
+}
+html[data-brand="porsche"] [class*="text-[#5F7536]"],
+html[data-brand="porsche"] [class*="text-[#55692A]"] {
+  color: #B12B28 !important;
+}
+html[data-brand="porsche"] [class*="bg-[#FEC868]"] {
+  background-color: #B12B28 !important;
+  color: #FFFFFF !important;
+}
+html[data-brand="porsche"] [class*="hover:bg-[#fbd180]"]:hover,
+html[data-brand="porsche"] [class*="hover:bg-[#f5bd58]"]:hover {
+  background-color: #96221F !important;
+  color: #FFFFFF !important;
+}
+html[data-brand="porsche"] [class*="bg-[#F9F6F0]"],
+html[data-brand="porsche"] [class*="bg-[#FAF7F2]"] {
+  background-color: #F7F7F7 !important;
+}
+html[data-brand="porsche"] [class*="bg-[#F1ECE2]"] {
+  background-color: #EDEDED !important;
+}
+html[data-brand="porsche"] [class*="bg-[#EDF1E1]"] {
+  background-color: #F2F2F2 !important;
+}
+html[data-brand="porsche"] [class*="border-[#E4DDD0]"],
+html[data-brand="porsche"] [class*="border-[#D2C9B8]"],
+html[data-brand="porsche"] [class*="border-[#CFD9B5]"] {
+  border-color: #D8D8D8 !important;
+}
+html[data-brand="porsche"] [class*="text-[#473C33]"] {
+  color: #121212 !important;
+}
+html[data-brand="porsche"] [class*="text-[#695C50]"] {
+  color: #5C5C5C !important;
+}
+html[data-brand="porsche"] [class*="text-[#E9EEDB]"] {
+  color: #D4D4D4 !important;
+}
+html[data-brand="porsche"] [class*="bg-[#FAECE0]"] {
+  background-color: #F9EEEE !important;
+}
+html[data-brand="porsche"] [class*="border-[#EFCBA9]"] {
+  border-color: #E5C1C0 !important;
+}
+html[data-brand="porsche"] [class*="text-[#9B4E19]"] {
+  color: #8F1F1C !important;
+}
+html[data-brand="porsche"] [class*="bg-[#ABC270]"] {
+  background-color: #B12B28 !important;
+}
+html[data-brand="porsche"] .pg-art-light {
+  filter: grayscale(100%) contrast(1.08);
+}
