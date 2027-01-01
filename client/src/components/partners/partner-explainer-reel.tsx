@@ -115,7 +115,7 @@ export function PartnerExplainerReel() {
                 key={s.id}
                 type="button"
                 onClick={() => setSceneIndex(idx)}
-                className={`relative overflow-hidden rounded-full border px-2.5 py-0.5 text-[10px] transition-colors cursor-pointer ${
+                className={`relative overflow-hidden rounded-full border px-2.5 py-0.5 text-[10px] whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? "border-[#5F7536] bg-white font-medium text-[#55692A]"
                     : "border-[#E4DDD0] bg-white/60 text-[#695C50] hover:text-[#473C33]"
@@ -137,66 +137,68 @@ export function PartnerExplainerReel() {
         </div>
       </div>
 
-      {/* Animated stage */}
-      <div className="px-4 py-4 sm:px-6">
+      {/* Fixed-height animated stage (prevents layout shift while scenes cycle) */}
+      <div className="relative h-[350px] sm:h-[320px] md:h-[192px] overflow-hidden px-4 sm:px-6">
         <AnimatePresence mode="wait">
           <motion.div
             key={scene.id}
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.32, ease: "easeOut" }}
-            className="grid grid-cols-1 md:grid-cols-12 items-center gap-4"
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.28, ease: "easeOut" }}
+            className="absolute inset-0 flex items-center px-4 sm:px-6"
           >
-            {/* Illustration stage */}
-            <div className="md:col-span-4 flex items-center justify-center">
-              <div className="relative flex h-36 w-full max-w-[260px] items-center justify-center overflow-hidden rounded-xl bg-[#F9F6F0]">
-                <motion.img
-                  src={scene.illustration}
-                  alt={scene.title}
-                  initial={{ scale: 0.94 }}
-                  animate={{ scale: 1 }}
-                  transition={{ duration: 0.45, ease: "easeOut" }}
-                  className="h-full w-full object-contain pg-art-light"
-                />
+            <div className="grid w-full grid-cols-1 md:grid-cols-12 items-center gap-4">
+              {/* Illustration stage */}
+              <div className="md:col-span-4 flex items-center justify-center">
+                <div className="relative flex h-32 md:h-36 w-full max-w-[240px] items-center justify-center overflow-hidden rounded-xl bg-[#F9F6F0]">
+                  <motion.img
+                    src={scene.illustration}
+                    alt={scene.title}
+                    initial={{ scale: 0.95 }}
+                    animate={{ scale: 1 }}
+                    transition={{ duration: 0.4, ease: "easeOut" }}
+                    className="h-full w-full object-contain pg-art-light"
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* Copy + motion badges */}
-            <div className="md:col-span-8 space-y-2.5">
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#CFD9B5] bg-[#EDF1E1] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#55692A]">
-                {scene.id === "whatsapp" ? (
-                  <MessageCircle className="size-3" />
-                ) : scene.id === "claim" ? (
-                  <ShieldCheck className="size-3" />
-                ) : scene.id === "roi" ? (
-                  <Repeat className="size-3" />
-                ) : (
-                  <BadgeCheck className="size-3" />
-                )}
-                {scene.badge}
-              </span>
-
-              <h3 className="rg-title text-[19px] sm:text-[21px] text-[#473C33]">
-                {scene.title}
-              </h3>
-              <p className="text-[13px] text-[#695C50] leading-relaxed max-w-2xl">
-                {scene.caption}
-              </p>
-
-              <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4DDD0] bg-white px-2.5 py-1 text-[#473C33]">
-                  <BadgeCheck className="size-3.5 text-[#5F7536]" />
-                  {scene.highlightLeft}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#EFCBA9] bg-[#FAECE0]/70 px-2.5 py-1 text-[#9B4E19]">
-                  {scene.id === "roi" ? (
-                    <Star className="size-3.5" />
+              {/* Copy + motion badges */}
+              <div className="md:col-span-8 space-y-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#CFD9B5] bg-[#EDF1E1] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#55692A]">
+                  {scene.id === "whatsapp" ? (
+                    <MessageCircle className="size-3" />
+                  ) : scene.id === "claim" ? (
+                    <ShieldCheck className="size-3" />
+                  ) : scene.id === "roi" ? (
+                    <Repeat className="size-3" />
                   ) : (
-                    <ShieldCheck className="size-3.5" />
+                    <BadgeCheck className="size-3" />
                   )}
-                  {scene.highlightRight}
+                  {scene.badge}
                 </span>
+
+                <h3 className="rg-title text-[18px] sm:text-[20px] text-[#473C33] leading-snug line-clamp-1">
+                  {scene.title}
+                </h3>
+                <p className="text-[13px] text-[#695C50] leading-relaxed max-w-2xl line-clamp-2">
+                  {scene.caption}
+                </p>
+
+                <div className="flex flex-wrap gap-2 pt-0.5 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4DDD0] bg-white px-2.5 py-1 text-[#473C33] whitespace-nowrap">
+                    <BadgeCheck className="size-3.5 text-[#5F7536]" />
+                    {scene.highlightLeft}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#EFCBA9] bg-[#FAECE0]/70 px-2.5 py-1 text-[#9B4E19] whitespace-nowrap">
+                    {scene.id === "roi" ? (
+                      <Star className="size-3.5" />
+                    ) : (
+                      <ShieldCheck className="size-3.5" />
+                    )}
+                    {scene.highlightRight}
+                  </span>
+                </div>
               </div>
             </div>
           </motion.div>
