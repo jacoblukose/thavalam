@@ -146,6 +146,90 @@ describe("Vehicle routes", () => {
     expect(res.body).toEqual(newVehicle);
   });
 
+  it("POST /api/vehicles normalizes optional registrationNumber into registrationKey", async () => {
+    const newVehicle = {
+      id: "v2",
+      nickname: "Taigun",
+      model: "VW Taigun",
+      year: "2023",
+      registrationNumber: "KA 05 AB 7788",
+      registrationKey: "KA05AB7788",
+      fuelType: "petrol",
+    };
+    mockStorage.createVehicle.mockResolvedValueOnce(newVehicle);
+    const app = buildApp();
+    const res = await request(app, "POST", "/api/vehicles", {
+      nickname: "Taigun",
+      model: "VW Taigun",
+      year: "2023",
+      registrationNumber: "ka 05 ab 7788",
+      fuelType: "petrol",
+    });
+    expect(res.status).toBe(201);
+    expect(mockStorage.createVehicle).toHaveBeenCalledWith(
+      "user-1",
+      expect.objectContaining({
+        registrationNumber: "KA 05 AB 7788",
+        registrationKey: "KA05AB7788",
+      }),
+    );
+
+    mockStorage.createVehicle.mockResolvedValueOnce({ ...newVehicle, registrationNumber: null, registrationKey: null });
+    const cleared = await request(app, "POST", "/api/vehicles", {
+      nickname: "Taigun",
+      model: "VW Taigun",
+      year: "2023",
+      registrationNumber: "   ",
+      fuelType: "petrol",
+    });
+    expect(cleared.status).toBe(201);
+    expect(mockStorage.createVehicle).toHaveBeenLastCalledWith(
+      "user-1",
+      expect.objectContaining({
+        registrationNumber: null,
+        registrationKey: null,
+      }),
+    );
+  });
+
+  it("PATCH /api/vehicles/:id normalizes registrationNumber updates", async () => {
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.updateVehicle.mockResolvedValueOnce({
+      id: "v2",
+      nickname: "Taigun",
+      model: "VW Taigun",
+      year: "2023",
+      registrationNumber: "KA 03 MN 4829",
+      registrationKey: "KA03MN4829",
+    });
+    const app = buildApp();
+    const res = await request(app, "PATCH", "/api/vehicles/v2", {
+      registrationNumber: "ka-03-mn-4829",
+    });
+    expect(res.status).toBe(200);
+    expect(mockStorage.updateVehicle).toHaveBeenCalledWith(
+      "v2",
+      "user-1",
+      expect.objectContaining({
+        registrationNumber: "KA-03-MN-4829",
+        registrationKey: "KA03MN4829",
+      }),
+    );
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v2", registrationNumber: null, registrationKey: null });
+    const resClear = await request(app, "PATCH", "/api/vehicles/v2", { registrationNumber: "" });
+    expect(resClear.status).toBe(200);
+    expect(mockStorage.updateVehicle).toHaveBeenLastCalledWith(
+      "v2",
+      "user-1",
+      expect.objectContaining({
+        registrationNumber: null,
+        registrationKey: null,
+      }),
+    );
+  });
+
   it("POST /api/vehicles rejects invalid data", async () => {
     const app = buildApp();
     const res = await request(app, "POST", "/api/vehicles", {

@@ -579,6 +579,48 @@ describe("partner onboarding helpers & routes", () => {
     });
     expect(claimCopyFail.status).toBe(201);
 
+    // Array items (multiple form fields with same key) + null-city provider
+    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce({ ...sampleProvider, name: "!!!", city: "" });
+    mockStorage.createSharedBill.mockResolvedValueOnce(sampleBill);
+    const arrFd = new FormData();
+    arrFd.append("registrationNumber", "KA 05 AB 7788");
+    arrFd.append("vehicleModel", "Hyundai Creta");
+    arrFd.append("title", "Alignment");
+    arrFd.append("date", "2027-01-01");
+    arrFd.append("odometerKm", "40200");
+    arrFd.append("amount", "1200");
+    arrFd.append("items", "Wheel alignment");
+    arrFd.append("items", "Balancing");
+    expect((await reqForm(makeApp(true), "/api/partners/bills", arrFd)).status).toBe(201);
+
+    // Unsupported MIME type rejected by multer fileFilter
+    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    const badMimeFd = new FormData();
+    badMimeFd.append("registrationNumber", "KA 05 AB 7788");
+    badMimeFd.append("vehicleModel", "Hyundai Creta");
+    badMimeFd.append("title", "Service");
+    badMimeFd.append("date", "2027-01-01");
+    badMimeFd.append("odometerKm", "40200");
+    badMimeFd.append("amount", "500");
+    badMimeFd.append("file", new Blob(["hi"], { type: "text/plain" }), "note.txt");
+    expect((await reqForm(makeApp(true), "/api/partners/bills", badMimeFd)).status).toBe(500);
+
+    // Claim with empty provider city and invoiceNumber omitted; pending bills with empty reg plate
+    mockStorage.getSharedBillByToken.mockResolvedValueOnce({ ...sampleBill, vehicleModel: "Creta", fileUrl: null, invoiceNumber: "TW-27-1234" });
+    mockStorage.getServiceProviderById.mockResolvedValueOnce({ ...sampleProvider, city: "" });
+    mockStorage.findVehicleByRegistrationKey.mockResolvedValueOnce(undefined);
+    mockStorage.createVehicle.mockResolvedValueOnce({ ...sampleVehicle, nickname: "Creta" });
+    mockStorage.markSharedBillClaimed.mockResolvedValueOnce({ ...sampleBill, claimStatus: "claimed" });
+    mockStorage.createServiceRecord.mockResolvedValueOnce({ id: "rec-5" });
+    mockStorage.createNotification.mockResolvedValueOnce({ id: "n-5" });
+    expect(
+      (
+        await reqJson(makeApp(true), "POST", "/api/claims/PG7788-AB12CD/claim", {
+          registrationNumber: "KA05AB7788",
+        })
+      ).status,
+    ).toBe(201);
+
     // Pending bills fallback to registrationNumber when registrationKey is null
     mockStorage.getVehicle.mockResolvedValueOnce({
       ...sampleVehicle,
