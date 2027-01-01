@@ -6,6 +6,7 @@ import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { InstallPwaBanner } from "@/components/install-pwa-banner";
+import { BrandThemeProvider } from "@/lib/brand-theme";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Garage from "@/pages/garage";
@@ -51,11 +52,13 @@ function App() {
   return (
     <ThemeProvider attribute="class" forcedTheme="light" defaultTheme="light" enableSystem={false}>
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-          <InstallPwaBanner />
-        </TooltipProvider>
+        <BrandThemeProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Router />
+            <InstallPwaBanner />
+          </TooltipProvider>
+        </BrandThemeProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );
