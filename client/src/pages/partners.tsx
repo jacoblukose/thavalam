@@ -265,7 +265,7 @@ export default function PartnersPage() {
       <SiteHeader />
 
       {/* Sage Hero Band */}
-      <section className="bg-[#5F7536] text-white">
+      <section className="bg-[#5F7336] text-white overflow-hidden">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-8 sm:py-12">
           <div className="grid grid-cols-1 md:grid-cols-12 items-center gap-8">
             <div className="md:col-span-7 space-y-3">
@@ -299,12 +299,12 @@ export default function PartnersPage() {
               )}
             </div>
 
-            <div className="md:col-span-5 flex justify-center">
-              <div className="w-full max-w-[300px] rounded-2xl bg-[#F9F6F0] p-3">
+            <div className="md:col-span-5 flex justify-center md:justify-end">
+              <div className="w-full max-w-[460px]">
                 <img
-                  src="/illustrations/partner-handoff.jpg"
-                  alt="Partner workshop handing a verified bill card to a vehicle"
-                  className="w-full h-auto object-contain pg-art-light"
+                  src="/illustrations/partner-hero.jpg"
+                  alt="Modern service bay syncing a verified digital service certificate directly to an owner's phone"
+                  className="w-full h-auto object-contain select-none [mask-image:radial-gradient(ellipse_90%_88%_at_50%_50%,black_78%,transparent_100%)]"
                 />
               </div>
             </div>

@@ -1,8 +1,8 @@
 # Partner Portal & OEM Verified Service Sync — Design & Technical Proposal
 
-Status: **Draft for revisit — interactive zero-DB demo live at `/partners`**  
-Last updated: **2026-12-30**  
-Scope: Letting OEM authorized dealerships (e.g., Honda, Toyota) and third-party providers (FNG mechanics, detailing studios, wash centres, tyre shops) register on Pocket Garage and push verified service bills straight into the owner's vehicle timeline — starting as a demo and evolving into cross-integrations.
+Status: **Active proposal — Phase 0 demo live at `/partnerdemo` (owner-only), Phase 1 partner onboarding merged at `/partners` & `/claim/:token`**  
+Last updated: **2027-01-01**  
+Scope: Letting OEM authorized dealerships (e.g., Honda, Toyota) and third-party providers (FNG mechanics, detailing studios, wash centres, tyre shops) register on Pocket Garage, maintain their own isolated workshop invoice vault, and — once a customer consents once — auto-sync verified service bills straight into the owner's vehicle timeline.
 
 ---
 
@@ -10,11 +10,12 @@ Scope: Letting OEM authorized dealerships (e.g., Honda, Toyota) and third-party 
 
 Today, Pocket Garage users manually upload or scan receipts into their garage. This proposal defines a **two-sided ingestion loop** where service providers send bills directly to a vehicle so owners see verified records with zero effort.
 
-- **Now (Phase 0 — Demo):** A 100% browser-only interactive sandbox at `/partners` (`localStorage`, zero DB changes) showing **Partner Side** and **Customer Side** live, side by side.
-- **Next (Phases 1–3 — Production):** Add **normalized number-plate matching** paired with **strict ownership verification** (so a typed plate never leaks PII or lets strangers hijack bills), a lightweight partner portal, and a signed REST webhook for OEM Dealer Management Systems (DMS).
+- **Phase 0 (Done — Demo):** A 100% browser-only interactive sandbox moved to `/partnerdemo` (owner-only, `localStorage`, zero DB changes) showing **Partner Side**, **Customer Side**, Shareable Bill Cards, Reach New mechanics, Guided Tour, Explainer Reel, and printable Dealer Poster.
+- **Phase 1 (Merged — Current Production Foundation):** Invite-locked public partner portal at `/partners`, optional `registrationNumber` / `registrationKey` on `vehicles`, multipart uploads to `shared_bills`, `/claim/:token`, and `PendingBillsBanner`. *(Known gap: Phase 1 currently blurs workshop storage and consumer plate-matching inside `shared_bills` — see Section 4A below for the Phase 2 split.)*
+- **Phase 2+ (Target Architecture):** Split into **Layer 1 (Partner's Private Vault — Data Processor role)** and **Layer 2 (Consented Customer Sync — Data Fiduciary role)**, backed by **strict ownership verification**, `consent_logs`, and `vehicle_provider_links` so one-time consent unlocks **permanent zero-effort auto-add**.
 
 > [!IMPORTANT]
-> **Key design principle:** The **number plate** is the universal join key across OEMs, FNGs, detailing studios, and wash centres — **but typing a plate never grants verified ownership**. Every vehicle separates `unverified` (private user entry) from `verified` (eligible for partner bill routing and exclusive active ownership).
+> **Key design principle:** The **number plate** is the universal join key across OEMs, FNGs, detailing studios, and wash centres — **but typing a plate never grants verified ownership**, and **uploading an invoice to a shop's vault never authorizes consumer-side matching**. Every vehicle separates `unverified` (private user entry) from `verified` (eligible for `auto_accept` routing and exclusive active ownership).
 
 ---
 
@@ -33,13 +34,13 @@ Because single-brand apps rarely cover a household's full garage (multiple brand
 
 ---
 
-## 3. Phase 0 Demo (Available Now)
+## 3. Phase 0 Demo (Moved to `/partnerdemo`)
 
-- **Route:** `/partners` (run locally via `npm run dev:client` → `http://localhost:5000/partners`)
+- **Route:** `/partnerdemo` (owner-only via `canViewPartnerDemo()`) — public production portal now lives at `/partners`
 - **Files:**
   - `client/src/lib/partner-demo-data.ts` — sample providers (Honda, Toyota, TorqueWorks FNG, GlossLab Detailing, Foam & Go Wash), two vehicles (`City ZX` `KA 03 MN 4829`, `Hyryder` `KA 01 HT 2024`), bill presets, QR pass helper, `localStorage` persistence
   - `client/src/pages/partners-demo.tsx` — interactive **Side by Side / Partner View / Customer View** demo
-  - `client/src/App.tsx` — registers `<Route path="/partners" component={PartnersDemo} />`
+  - `client/src/App.tsx` — registers `<Route path="/partnerdemo" ... />` and `<Route path="/partners" ... />`
 - **Database impact:** None (`0` migrations, `0` server changes).
 - **Demo highlights:**
   - Switch between OEMs and local shops or register a new shop live
@@ -83,28 +84,66 @@ A vehicle starts as `unverified` when a user simply types a plate. Partner bill 
 
 ### 4.4 Edge Cases Handled Automatically
 - **Squatter protection:** Unverified plates do **not** reserve the plate globally and do **not** block the real owner from verifying it.
-- **Pre-signup bills (Growth loop):** Bills pushed for a `registrationKey` with no verified owner sit in a `pending_plate_bills` queue. The owner sees only a locked notice (*"1 verified bill waiting — verify ownership to unlock"*) until they prove ownership.
+- **Pre-signup bills (Consent-first unlock):** Bills uploaded for a `registrationKey` with no linked owner stay strictly inside that partner's **Layer 1 Private Vault (`provider_invoices`)** — **no consumer-side plate match or `"Awaiting bill"` banner** is shown before consent. Once the customer signs up, taps the partner's opt-in link / QR, and verifies ownership, eligible past bills sync retroactively into their garage.
 - **Used-car sales (Ownership transfer):** Enforce uniqueness only on **`verified` + `status = 'owned'`** records. When a new buyer verifies the same plate via fresh RC/DigiLocker, the previous owner's vehicle automatically moves to `sold` — keeping their **old** history read-only and blocking access to the **new** owner's future bills.
 
 ```mermaid
 flowchart TD
-  Shop["Partner / OEM submits bill for plate KA03MN4829"] --> Norm["Normalize -> registrationKey: KA03MN4829"]
-  Norm --> Check{"Verified active owner exists?"}
-  Check -- "No" --> Hold["Store in pending_plate_bills (locked, no PII exposed)"]
-  Hold --> Claim["Owner signs up & verifies (Invoice # / RC / DigiLocker)"]
-  Claim --> Deliver
-  Check -- "Yes" --> Link{"Provider trusted/linked?"}
-  Link -- "Yes (auto_accept)" --> Deliver["Insert accepted service_record + push notification"]
-  Link -- "No / first-time" --> Pending["Pending approval card (Approve once / Trust / Decline)"]
+  Shop["Partner / OEM uploads or pushes bill for plate KA03MN4829"] --> Vault["Layer 1: provider_invoices (Isolated Partner Vault — Data Processor)"]
+  Vault --> CheckConsent{"Active vehicle_provider_links consent for this plate?"}
+  CheckConsent -- "No / blocked" --> Stay["Stay in Layer 1 ONLY (Zero plate match, zero banner, zero PG use)"]
+  CheckConsent -- "Customer opts in once (QR / Invoice link / Job Card)" --> Verify{"Ownership verified? (Invoice # / RC / DigiLocker)"}
+  Verify -- "No" --> Block["Require verification before Layer 2 sync"]
+  Verify -- "Yes" --> ConsentLog["Write consent_logs + set vehicle_provider_links"]
+  ConsentLog --> Retro["Retroactively sync eligible past bills from Layer 1"]
+  CheckConsent -- "Yes (auto_accept + verified owner)" --> Deliver["Layer 2: Insert service_record + copy PDF + push notification"]
+  CheckConsent -- "Yes (ask_each_time)" --> Pending["1-tap approve/decline prompt"]
+  Retro --> Deliver
   Pending -- "Approved" --> Deliver
-  Pending -- "Declined" --> Drop["Mark declined (odo & schedule untouched)"]
+  Pending -- "Declined" --> Stay
 ```
+
+---
+
+## 4A. Two-Layer Data Privacy & One-Time Consent Architecture (DPDP)
+
+*Product & privacy architecture analysis (not formal legal advice; review final DPA and privacy notice wording with counsel before public launch).*
+
+Uploading invoices into software is **not** automatically a DPDP breach — what determines compliance is **who controls the data and what purpose it is used for**. Asking mechanics to verbally pitch consent to every walk-in customer before storing their own records fails operationally, while silently matching unconsented bills into a consumer app fails legally.
+
+The solution splits Partner Portal data into **two strictly separated layers**:
+
+| Layer | Pocket Garage's Role | Consent Model | What Happens |
+| --- | --- | --- | --- |
+| **Layer 1: Partner Private Vault** (`provider_invoices`) | **Data Processor** (acting strictly as the shop's own billing/history SaaS, like Tally or garage DMS software) | Covered by **B2B DPA** between Partner & Pocket Garage + Partner's own billing relationship & invoice privacy notice. **No separate consumer-app opt-in required** to store the shop's own invoices. | Partner freely uploads, searches, and manages all shop invoices inside their **isolated tenant**. **Zero visibility, matching, or notifications on the consumer side.** |
+| **Layer 2: Consented Customer Sync** (`service_records` via `vehicle_provider_links`) | **Data Fiduciary** (consumer vehicle vault) | **One-time opt-in per customer & vehicle** (recorded immutably in `consent_logs`) | Crossing the wall once **retroactively pulls** that customer's past eligible bills from the shop's Layer 1 vault **and auto-adds every future bill silently** (`auto_accept`). |
+
+### Mandatory Guardrails So Layer 1 Holds Up Legally
+Renaming a staging table is not enough — OEM legal teams and regulators require three real boundaries:
+1. **Hard technical wall until consent:** Zero plate matching against consumer accounts, zero `"Awaiting bill"` banners, zero push notifications, zero `/claim/` exposure, and zero PG analytics, benchmarks, AI training, or *Reach New* targeting on Layer 1 rows.
+2. **Real processor terms + real partner utility:** Every partner accepts a B2B **Data Processing Agreement (DPA)** stating Pocket Garage processes Layer 1 strictly on the partner's instructions (with deletion/export on request), updates their shop/invoice notice to mention software record-keeping vendors, **and** Layer 1 genuinely functions as the partner's own tool (searchable invoice archive, customer history lookup, re-download).
+3. **Verified unlock for Layer 2:** Once the customer opts in, ownership must be proven (invoice number / signed link today; DigiLocker / Parivahan RC verification before enabling permanent `auto_accept`) so past and future bills never route silently to someone who merely typed the same plate.
+
+### Visit 1 vs. Visit 2+ (Zero Friction for Both Sides)
+- **Visit 1 (one-time opt-in — no verbal pitch required):**
+  - *FNGs / small shops:* Append **one static footer link** to the existing WhatsApp invoice (*"Tap once to auto-save past & future bills in Pocket Garage"*) or display a waiting-area QR / outdoor sunpack board. Staff send **no extra messages** and run no separate workflow.
+  - *OEMs / dealerships:* One **unchecked checkbox** inside the existing digital job card or brand app at vehicle drop-off.
+- **Visit 2+ (true invisible auto-add):**
+  - Partner uploads/forwards the bill (Portal, WhatsApp forward, email BCC, or DMS webhook).
+  - Backend checks `vehicle_provider_links`:
+    - **`auto_accept`** (requires verified ownership) → copies the attachment into `${userId}/${vehicleId}/`, inserts directly into `service_records`, and sends one push (*"New bill added from TorqueWorks"*). **Zero scans, zero clicks, zero extra messages.**
+    - **`ask_each_time`** → sends a 1-tap approve/decline prompt without manual data entry.
+    - **`blocked` / no link** → bill stays strictly inside **Layer 1 (Private Vault)** only.
+- **Easy revocation (DPDP withdrawal right):** In vehicle settings, owners can switch any linked shop between `auto_accept`, `ask_each_time`, and `blocked` anytime. Marking a vehicle `sold` or completing ownership transfer automatically revokes all existing links so future bills never leak to a previous owner.
+
+### Current Gap vs. Phase 1 (`shared_bills`)
+In merged Phase 1 (`server/partner-routes.ts`), `POST /api/partners/bills` writes straight to `shared_bills` and immediately exposes plate-matched counts via `GET /api/vehicles/:vehicleId/pending-bills` plus public `/claim/:token` summaries **before** the customer has consented. Phase 2 should replace that single blended flow with isolated `provider_invoices` (Layer 1) + explicit `consent_logs` & `vehicle_provider_links` (Layer 2) before opening the portal beyond the controlled founder pilot.
 
 ---
 
 ## 5. Proposed Production Data Model (Additive Drizzle Changes)
 
-> Not yet implemented. All changes are additive and preserve existing `vehicles` and `service_records` rows.
+> Partially implemented in Phase 1 (`vehicles.registrationNumber`, `vehicles.registrationKey`, `service_providers`, `shared_bills`). The tables and columns below represent the **target Phase 2+ two-layer model**. All changes remain additive and preserve existing `vehicles` and `service_records` rows.
 
 ### 5.1 Columns to add to `vehicles`
 - `registrationNumber`: `text` (nullable, display value)
@@ -125,10 +164,12 @@ flowchart TD
 
 | Table | Purpose | Key Columns |
 | --- | --- | --- |
-| `service_providers` | Registered OEMs & third-party shops | `id`, `name`, `category` (`oem \| fng \| detailing \| wash \| tyre`), `city`, `gstin`, `contactEmail`, `verified`, `apiKeyHash`, `webhookSecretHash`, `status` (`pending \| active \| suspended`), `createdAt` |
-| `provider_members` | Staff logins for a partner shop | `id`, `providerId`, `userId`, `role` (`owner \| advisor`), `createdAt` |
-| `vehicle_provider_links` | Per-vehicle consent & trust policy | `id`, `vehicleId`, `providerId`, `trustMode` (`auto_accept \| ask_each_time \| blocked`), `linkedVia` (`qr \| invoice_challenge \| oem_sync \| manual`), `linkedAt` |
-| `pending_plate_bills` | Bills sent before plate is registered/verified | `id`, `providerId`, `registrationKey`, `externalInvoiceId`, `payloadJson`, `filePath`, `claimChallengeHash`, `expiresAt`, `claimedByVehicleId`, `createdAt` |
+| `service_providers` | Registered OEMs & third-party shops | `id`, `name`, `category` (`oem \| fng \| detailing \| wash \| tyre`), `city`, `gstin`, `contactEmail`, `verified`, `dpaAcceptedAt`, `dpaVersion`, `apiKeyHash`, `webhookSecretHash`, `status` (`pending \| active \| suspended`), `createdAt` |
+| `provider_members` | Staff logins & multi-role access for a partner shop | `id`, `providerId`, `userId`, `role` (`owner \| manager \| advisor`), `createdAt` |
+| `provider_invoices` | **Layer 1 (Private Vault)** — partner-isolated invoices; invisible to consumer matching until consent | `id`, `providerId`, `registrationKey`, `externalInvoiceId`, `invoiceNumber`, `serviceDate`, `odometerKm`, `totalAmount`, `payloadJson`, `filePath`, `createdAt` |
+| `consent_logs` | Immutable DPDP audit trail of customer opt-in, scope, and revocation | `id`, `userId`, `vehicleId`, `providerId`, `action` (`grant \| change_mode \| revoke \| ownership_transfer_revoke`), `consentVersion`, `channel` (`qr \| invoice_link \| job_card \| app_settings`), `createdAt` |
+| `vehicle_provider_links` | **Layer 2** per-vehicle standing consent & trust policy | `id`, `vehicleId`, `providerId`, `trustMode` (`auto_accept \| ask_each_time \| blocked`), `linkedVia` (`qr \| invoice_link \| oem_sync \| manual`), `linkedAt`, `revokedAt` |
+| `pending_plate_bills` *(superseded by `provider_invoices` + consent)* | Legacy Phase 1 concept (`shared_bills`) — avoid exposing unconsented plate matches outside controlled pilot | `id`, `providerId`, `registrationKey`, `externalInvoiceId`, `payloadJson`, `filePath`, `claimChallengeHash`, `expiresAt`, `claimedByVehicleId`, `createdAt` |
 
 ---
 
@@ -137,8 +178,8 @@ flowchart TD
 ### Partner Portal (Authenticated `provider_members`)
 - `POST /api/partners/register` — submit new shop registration (starts `verified: false`, `status: 'pending'` or sandbox-active in pilot)
 - `GET /api/partners/lookup?plate=KA03MN4829` — blind lookup returning only link status + minimal vehicle hint (rate-limited strictly against scraping)
-- `POST /api/partners/bills` — multipart upload (reuses private Supabase `vehicle-documents` bucket + optional `/api/parse-entry` auto-fill)
-- `GET /api/partners/bills` — audit log of submitted bills and their delivery status (`pending | accepted | declined`)
+- `POST /api/partners/bills` — saves invoice into **Layer 1 (`provider_invoices`)** isolated to `providerId`; triggers Layer 2 sync **only** if an active, verified `vehicle_provider_links` record exists (reuses private Supabase bucket + optional `/api/parse-entry` auto-fill)
+- `GET /api/partners/bills` — partner's own searchable Layer 1 invoice archive + sync status (`vault_only | synced | pending_approval | declined`, never leaking consumer identity for unlinked plates)
 
 ### OEM / DMS Webhook API (API Key + HMAC Signature)
 - `POST /api/partners/v1/service-records`
@@ -151,11 +192,14 @@ flowchart TD
 - `POST /api/vehicles/:vehicleId/verify-ownership` — verify via invoice challenge, uploaded document match, counter OTP, or DigiLocker callback
 - `GET /api/vehicles/:vehicleId/pending-bills` — bills awaiting approval or ownership claim
 - `POST /api/vehicles/:vehicleId/pending-bills/:id/decision` — `approve_once` | `approve_and_trust` | `decline`
-- `PUT /api/vehicles/:vehicleId/provider-links/:providerId` — change `auto_accept` / `ask_each_time` / `blocked`
+- `POST /api/vehicles/:vehicleId/provider-links` — records one-time opt-in (`consent_logs` + `vehicle_provider_links`), verifies ownership if required, and retroactively syncs eligible past Layer 1 invoices from that provider
+- `PUT /api/vehicles/:vehicleId/provider-links/:providerId` — change `auto_accept` / `ask_each_time` / `blocked` or revoke consent (writes immutable `consent_logs` entry)
 
 ### Security & Storage Guardrails
 - Reuse existing **private Supabase bucket** (`vehicle-documents`) + short-lived signed URLs (`300s`).
-- Never send PDFs or line items to unverified plates.
+- **Hard Layer 1/Layer 2 isolation:** never query `provider_invoices` from consumer endpoints unless a verified `vehicle_provider_links` grant exists for `(vehicleId, providerId)`.
+- **No silent auto-add without verified ownership:** `auto_accept` stays disabled until `registrationVerifiedAt` is set (prevents plate-squatters from silently receiving future bills).
+- **Mandatory B2B DPA gate:** require `dpaAcceptedAt` before enabling `POST /api/partners/bills`.
 - Enforce **idempotency** on `(providerId, externalInvoiceId)` so DMS retries never duplicate records.
 - Apply tight rate limiting on `lookup` (prevent plate enumeration) and strict MIME/magic-byte checks on invoice uploads (already implemented in `server/routes.ts`).
 - Log metadata only (no full VINs, phones, or invoice bodies in app logs).
@@ -166,11 +210,11 @@ flowchart TD
 
 | Phase | Target | Deliverable | Exit Criterion |
 | --- | --- | --- | --- |
-| **Phase 0 (Done)** | Demo | Zero-DB `/partners` sandbox on localhost | Used in initial shop & OEM pitch meetings |
-| **Phase 1** | Foundation | Optional `registrationNumber` / `registrationKey` on `vehicles` + UI field + basic `document_match` / `invoice_challenge` verification | Existing users can safely attach & verify plates |
-| **Phase 2** | Local Shop Pilot | Real DB-backed Partner Portal with 2–5 local FNG / detailing / wash centres in Bengaluru | Live bills + mobile push notifications working end-to-end |
-| **Phase 3** | OEM DMS Pilot | Signed `POST /api/partners/v1/service-records` webhook + API key management + sandbox environment for 1 Honda/Toyota dealer group | Real closed RO automatically synced into test customer garage |
-| **Phase 4** | Scale & Trust | DigiLocker RC integration, ownership transfer flow, verified resale PDF export, *"Book next service"* back-link | Self-serve partner onboarding + revenue experiments |
+| **Phase 0 (Done)** | Demo | Zero-DB `/partnerdemo` sandbox (owner-only) | Used in initial shop & OEM pitch meetings |
+| **Phase 1 (Merged)** | Pilot Foundation | Public invite-locked `/partners`, optional `registrationNumber`/`registrationKey` on `vehicles`, `shared_bills`, `/claim/:token`, `PendingBillsBanner` | Founder end-to-end pitch & test flow working |
+| **Phase 2** | Two-Layer Vault + Consent | Split `provider_invoices` (Layer 1 isolated vault + B2B DPA) from `consent_logs` & `vehicle_provider_links` (Layer 2 auto-sync + retroactive pull); add `provider_members` multi-role access | Zero unconsented plate matching; 2–5 local pilots running live |
+| **Phase 3** | Verification & OEM DMS Pilot | DigiLocker / Parivahan RC ownership verification (unlocking safe `auto_accept`), ownership transfer revocation, signed `POST /api/partners/v1/service-records` webhook | Real closed RO automatically synced into verified owner garage |
+| **Phase 4** | Scale & Trust | Inbound WhatsApp/email adapter, verified resale PDF export, *"Book next service"* back-link | Self-serve partner onboarding + revenue experiments |
 
 ---
 
@@ -182,4 +226,5 @@ flowchart TD
 4. **Monetization / pricing:** Free for local shops during growth, paid OEM DMS integration / booking referrals, or freemium verified shop badge?
 5. **Category schedule rules:** Confirm which categories can ever default `resetsInterval = true` (`oem` periodic service & major `fng` service only; never `wash`, `detailing`, or `tyre`).
 6. **Consent notifications:** Push notification copy when a bill arrives on an unverified plate (strictly generic with zero cost/shop-detail leak vs. showing shop name only).
-7. **Retention & DPDP compliance:** Expiry window for unclaimed `pending_plate_bills` (e.g., 180 days) and account-deletion handling (retain anonymized audit hash vs. hard delete).
+7. **Retention, DPA & DPDP compliance:** Finalize B2B DPA wording with legal counsel, default retention period for Layer 1 `provider_invoices` (aligned with shop tax/record obligations, e.g., 7 years or partner-controlled deletion), account-deletion behavior (hard-delete consumer Layer 2 copy & revoke `vehicle_provider_links`, retain anonymized `consent_logs` hash as proof of consent/withdrawal), and **never** expose Layer 1 records to consumer matching prior to opt-in.
+8. **Retroactive sync window:** When a customer opts in once at a shop, should Layer 2 pull **all** historical bills matching their verified vehicle from that shop, or only the last N months / bills with matching invoice proof?
