@@ -29,7 +29,7 @@ export default function Privacy() {
           <h1 className="rg-title text-3xl font-semibold tracking-tight sm:text-4xl">
             Privacy Policy
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">Last updated: December 30, 2026</p>
+          <p className="mt-2 text-sm text-muted-foreground">Last updated: January 2, 2027</p>
 
           <div className="mt-9 space-y-7 text-[15px] leading-relaxed text-foreground/90">
             <section>
@@ -52,8 +52,9 @@ export default function Privacy() {
               <h2 className="rg-title text-lg font-semibold text-foreground">3. Information we collect</h2>
               <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
                 <li><strong className="text-foreground">Account information:</strong> Name, email address, profile picture (when provided), and provider account identifier from Google Sign-In or Sign in with Apple.</li>
-                <li><strong className="text-foreground">Garage records:</strong> Vehicle details, odometer readings, service records, fuel logs, build notes, preferences (currency, timezone), and sharing relationships you create.</li>
+                <li><strong className="text-foreground">Garage records:</strong> Vehicle details (including optional registration number and VIN, if you add them), odometer readings, service records, fuel logs, EV charging logs, build notes, preferences (currency, timezone), and sharing relationships you create.</li>
                 <li><strong className="text-foreground">Uploaded documents &amp; bills:</strong> Insurance policies, PUC certificates, warranties, and service bills (PDF, JPEG, PNG, or WebP) that you choose to upload or scan.</li>
+                <li><strong className="text-foreground">Service partner &amp; shared bill data (invite-only pilot):</strong> If you register as a Service Partner on <code className="pg-num rounded bg-secondary px-1.5 py-0.5 text-xs">/partners</code>, we collect your business details (workshop name, category, city, contact details, and optional GSTIN) along with the service bills and invoice metadata you submit for a vehicle.</li>
                 <li><strong className="text-foreground">Mobile device data:</strong> If you enable mobile notifications, an Expo push notification token, platform (<code className="pg-num rounded bg-secondary px-1.5 py-0.5 text-xs">ios</code> / <code className="pg-num rounded bg-secondary px-1.5 py-0.5 text-xs">android</code>), and optional device name.</li>
                 <li><strong className="text-foreground">Operational logs:</strong> Basic request metadata (HTTP method, path, status code, response time, and scan outcome counts). We do not log uploaded images, PDFs, authentication tokens, or extracted document text.</li>
               </ul>
@@ -103,6 +104,24 @@ export default function Privacy() {
               <p className="mt-2 text-muted-foreground">
                 If you share a vehicle with another Pocket Garage user by email, that user can view and interact with that vehicle&apos;s details, service records, fuel logs, build notes, and uploaded documents until you revoke access. Only share vehicles with people you trust.
               </p>
+            </section>
+
+            <section>
+              <h2 className="rg-title text-lg font-semibold text-foreground">7A. Service partners &amp; shared bills (pilot)</h2>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
+                <li>
+                  <strong className="text-foreground">Share-safe cards &amp; claim links:</strong> Partners can generate a summary bill card and a private one-time claim link (<code className="pg-num rounded bg-secondary px-1.5 py-0.5 text-xs">/claim/:token</code>) so you can add a service record and invoice copy into your garage. Summary pages hide internal storage paths, and shareable PNG cards are designed to exclude owner phone numbers, emails, and street addresses.
+                </li>
+                <li>
+                  <strong className="text-foreground">Pending bill matching (no PII exposed):</strong> When you optionally add a registration number to a vehicle, Pocket Garage checks for unclaimed pilot bills matching that plate and shows only minimal metadata (workshop name, city, and service date) — amounts, line items, claim tokens, invoice numbers, and attached files are withheld until you claim the bill with valid proof.
+                </li>
+                <li>
+                  <strong className="text-foreground">Pilot ownership verification note:</strong> During the current pilot, registration numbers you enter are <strong className="text-foreground">not yet verified against government RC/DigiLocker records</strong>. Only add registration numbers and claim bills for vehicles you own or are authorized to manage.
+                </li>
+                <li>
+                  <strong className="text-foreground">Partner-side responsibility &amp; storage:</strong> Partners are required under our Terms to obtain lawful permission from their customers before uploading bills containing personal information. Once you claim a bill, its file is copied into your private storage path (<code className="pg-num rounded bg-secondary px-1.5 py-0.5 text-xs">vehicle-documents</code>) and treated like your own garage record; deleting your account permanently removes your claimed copy.
+                </li>
+              </ul>
             </section>
 
             <section>

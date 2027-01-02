@@ -29,7 +29,7 @@ export default function Terms() {
           <h1 className="rg-title text-3xl font-semibold tracking-tight sm:text-4xl">
             Terms of Service
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">Last updated: December 30, 2026</p>
+          <p className="mt-2 text-sm text-muted-foreground">Last updated: January 2, 2027</p>
 
           <div className="mt-9 space-y-7 text-[15px] leading-relaxed text-foreground/90">
             <section>
@@ -70,8 +70,21 @@ export default function Terms() {
             <section>
               <h2 className="rg-title text-lg font-semibold text-foreground">5. Acceptable use</h2>
               <p className="mt-2 text-muted-foreground">
-                You agree not to upload illegal or malicious files, attempt unauthorized access to other users&apos; accounts or vehicles, circumvent rate limits or security controls, scrape the Service, use automated scripts to abuse AI scanning, or disrupt Pocket Garage for others.
+                You agree not to upload illegal or malicious files, attempt unauthorized access to other users&apos; accounts or vehicles, register a vehicle plate or claim a bill for a vehicle you do not own or have authority to manage, circumvent rate limits or security controls, scrape the Service, use automated scripts to abuse AI scanning, or disrupt Pocket Garage for others.
               </p>
+            </section>
+
+            <section>
+              <h2 className="rg-title text-lg font-semibold text-foreground">5A. Service Partners &amp; Shared Bills (Invite-Only Pilot)</h2>
+              <p className="mt-2 text-muted-foreground">
+                If you register as a workshop, dealership, detailing studio, wash centre, or other Service Partner on <code className="pg-num rounded bg-secondary px-1.5 py-0.5 text-xs">/partners</code>, you additionally agree that:
+              </p>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
+                <li><strong className="text-foreground">Lawful permission &amp; customer consent:</strong> You hold all required rights and customer permission/consent under applicable law (including India&apos;s DPDP Act, 2023) before uploading any service bill, invoice, or document containing personal information to Pocket Garage.</li>
+                <li><strong className="text-foreground">Accuracy &amp; compliance:</strong> You are solely responsible for the accuracy of uploaded bills, pricing, GST/tax compliance, workmanship, parts, and any warranties offered to your customers.</li>
+                <li><strong className="text-foreground">No unauthorized use:</strong> You will only issue bills for genuine services performed by your business and will not use Pocket Garage to harvest, scrape, or contact unrelated vehicle owners.</li>
+                <li><strong className="text-foreground">No agency or liability:</strong> Pocket Garage is an independent record-keeping platform and is not a party to any repair contract, payment, guarantee, or dispute between you and a vehicle owner. We may revoke partner access or remove submitted bills at any time for suspected misuse or legal compliance.</li>
+              </ul>
             </section>
 
             <section>
