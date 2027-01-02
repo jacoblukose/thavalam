@@ -11,17 +11,21 @@ import {
   Gauge,
   KeyRound,
   Lock,
+  Plus,
   QrCode,
   Repeat,
   Share2,
   ShieldCheck,
   Sparkles,
   Store,
+  Trash2,
   Upload,
+  UserPlus,
+  Users,
   Wrench,
   X,
 } from "lucide-react";
-import type { PartnerCategory, ServiceProvider, SharedBill } from "@shared/schema";
+import type { PartnerCategory, ProviderRole, ServiceProvider, SharedBill } from "@shared/schema";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +39,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { fetchCurrentUser } from "@/lib/api";
 import { formatInr } from "@/lib/partner-demo-data";
@@ -42,8 +63,15 @@ import { ShareBillDialog } from "@/components/partners/share-bill-dialog";
 import { DealerPosterPanel } from "@/components/partners/dealer-poster-tab";
 import type { ShareBillCardInput } from "@/lib/share-bill-card";
 
+type ProviderWithRole = ServiceProvider & {
+  role: ProviderRole;
+  isPrimaryOwner: boolean;
+};
+
 interface PartnerMeResponse {
-  provider: ServiceProvider | null;
+  provider: ProviderWithRole | null;
+  role: ProviderRole | null;
+  providers: ProviderWithRole[];
   onboardingLocked: boolean;
   onboardingConfigured: boolean;
   stats: {
@@ -53,6 +81,42 @@ interface PartnerMeResponse {
     repeatPipelineInr: number;
   };
 }
+
+interface PartnerMemberRow {
+  id: string;
+  providerId: string;
+  userId: string | null;
+  email: string;
+  role: ProviderRole;
+  name: string | null;
+  picture: string | null;
+  createdAt: string;
+}
+
+interface PartnerMembersResponse {
+  primaryOwner: {
+    id: string;
+    name: string;
+    email: string;
+    picture: string | null;
+    role: "owner";
+  };
+  members: PartnerMemberRow[];
+}
+
+const ROLE_LABELS: Record<ProviderRole, string> = {
+  owner: "Owner",
+  manager: "Manager",
+  advisor: "Advisor",
+};
+
+const ROLE_BADGE_STYLES: Record<ProviderRole, string> = {
+  owner: "border-[#5F7536]/30 bg-[#EDF1E1] text-[#55692A]",
+  manager: "border-[#EFCBA9] bg-[#FAECE0] text-[#9B4E19]",
+  advisor: "border-[#D2C9B8] bg-[#F9F6F0] text-[#695C50]",
+};
+
+const ACTIVE_PROVIDER_KEY = "pg_active_partner_id";
 
 const CATEGORY_OPTIONS: { value: PartnerCategory; label: string; resetsDefault: boolean }[] = [
   { value: "fng", label: "Independent Workshop (FNG)", resetsDefault: true },
@@ -77,20 +141,49 @@ function CategoryIcon({ category, className = "size-4" }: { category: string; cl
   }
 }
 
-async function fetchPartnerMe(): Promise<PartnerMeResponse> {
-  const res = await fetch("/api/partners/me", { credentials: "include" });
+async function fetchPartnerMe(providerId?: string | null): Promise<PartnerMeResponse> {
+  const qs = providerId ? `?providerId=${encodeURIComponent(providerId)}` : "";
+  const res = await fetch(`/api/partners/me${qs}`, { credentials: "include" });
   if (!res.ok) throw new Error("Failed to load partner profile");
   return res.json();
 }
 
-async function fetchPartnerBills(): Promise<SharedBill[]> {
-  const res = await fetch("/api/partners/bills", { credentials: "include" });
+async function fetchPartnerBills(providerId: string): Promise<SharedBill[]> {
+  const res = await fetch(`/api/partners/bills?providerId=${encodeURIComponent(providerId)}`, {
+    credentials: "include",
+  });
   if (!res.ok) throw new Error("Failed to load partner bills");
+  return res.json();
+}
+
+async function fetchPartnerMembers(providerId: string): Promise<PartnerMembersResponse> {
+  const res = await fetch(`/api/partners/${encodeURIComponent(providerId)}/members`, {
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error("Failed to load team members");
   return res.json();
 }
 
 export default function PartnersPage() {
   const queryClient = useQueryClient();
+  const [selectedProviderId, setSelectedProviderId] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem(ACTIVE_PROVIDER_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  function selectProvider(id: string | null) {
+    setSelectedProviderId(id);
+    try {
+      if (id) window.localStorage.setItem(ACTIVE_PROVIDER_KEY, id);
+      else window.localStorage.removeItem(ACTIVE_PROVIDER_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   const { data: user, isLoading: userLoading } = useQuery({
     queryKey: ["currentUser"],
     queryFn: fetchCurrentUser,
@@ -99,21 +192,38 @@ export default function PartnersPage() {
   });
 
   const { data: partnerMe, isLoading: partnerLoading } = useQuery({
-    queryKey: ["partnerMe"],
-    queryFn: fetchPartnerMe,
+    queryKey: ["partnerMe", selectedProviderId],
+    queryFn: () => fetchPartnerMe(selectedProviderId),
     enabled: Boolean(user),
     retry: false,
   });
 
   const provider = partnerMe?.provider ?? null;
+  const providers = partnerMe?.providers ?? [];
+  const activeRole: ProviderRole | null = partnerMe?.role ?? provider?.role ?? null;
+  const canManageTeam = activeRole === "owner" || activeRole === "manager";
+  const isOwner = activeRole === "owner";
+  const isPrimaryOwner = Boolean(provider?.isPrimaryOwner);
 
   const { data: bills = [] } = useQuery({
-    queryKey: ["partnerBills"],
-    queryFn: fetchPartnerBills,
+    queryKey: ["partnerBills", provider?.id],
+    queryFn: () => fetchPartnerBills(provider!.id),
     enabled: Boolean(provider),
   });
 
-  const [activeTab, setActiveTab] = useState<"issue" | "bills" | "poster">("issue");
+  const { data: teamData } = useQuery({
+    queryKey: ["partnerMembers", provider?.id],
+    queryFn: () => fetchPartnerMembers(provider!.id),
+    enabled: Boolean(provider && canManageTeam),
+  });
+
+  const [activeTab, setActiveTab] = useState<"issue" | "bills" | "team" | "poster">("issue");
+  const [addFirmOpen, setAddFirmOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  // Team invite form state
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<ProviderRole>("advisor");
 
   // Invite-only onboarding form state
   const [inviteCode, setInviteCode] = useState("");
@@ -164,24 +274,137 @@ export default function PartnersPage() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Could not complete partner onboarding");
-      return body as ServiceProvider;
+      return body as ProviderWithRole;
     },
     onSuccess: (created) => {
+      selectProvider(created.id);
       queryClient.invalidateQueries({ queryKey: ["partnerMe"] });
+      setAddFirmOpen(false);
+      setShopName("");
+      setShopGstin("");
+      setShopEmail("");
+      setShopWhatsapp("");
+      setInviteCode("");
       toast({
         title: "Partner shop activated",
         description: `${created.name} is ready to issue verified bills.`,
       });
-      setInviteCode("");
     },
     onError: (err: Error) => {
       toast({ title: "Onboarding locked", description: err.message, variant: "destructive" });
     },
   });
 
+  const deleteFirmMutation = useMutation({
+    mutationFn: async (providerId: string) => {
+      const res = await fetch(`/api/partners/${encodeURIComponent(providerId)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Failed to delete partner shop");
+      return body as { deleted: boolean; providerId: string };
+    },
+    onSuccess: (_data, deletedId) => {
+      const remaining = providers.filter((p) => p.id !== deletedId);
+      selectProvider(remaining[0]?.id ?? null);
+      setDeleteDialogOpen(false);
+      setActiveTab("issue");
+      queryClient.invalidateQueries({ queryKey: ["partnerMe"] });
+      queryClient.invalidateQueries({ queryKey: ["partnerBills"] });
+      toast({
+        title: "Partner shop deleted",
+        description: "Unclaimed bills and team access were removed. Claimed customer copies remain safe.",
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not delete firm", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const inviteMemberMutation = useMutation({
+    mutationFn: async () => {
+      if (!provider) throw new Error("No active partner shop");
+      const res = await fetch(`/api/partners/${encodeURIComponent(provider.id)}/members`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          email: inviteEmail.trim().toLowerCase(),
+          role: inviteRole,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not add team member");
+      return body as PartnerMemberRow;
+    },
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: ["partnerMembers", provider?.id] });
+      setInviteEmail("");
+      setInviteRole("advisor");
+      toast({
+        title: "Teammate added",
+        description: `${created.email} now has ${ROLE_LABELS[created.role]} access.`,
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not invite teammate", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const updateMemberRoleMutation = useMutation({
+    mutationFn: async ({ memberId, role }: { memberId: string; role: ProviderRole }) => {
+      if (!provider) throw new Error("No active partner shop");
+      const res = await fetch(
+        `/api/partners/${encodeURIComponent(provider.id)}/members/${encodeURIComponent(memberId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ role }),
+        },
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not update role");
+      return body;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["partnerMembers", provider?.id] });
+      toast({ title: "Role updated" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not update role", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const removeMemberMutation = useMutation({
+    mutationFn: async (memberId: string) => {
+      if (!provider) throw new Error("No active partner shop");
+      const res = await fetch(
+        `/api/partners/${encodeURIComponent(provider.id)}/members/${encodeURIComponent(memberId)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not remove team member");
+      return body;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["partnerMembers", provider?.id] });
+      queryClient.invalidateQueries({ queryKey: ["partnerMe"] });
+      toast({ title: "Member removed" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not remove member", description: err.message, variant: "destructive" });
+    },
+  });
+
   const issueBillMutation = useMutation({
     mutationFn: async () => {
       const fd = new FormData();
+      if (provider) fd.append("providerId", provider.id);
       fd.append("registrationNumber", regNumber.trim());
       fd.append("vehicleModel", vehicleModel.trim());
       fd.append("title", billTitle.trim());
@@ -273,10 +496,10 @@ export default function PartnersPage() {
                 <Lock className="size-3" /> Invite-only pilot · Open to preview
               </span>
               <h1 className="rg-title text-[30px] sm:text-[38px] leading-[1.12] tracking-tight">
-                Send verified service bills that bring customers back.
+                Keep customers coming back after every service.
               </h1>
               <p className="text-[14px] sm:text-[15px] text-[#E9EEDB] max-w-xl leading-relaxed">
-                For workshops, detailing studios, wash centres, and dealerships. Share a clean branded bill card on WhatsApp, arm next-visit reminders, and let owners claim the full PDF into their Pocket Garage.
+                Send clean digital bills to your customers on WhatsApp. Add a reminder for their next oil change, tyre check, or coating top-up so your shop stays top of mind when it&apos;s due — no change to your current billing software.
               </p>
 
               {!user && !userLoading && (
@@ -315,38 +538,49 @@ export default function PartnersPage() {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 space-y-8">
         {/* Public overview cards when signed out OR onboarding */}
         {!provider && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[
-              {
-                icon: Share2,
-                title: "Share-safe WhatsApp cards",
-                desc: "No thermal paper clutter. Generate crisp branded PNG summaries with zero owner phone or address printed.",
-              },
-              {
-                icon: Repeat,
-                title: "Armed repeat-visit hooks",
-                desc: "Attach tyre rechecks, 6-month ceramic top-ups, or next service reminders that point back to your bays.",
-              },
-              {
-                icon: ShieldCheck,
-                title: "Zero POS changes",
-                desc: "Works alongside Tally, Vyapar, Zoho, or legacy billing. Customers claim bills directly into their private account.",
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-2xl border border-[#E4DDD0] bg-white p-5 space-y-2"
-                >
-                  <div className="flex size-9 items-center justify-center rounded-lg bg-[#EDF1E1] text-[#5F7536]">
-                    <Icon className="size-4.5" />
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                {
+                  icon: Share2,
+                  title: "Clean WhatsApp bill cards",
+                  desc: "Replace crumpled paper slips with a neat digital receipt carrying your shop name. No phone number or address is shown on the shared image.",
+                },
+                {
+                  icon: Repeat,
+                  title: "Next-visit reminders",
+                  desc: "Add a follow-up note — like a 6-month coating top-up or next service km — so customers remember to return to your shop, not somewhere else.",
+                },
+                {
+                  icon: ShieldCheck,
+                  title: "Keep your billing software",
+                  desc: "Use Tally, Vyapar, Zoho, or your dealer system as usual. Enter the bill here in 20 seconds and share the link; customers save the full bill in their garage.",
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="rounded-2xl border border-[#E4DDD0] bg-white p-5 space-y-2"
+                  >
+                    <div className="flex size-9 items-center justify-center rounded-lg bg-[#EDF1E1] text-[#5F7536]">
+                      <Icon className="size-4.5" />
+                    </div>
+                    <h2 className="rg-title text-[16px] text-[#473C33]">{item.title}</h2>
+                    <p className="text-[13px] text-[#695C50] leading-relaxed">{item.desc}</p>
                   </div>
-                  <h2 className="rg-title text-[16px] text-[#473C33]">{item.title}</h2>
-                  <p className="text-[13px] text-[#695C50] leading-relaxed">{item.desc}</p>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+
+            <div className="rounded-2xl border border-[#E4DDD0] bg-white/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[#473C33]">
+              <span className="font-medium text-[#55692A] shrink-0">How it works:</span>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#695C50]">
+                <span><strong className="text-[#473C33]">1.</strong> Enter or upload the bill</span>
+                <span><strong className="text-[#473C33]">2.</strong> Share card &amp; link on WhatsApp</span>
+                <span><strong className="text-[#473C33]">3.</strong> Customer saves it &amp; gets reminded to return</span>
+              </div>
+            </div>
           </div>
         )}
 
@@ -515,8 +749,56 @@ export default function PartnersPage() {
         {/* STATE 3: Active Registered Partner Dashboard (Live DB) */}
         {user && provider && (
           <section className="space-y-5">
-            {/* Active shop summary + Live ROI Strip */}
+            {/* Active shop summary + Multi-Firm Switcher + Live ROI Strip */}
             <div className="rounded-2xl border border-[#E4DDD0] bg-white p-5 space-y-4">
+              {/* Firm switcher row */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DDD0] pb-3">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {providers.length > 1 ? (
+                    <Select
+                      value={provider.id}
+                      onValueChange={(id) => {
+                        selectProvider(id);
+                        setActiveTab("issue");
+                      }}
+                    >
+                      <SelectTrigger className="h-8 w-[240px] border-[#D2C9B8] bg-[#F9F6F0] text-[12px] font-medium">
+                        <SelectValue placeholder="Switch partner firm" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {providers.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name} ({ROLE_LABELS[p.role]})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <span className="text-[11px] uppercase tracking-[0.06em] text-[#695C50] font-medium">
+                      Active Partner Firm
+                    </span>
+                  )}
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                      ROLE_BADGE_STYLES[activeRole ?? "advisor"]
+                    }`}
+                  >
+                    {ROLE_LABELS[activeRole ?? "advisor"]}
+                  </span>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAddFirmOpen(true)}
+                  className="h-8 border-[#D2C9B8] bg-[#F9F6F0] text-[12px] text-[#473C33] hover:bg-[#EDF1E1]"
+                >
+                  <Plus className="size-3.5" />
+                  Add another firm
+                </Button>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="flex size-11 items-center justify-center rounded-xl bg-[#EDF1E1] text-[#5F7536]">
@@ -540,6 +822,7 @@ export default function PartnersPage() {
                     [
                       { id: "issue", label: "Issue Bill", icon: Upload },
                       { id: "bills", label: `Issued (${bills.length})`, icon: Clock },
+                      ...(canManageTeam ? [{ id: "team" as const, label: "Team & Roles", icon: Users }] : []),
                       { id: "poster", label: "Counter Poster", icon: QrCode },
                     ] as const
                   ).map((t) => {
@@ -848,6 +1131,204 @@ export default function PartnersPage() {
               </div>
             )}
 
+            {/* Tab: Team & Roles */}
+            {activeTab === "team" && canManageTeam && (
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-[#E4DDD0] bg-white p-5 sm:p-6 space-y-5">
+                  <div>
+                    <h3 className="rg-title text-[17px] text-[#473C33]">
+                      Team &amp; Role Access
+                    </h3>
+                    <p className="text-[12px] text-[#695C50]">
+                      Share <span className="font-medium text-[#473C33]">{provider.name}</span> with managers or service advisors by email. Invited staff sign in with Google — no pilot invite code needed.
+                    </p>
+                  </div>
+
+                  {/* Invite form */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      inviteMemberMutation.mutate();
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 rounded-xl border border-[#E4DDD0] bg-[#F9F6F0] p-3.5"
+                  >
+                    <div className="sm:col-span-6">
+                      <Label htmlFor="invite-email" className="text-[11px] text-[#695C50]">
+                        Teammate Google email
+                      </Label>
+                      <Input
+                        id="invite-email"
+                        type="email"
+                        required
+                        value={inviteEmail}
+                        onChange={(e) => setInviteEmail(e.target.value)}
+                        placeholder="advisor@yourshop.in"
+                        className="mt-1 h-9 bg-white border-[#D2C9B8] text-[13px]"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <Label className="text-[11px] text-[#695C50]">Role</Label>
+                      <Select
+                        value={inviteRole}
+                        onValueChange={(v) => setInviteRole(v as ProviderRole)}
+                      >
+                        <SelectTrigger className="mt-1 h-9 bg-white border-[#D2C9B8] text-[12px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="advisor">Advisor</SelectItem>
+                          {isOwner && <SelectItem value="manager">Manager</SelectItem>}
+                          {isOwner && <SelectItem value="owner">Owner</SelectItem>}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="sm:col-span-3 flex items-end">
+                      <Button
+                        type="submit"
+                        disabled={inviteMemberMutation.isPending}
+                        className="w-full h-9 bg-[#5F7536] text-white hover:bg-[#51652d] text-[12px]"
+                      >
+                        <UserPlus className="size-3.5" />
+                        {inviteMemberMutation.isPending ? "Adding…" : "Add member"}
+                      </Button>
+                    </div>
+                  </form>
+
+                  {/* Role legend */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+                    <div className="rounded-lg border border-[#CFD9B5] bg-[#EDF1E1]/50 p-2.5">
+                      <p className="font-medium text-[#55692A]">Owner</p>
+                      <p className="text-[#695C50] mt-0.5">Full control: issue bills, manage all roles &amp; firm settings (primary owner can delete firm).</p>
+                    </div>
+                    <div className="rounded-lg border border-[#EFCBA9] bg-[#FAECE0]/50 p-2.5">
+                      <p className="font-medium text-[#9B4E19]">Manager</p>
+                      <p className="text-[#695C50] mt-0.5">Issue/view bills, view ROI, and add or remove Advisors.</p>
+                    </div>
+                    <div className="rounded-lg border border-[#E4DDD0] bg-[#F9F6F0] p-2.5">
+                      <p className="font-medium text-[#473C33]">Advisor</p>
+                      <p className="text-[#695C50] mt-0.5">Issue &amp; view service bills for this firm only.</p>
+                    </div>
+                  </div>
+
+                  {/* Member list */}
+                  <div className="space-y-2">
+                    {teamData?.primaryOwner && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4DDD0] bg-[#F9F6F0] px-4 py-3">
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-medium text-[#473C33] truncate">
+                            {teamData.primaryOwner.name}
+                          </p>
+                          <p className="text-[11px] text-[#695C50] truncate">
+                            {teamData.primaryOwner.email}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center rounded-full border border-[#5F7536]/30 bg-[#EDF1E1] px-2.5 py-0.5 text-[11px] font-medium text-[#55692A]">
+                          Primary Owner
+                        </span>
+                      </div>
+                    )}
+
+                    {(teamData?.members ?? []).map((m) => {
+                      const canRemove =
+                        isOwner || (activeRole === "manager" && m.role === "advisor") || m.userId === user.id;
+                      return (
+                        <div
+                          key={m.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4DDD0] bg-white px-4 py-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-medium text-[#473C33] flex flex-wrap items-center gap-2">
+                              <span className="truncate">{m.name || m.email}</span>
+                              {!m.userId && (
+                                <span className="rounded-full border border-[#EFCBA9] bg-[#FAECE0] px-2 py-0.5 text-[10px] text-[#9B4E19]">
+                                  Pending sign-in
+                                </span>
+                              )}
+                            </p>
+                            {m.name && (
+                              <p className="text-[11px] text-[#695C50] truncate">{m.email}</p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {isOwner ? (
+                              <Select
+                                value={m.role}
+                                onValueChange={(role) =>
+                                  updateMemberRoleMutation.mutate({
+                                    memberId: m.id,
+                                    role: role as ProviderRole,
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="h-8 w-[112px] border-[#D2C9B8] text-[11px]">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="advisor">Advisor</SelectItem>
+                                  <SelectItem value="manager">Manager</SelectItem>
+                                  <SelectItem value="owner">Owner</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                                  ROLE_BADGE_STYLES[m.role]
+                                }`}
+                              >
+                                {ROLE_LABELS[m.role]}
+                              </span>
+                            )}
+
+                            {canRemove && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={removeMemberMutation.isPending}
+                                onClick={() => removeMemberMutation.mutate(m.id)}
+                                className="h-8 px-2 text-[#9B4E19] hover:bg-[#FAECE0] hover:text-[#7a3b11]"
+                                aria-label={`Remove ${m.email}`}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {(teamData?.members ?? []).length === 0 && (
+                      <p className="py-4 text-center text-[12px] text-[#695C50]">
+                        No additional teammates yet. Add a manager or advisor above.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Danger zone: delete firm (primary owner only) */}
+                {isPrimaryOwner && (
+                  <div className="rounded-2xl border border-[#EFCBA9] bg-[#FAECE0]/45 p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <h4 className="text-[14px] font-medium text-[#9B4E19]">Delete partner firm</h4>
+                      <p className="text-[12px] text-[#695C50]">
+                        Removes <strong>{provider.name}</strong>, team access, and unclaimed bills. Bills already claimed by customers stay safely in their garages.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setDeleteDialogOpen(true)}
+                      className="h-9 border-[#C8643C]/40 bg-white text-[#9B4E19] hover:bg-[#FAECE0]"
+                    >
+                      <Trash2 className="size-3.5" />
+                      Delete firm
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Tab: Counter Poster */}
             {activeTab === "poster" && (
               <div className="rounded-2xl border border-[#E4DDD0] bg-white p-5">
@@ -866,6 +1347,142 @@ export default function PartnersPage() {
         nextVisitHook={shareHook}
         claimUrlOverride={shareClaimUrl}
       />
+
+      {/* Add Another Firm Dialog */}
+      <Dialog open={addFirmOpen} onOpenChange={setAddFirmOpen}>
+        <DialogContent className="max-w-lg bg-[#F9F6F0] border-[#E4DDD0] text-[#473C33]">
+          <DialogHeader>
+            <DialogTitle className="rg-title text-[20px]">Register another partner firm</DialogTitle>
+            <DialogDescription className="text-[12px] text-[#695C50]">
+              Manage multiple branches, dealerships, or studios from one account. Each new firm requires your pilot invite code.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              registerMutation.mutate();
+            }}
+            className="space-y-3 pt-1"
+          >
+            <div>
+              <Label htmlFor="add-invite-code" className="text-[12px] font-medium text-[#9B4E19]">
+                Special invite code *
+              </Label>
+              <Input
+                id="add-invite-code"
+                type="password"
+                required
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                placeholder="Enter pilot invite code"
+                className="mt-1 h-9 border-[#EFCBA9] bg-white font-mono text-[13px]"
+              />
+            </div>
+            <div>
+              <Label htmlFor="add-shop-name" className="text-[12px] text-[#695C50]">
+                Firm / Branch name *
+              </Label>
+              <Input
+                id="add-shop-name"
+                required
+                value={shopName}
+                onChange={(e) => setShopName(e.target.value)}
+                placeholder="e.g., GlossLab Detailing Indiranagar"
+                className="mt-1 h-9 border-[#D2C9B8] bg-white"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label className="text-[12px] text-[#695C50]">Category</Label>
+                <Select
+                  value={shopCategory}
+                  onValueChange={(v) => setShopCategory(v as PartnerCategory)}
+                >
+                  <SelectTrigger className="mt-1 h-9 border-[#D2C9B8] bg-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORY_OPTIONS.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="add-shop-city" className="text-[12px] text-[#695C50]">
+                  City *
+                </Label>
+                <Input
+                  id="add-shop-city"
+                  required
+                  value={shopCity}
+                  onChange={(e) => setShopCity(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white"
+                />
+              </div>
+              <div>
+                <Label htmlFor="add-shop-email" className="text-[12px] text-[#695C50]">
+                  Contact email
+                </Label>
+                <Input
+                  id="add-shop-email"
+                  type="email"
+                  value={shopEmail}
+                  onChange={(e) => setShopEmail(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white"
+                />
+              </div>
+              <div>
+                <Label htmlFor="add-shop-gst" className="text-[12px] text-[#695C50]">
+                  GSTIN
+                </Label>
+                <Input
+                  id="add-shop-gst"
+                  value={shopGstin}
+                  onChange={(e) => setShopGstin(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white font-mono text-[12px]"
+                />
+              </div>
+            </div>
+            <Button
+              type="submit"
+              disabled={registerMutation.isPending}
+              className="w-full h-10 bg-[#FEC868] text-[#473C33] hover:bg-[#f5bd58] font-medium"
+            >
+              {registerMutation.isPending ? "Adding firm…" : "Add Partner Firm"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Delete Firm Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent className="bg-[#F9F6F0] border-[#E4DDD0] text-[#473C33]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="rg-title text-[18px]">
+              Delete {provider?.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-[13px] text-[#695C50]">
+              This permanently removes this partner firm, all team role invitations, and its unclaimed bills/attachments. Bills already claimed by vehicle owners remain safely inside their garages.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-[#D2C9B8] bg-white text-[#473C33]">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => provider && deleteFirmMutation.mutate(provider.id)}
+              disabled={deleteFirmMutation.isPending}
+              className="bg-[#9B4E19] text-white hover:bg-[#7f3e12]"
+            >
+              {deleteFirmMutation.isPending ? "Deleting…" : "Yes, delete firm"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

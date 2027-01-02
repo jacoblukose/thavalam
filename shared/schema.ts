@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, numeric, boolean, timestamp, date } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, numeric, boolean, timestamp, date, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -227,6 +227,9 @@ export type PushToken = typeof pushTokens.$inferSelect;
 export const PARTNER_CATEGORIES = ["oem", "fng", "detailing", "wash", "tyre"] as const;
 export type PartnerCategory = (typeof PARTNER_CATEGORIES)[number];
 
+export const PROVIDER_ROLES = ["owner", "manager", "advisor"] as const;
+export type ProviderRole = (typeof PROVIDER_ROLES)[number];
+
 /** Normalizes any vehicle registration plate into uppercase alphanumeric lookup form. */
 export function normalizePlateKey(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15);
@@ -299,3 +302,31 @@ export const insertSharedBillSchema = z.object({
 
 export type InsertSharedBill = z.infer<typeof insertSharedBillSchema>;
 export type SharedBill = typeof sharedBills.$inferSelect;
+
+export const providerMembers = pgTable(
+  "provider_members",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    providerId: varchar("provider_id").notNull().references(() => serviceProviders.id, { onDelete: "cascade" }),
+    userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(), // stored lowercase for email-based invites
+    role: text("role").notNull().default("advisor"), // owner | manager | advisor
+    invitedByUserId: varchar("invited_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("provider_members_provider_email_idx").on(table.providerId, table.email),
+  ],
+);
+
+export const insertProviderMemberSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address").max(160),
+  role: z.enum(PROVIDER_ROLES).default("advisor"),
+});
+
+export const updateProviderMemberSchema = z.object({
+  role: z.enum(PROVIDER_ROLES),
+});
+
+export type InsertProviderMember = z.infer<typeof insertProviderMemberSchema>;
+export type ProviderMember = typeof providerMembers.$inferSelect;

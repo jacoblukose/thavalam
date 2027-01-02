@@ -5,13 +5,15 @@ import type { Express, RequestHandler } from "express";
 import { z } from "zod";
 import { fromError } from "zod-validation-error";
 import {
+  insertProviderMemberSchema,
   insertServiceProviderSchema,
   insertSharedBillSchema,
   normalizePlateKey,
+  updateProviderMemberSchema,
 } from "@shared/schema";
 import { storage } from "./storage";
 import { isRequestAuthenticated } from "./mobile-tokens";
-import { downloadFromSupabase, uploadToSupabase } from "./supabase-storage";
+import { deleteFromSupabase, downloadFromSupabase, uploadToSupabase } from "./supabase-storage";
 import { sendPushToUser } from "./push-notifications";
 import { parseToIsoDate } from "@shared/service-schedule";
 
@@ -104,15 +106,18 @@ const claimBodySchema = z.object({
 });
 
 export function registerPartnerRoutes(app: Express) {
-  // Signed-in partner profile & live ROI stats (no invite code leaked!)
+  // Signed-in partner firms, active firm role & live ROI stats (no invite code leaked!)
   app.get("/api/partners/me", requireUser, async (req, res) => {
     try {
-      const provider = await storage.getServiceProviderByOwner(req.user!.id);
+      const providers = await storage.getServiceProvidersByUser(req.user!.id, req.user!.email);
       const onboardingConfigured = Boolean(process.env.PARTNER_INVITE_CODE?.trim());
+      const requestedId = typeof req.query.providerId === "string" ? req.query.providerId.trim() : "";
 
-      if (!provider) {
+      if (providers.length === 0) {
         return res.json({
           provider: null,
+          role: null,
+          providers: [],
           onboardingLocked: true,
           onboardingConfigured,
           stats: {
@@ -124,7 +129,11 @@ export function registerPartnerRoutes(app: Express) {
         });
       }
 
-      const bills = await storage.getSharedBillsByProvider(provider.id);
+      const active = requestedId
+        ? providers.find((p) => p.id === requestedId) ?? providers[0]
+        : providers[0];
+
+      const bills = await storage.getSharedBillsByProvider(active.id);
       const claimed = bills.filter((b) => b.claimStatus === "claimed");
       const armed = claimed.filter((b) => Boolean(b.nextVisitHook));
       const repeatPipelineInr = armed.reduce(
@@ -133,7 +142,9 @@ export function registerPartnerRoutes(app: Express) {
       );
 
       res.json({
-        provider,
+        provider: active,
+        role: active.role,
+        providers,
         onboardingLocked: false,
         onboardingConfigured,
         stats: {
@@ -149,14 +160,9 @@ export function registerPartnerRoutes(app: Express) {
     }
   });
 
-  // Invite-code locked partner registration (production DB-backed)
+  // Invite-code locked partner registration — owners can register multiple firms!
   app.post("/api/partners/register", requireUser, async (req, res) => {
     try {
-      const existing = await storage.getServiceProviderByOwner(req.user!.id);
-      if (existing) {
-        return res.status(409).json({ error: "Your account already has a registered partner shop" });
-      }
-
       const check = verifyPartnerInviteCode(req.body?.inviteCode);
       if (!check.configured) {
         return res.status(503).json({
@@ -175,21 +181,206 @@ export function registerPartnerRoutes(app: Express) {
       }
 
       const provider = await storage.createServiceProvider(req.user!.id, parsed.data);
-      res.status(201).json(provider);
+      res.status(201).json({ ...provider, role: "owner", isPrimaryOwner: true });
     } catch (error) {
       console.error("Error registering partner:", error);
       res.status(500).json({ error: "Failed to register partner shop" });
     }
   });
 
-  // List bills issued by this partner
+  // Delete a registered partner firm (primary owner only; already-claimed customer copies stay intact!)
+  app.delete("/api/partners/:providerId", requireUser, async (req, res) => {
+    try {
+      const providerId = String(req.params.providerId);
+      const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
+      if (!access) {
+        return res.status(404).json({ error: "Partner shop not found" });
+      }
+      if (!access.isPrimaryOwner) {
+        return res.status(403).json({ error: "Only the primary owner can delete this firm" });
+      }
+
+      const fileUrls = await storage.deleteServiceProvider(providerId);
+      for (const fileUrl of fileUrls) {
+        void deleteFromSupabase(fileUrl).catch((err) =>
+          console.error("Failed to delete partner bill object from storage:", err),
+        );
+      }
+
+      res.json({ deleted: true, providerId });
+    } catch (error) {
+      console.error("Error deleting partner firm:", error);
+      res.status(500).json({ error: "Failed to delete partner shop" });
+    }
+  });
+
+  // List team members for a firm (owner & manager can view; advisors cannot)
+  app.get("/api/partners/:providerId/members", requireUser, async (req, res) => {
+    try {
+      const providerId = String(req.params.providerId);
+      const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
+      if (!access) {
+        return res.status(404).json({ error: "Partner shop not found" });
+      }
+      if (access.role === "advisor") {
+        return res.status(403).json({ error: "Only owners and managers can view team members" });
+      }
+
+      const [primaryOwner, members] = await Promise.all([
+        storage.getUserSummary(access.ownerUserId),
+        storage.getProviderMembers(providerId),
+      ]);
+
+      res.json({
+        primaryOwner: primaryOwner
+          ? { ...primaryOwner, role: "owner" as const }
+          : { id: access.ownerUserId, name: "Owner", email: "", picture: null, role: "owner" as const },
+        members,
+      });
+    } catch (error) {
+      console.error("Error listing partner members:", error);
+      res.status(500).json({ error: "Failed to load team members" });
+    }
+  });
+
+  // Invite a teammate by email with a role (owner: any role; manager: advisor only)
+  app.post("/api/partners/:providerId/members", requireUser, async (req, res) => {
+    try {
+      const providerId = String(req.params.providerId);
+      const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
+      if (!access) {
+        return res.status(404).json({ error: "Partner shop not found" });
+      }
+      if (access.role === "advisor") {
+        return res.status(403).json({ error: "Advisors cannot invite team members" });
+      }
+
+      const parsed = insertProviderMemberSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: fromError(parsed.error).toString() });
+      }
+
+      if (access.role === "manager" && parsed.data.role !== "advisor") {
+        return res.status(403).json({ error: "Managers can only invite advisors" });
+      }
+
+      const normalizedEmail = parsed.data.email.toLowerCase();
+      const primaryOwner = await storage.getUserSummary(access.ownerUserId);
+      if (primaryOwner && primaryOwner.email.toLowerCase() === normalizedEmail) {
+        return res.status(409).json({ error: "That user is already the primary owner of this firm" });
+      }
+
+      const result = await storage.addProviderMember(
+        providerId,
+        normalizedEmail,
+        parsed.data.role,
+        req.user!.id,
+      );
+
+      if (result.alreadyExists) {
+        return res.status(409).json({ error: "That email already has access to this firm" });
+      }
+
+      if (result.targetUserId) {
+        await storage.createNotification(
+          result.targetUserId,
+          "partner_team_invite",
+          `Added to ${access.name}`,
+          `You now have ${parsed.data.role} access to ${access.name} on Pocket Garage Partners.`,
+          JSON.stringify({ providerId, role: parsed.data.role }),
+        );
+      }
+
+      res.status(201).json(result.member);
+    } catch (error) {
+      console.error("Error adding partner member:", error);
+      res.status(500).json({ error: "Failed to invite team member" });
+    }
+  });
+
+  // Update a member's role (owner only)
+  app.patch("/api/partners/:providerId/members/:memberId", requireUser, async (req, res) => {
+    try {
+      const providerId = String(req.params.providerId);
+      const memberId = String(req.params.memberId);
+      const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
+      if (!access) {
+        return res.status(404).json({ error: "Partner shop not found" });
+      }
+      if (access.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can change team roles" });
+      }
+
+      const parsed = updateProviderMemberSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: fromError(parsed.error).toString() });
+      }
+
+      const existing = await storage.getProviderMemberById(providerId, memberId);
+      if (!existing) {
+        return res.status(404).json({ error: "Team member not found" });
+      }
+
+      const updated = await storage.updateProviderMemberRole(providerId, memberId, parsed.data.role);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating partner member role:", error);
+      res.status(500).json({ error: "Failed to update role" });
+    }
+  });
+
+  // Remove a team member (owner: anyone; manager: advisors only; self: leave firm)
+  app.delete("/api/partners/:providerId/members/:memberId", requireUser, async (req, res) => {
+    try {
+      const providerId = String(req.params.providerId);
+      const memberId = String(req.params.memberId);
+      const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
+      if (!access) {
+        return res.status(404).json({ error: "Partner shop not found" });
+      }
+
+      const existing = await storage.getProviderMemberById(providerId, memberId);
+      if (!existing) {
+        return res.status(404).json({ error: "Team member not found" });
+      }
+
+      const isSelf = existing.userId === req.user!.id;
+      const canRemove =
+        access.role === "owner" ||
+        (access.role === "manager" && existing.role === "advisor") ||
+        isSelf;
+
+      if (!canRemove) {
+        return res.status(403).json({ error: "You do not have permission to remove this member" });
+      }
+
+      await storage.removeProviderMember(providerId, memberId);
+      res.json({ removed: true, memberId });
+    } catch (error) {
+      console.error("Error removing partner member:", error);
+      res.status(500).json({ error: "Failed to remove team member" });
+    }
+  });
+
+  // List bills issued by a specific firm (defaults to user's first accessible firm)
   app.get("/api/partners/bills", requireUser, async (req, res) => {
     try {
-      const provider = await storage.getServiceProviderByOwner(req.user!.id);
-      if (!provider) {
-        return res.status(403).json({ error: "Register a partner shop first" });
+      const requestedId = typeof req.query.providerId === "string" ? req.query.providerId.trim() : "";
+      let activeProviderId = "";
+      if (requestedId) {
+        const access = await storage.getProviderAccess(requestedId, req.user!.id, req.user!.email);
+        if (!access) {
+          return res.status(403).json({ error: "You do not have access to this partner shop" });
+        }
+        activeProviderId = access.id;
+      } else {
+        const providers = await storage.getServiceProvidersByUser(req.user!.id, req.user!.email);
+        if (providers.length === 0) {
+          return res.status(403).json({ error: "Register a partner shop first" });
+        }
+        activeProviderId = providers[0].id;
       }
-      const bills = await storage.getSharedBillsByProvider(provider.id);
+      const bills = await storage.getSharedBillsByProvider(activeProviderId);
       res.json(bills);
     } catch (error) {
       console.error("Error listing partner bills:", error);
@@ -204,9 +395,25 @@ export function registerPartnerRoutes(app: Express) {
     billUpload.single("file") as unknown as RequestHandler,
     async (req, res) => {
       try {
-        const provider = await storage.getServiceProviderByOwner(req.user!.id);
-        if (!provider) {
-          return res.status(403).json({ error: "Register a partner shop first" });
+        const requestedId =
+          typeof req.body?.providerId === "string"
+            ? req.body.providerId.trim()
+            : typeof req.query.providerId === "string"
+              ? req.query.providerId.trim()
+              : "";
+
+        let provider;
+        if (requestedId) {
+          provider = await storage.getProviderAccess(requestedId, req.user!.id, req.user!.email);
+          if (!provider) {
+            return res.status(403).json({ error: "You do not have access to this partner shop" });
+          }
+        } else {
+          const providers = await storage.getServiceProvidersByUser(req.user!.id, req.user!.email);
+          provider = providers[0];
+          if (!provider) {
+            return res.status(403).json({ error: "Register a partner shop first" });
+          }
         }
 
         let items: string[] = [];
