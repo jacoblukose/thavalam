@@ -273,7 +273,7 @@ export default function PartnersPage() {
                 <Lock className="size-3" /> Invite-only pilot · Open to preview
               </span>
               <h1 className="rg-title text-[30px] sm:text-[38px] leading-[1.12] tracking-tight">
-                Send verified service bills that bring cars back.
+                Send verified service bills that bring customers back.
               </h1>
               <p className="text-[14px] sm:text-[15px] text-[#E9EEDB] max-w-xl leading-relaxed">
                 For workshops, detailing studios, wash centres, and dealerships. Share a clean branded bill card on WhatsApp, arm next-visit reminders, and let owners claim the full PDF into their Pocket Garage.
