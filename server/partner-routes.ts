@@ -160,9 +160,16 @@ export function registerPartnerRoutes(app: Express) {
     }
   });
 
-  // Invite-code locked partner registration — owners can register multiple firms!
+  // Invite-code locked partner registration — new owners or existing firm owners only!
   app.post("/api/partners/register", requireUser, async (req, res) => {
     try {
+      const existingFirms = await storage.getServiceProvidersByUser(req.user!.id, req.user!.email);
+      if (existingFirms.length > 0 && !existingFirms.some((p) => p.role === "owner")) {
+        return res.status(403).json({
+          error: "Only firm owners can register additional partner firms.",
+        });
+      }
+
       const check = verifyPartnerInviteCode(req.body?.inviteCode);
       if (!check.configured) {
         return res.status(503).json({
