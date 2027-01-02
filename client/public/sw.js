@@ -1,4 +1,4 @@
-const CACHE_NAME = "pocket-garage-static-v1";
+const CACHE_NAME = "pocket-garage-static-v2";
 const APP_SHELL = [
   "/manifest.webmanifest",
   "/favicon.svg",
@@ -43,10 +43,10 @@ self.addEventListener("fetch", (event) => {
   // Never cache API calls, OAuth redirects, or live garage data.
   if (url.pathname.startsWith("/api/")) return;
 
-  // Navigation requests: always prefer fresh HTML, fall back to cached shell offline.
+  // Navigation requests: always fetch fresh HTML (no-store) so deploys never serve stale chunk hashes.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-store" })
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
@@ -59,7 +59,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Hashed Vite assets & icons: cache-first with background refresh.
+  // Hashed Vite assets & icons: cache only valid non-HTML asset responses.
   const isStaticAsset =
     url.pathname.startsWith("/assets/") ||
     url.pathname.startsWith("/illustrations/") ||
@@ -73,7 +73,10 @@ self.addEventListener("fetch", (event) => {
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        if (response.ok && response.type === "basic") {
+        const contentType = response.headers.get("content-type") || "";
+        const isBadHtmlForAsset =
+          url.pathname.startsWith("/assets/") && contentType.includes("text/html");
+        if (response.ok && response.type === "basic" && !isBadHtmlForAsset) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
         }

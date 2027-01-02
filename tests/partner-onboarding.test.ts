@@ -152,7 +152,12 @@ async function reqJson(
   });
 }
 
-async function reqForm(app: express.Express, path: string, formData: FormData) {
+async function reqForm(
+  app: express.Express,
+  path: string,
+  formData: FormData,
+  method = "POST",
+) {
   const server = createServer(app);
   return new Promise<{ status: number; body: any }>((resolve, reject) => {
     server.listen(0, async () => {
@@ -160,7 +165,7 @@ async function reqForm(app: express.Express, path: string, formData: FormData) {
         const addr = server.address();
         const port = typeof addr === "object" && addr ? addr.port : 0;
         const res = await fetch(`http://127.0.0.1:${port}${path}`, {
-          method: "POST",
+          method,
           body: formData,
         });
         const data = await res.json().catch(() => null);
@@ -612,6 +617,82 @@ describe("partner onboarding helpers & routes", () => {
         resetsInterval: false,
       }),
     );
+
+    // Bad magic bytes on multipart PATCH
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    const badPatchFd = new FormData();
+    badPatchFd.append("file", new Blob(["bad"], { type: "application/pdf" }), "bad.pdf");
+    expect(
+      (await reqForm(makeApp(true), "/api/partners/prov-1/bills/bill-1", badPatchFd, "PATCH")).status,
+    ).toBe(400);
+
+    // Multipart replace file + JSON items + string resetsInterval
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    mockUpload.mockResolvedValueOnce("partners/prov-1/new.pdf");
+    mockDelete.mockResolvedValueOnce(undefined);
+    mockStorage.updateUnclaimedSharedBill.mockResolvedValueOnce({
+      ...sampleBill,
+      fileUrl: "partners/prov-1/new.pdf",
+      fileName: "new.pdf",
+    });
+    const replaceFd = new FormData();
+    replaceFd.append("items", JSON.stringify(["Ceramic top-up"]));
+    replaceFd.append("resetsInterval", "false");
+    replaceFd.append(
+      "file",
+      new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])], { type: "application/pdf" }),
+      "new.pdf",
+    );
+    const replaced = await reqForm(makeApp(true), "/api/partners/prov-1/bills/bill-1", replaceFd, "PATCH");
+    expect(replaced.status).toBe(200);
+    expect(mockUpload).toHaveBeenCalledWith(
+      expect.any(Buffer),
+      expect.stringMatching(/^partners\/prov-1\//),
+      "application/pdf",
+    );
+    expect(mockDelete).toHaveBeenCalledWith("partners/prov-1/abc.pdf");
+
+    // Race condition after upload cleans up newly uploaded file
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    mockUpload.mockResolvedValueOnce("partners/prov-1/race.pdf");
+    mockStorage.updateUnclaimedSharedBill.mockResolvedValueOnce(undefined);
+    mockDelete.mockResolvedValueOnce(undefined);
+    const raceFd = new FormData();
+    raceFd.append("items", "   ");
+    raceFd.append("resetsInterval", "true");
+    raceFd.append(
+      "file",
+      new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])], { type: "application/pdf" }),
+      "race.pdf",
+    );
+    expect(
+      (await reqForm(makeApp(true), "/api/partners/prov-1/bills/bill-1", raceFd, "PATCH")).status,
+    ).toBe(409);
+    expect(mockDelete).toHaveBeenCalledWith("partners/prov-1/race.pdf");
+
+    // Remove existing file via JSON removeFile: true + invalid JSON scalar items fallback
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    mockStorage.updateUnclaimedSharedBill.mockResolvedValueOnce({
+      ...sampleBill,
+      fileUrl: null,
+      fileName: null,
+    });
+    mockDelete.mockResolvedValueOnce(undefined);
+    const removed = await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", {
+      removeFile: true,
+      items: '"single"',
+    });
+    expect(removed.status).toBe(200);
+    expect(mockStorage.updateUnclaimedSharedBill).toHaveBeenLastCalledWith(
+      "bill-1",
+      "prov-1",
+      expect.objectContaining({ fileUrl: null, fileName: null }),
+    );
+    expect(mockDelete).toHaveBeenCalledWith("partners/prov-1/abc.pdf");
 
     mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
     expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", {})).status).toBe(500);

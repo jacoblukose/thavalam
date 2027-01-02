@@ -243,6 +243,10 @@ export default function PartnersPage() {
   const [editItemsText, setEditItemsText] = useState("");
   const [editHook, setEditHook] = useState("");
   const [editResetsInterval, setEditResetsInterval] = useState(true);
+  const [editFile, setEditFile] = useState<File | null>(null);
+  const [editRemoveFile, setEditRemoveFile] = useState(false);
+  const [editFileError, setEditFileError] = useState("");
+  const editFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (activeTab === "team" && !canManageTeam) {
@@ -596,29 +600,57 @@ export default function PartnersPage() {
   const updateBillMutation = useMutation({
     mutationFn: async () => {
       if (!provider || !editingBill) throw new Error("No bill selected");
-      const res = await fetch(
-        `/api/partners/${encodeURIComponent(provider.id)}/bills/${encodeURIComponent(editingBill.id)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            registrationNumber: editPlate.trim(),
-            vehicleModel: editModel.trim(),
-            title: editTitle.trim(),
-            date: editDate,
-            odometerKm: Number(editOdo || 0),
-            amount: Number(editAmount || 0),
-            invoiceNumber: editInvoice.trim(),
-            items: editItemsText
-              .split("\n")
-              .map((s) => s.trim())
-              .filter(Boolean),
-            nextVisitHook: editHook.trim() || null,
-            resetsInterval: editResetsInterval,
-          }),
-        },
-      );
+      const itemsList = editItemsText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      let res: Response;
+      if (editFile || editRemoveFile) {
+        const fd = new FormData();
+        fd.append("registrationNumber", editPlate.trim());
+        fd.append("vehicleModel", editModel.trim());
+        fd.append("title", editTitle.trim());
+        fd.append("date", editDate);
+        fd.append("odometerKm", String(Number(editOdo || 0)));
+        fd.append("amount", String(Number(editAmount || 0)));
+        fd.append("invoiceNumber", editInvoice.trim());
+        fd.append("items", JSON.stringify(itemsList));
+        fd.append("nextVisitHook", editHook.trim());
+        fd.append("resetsInterval", String(editResetsInterval));
+        if (editFile) fd.append("file", editFile);
+        else if (editRemoveFile) fd.append("removeFile", "true");
+
+        res = await fetch(
+          `/api/partners/${encodeURIComponent(provider.id)}/bills/${encodeURIComponent(editingBill.id)}`,
+          {
+            method: "PATCH",
+            credentials: "include",
+            body: fd,
+          },
+        );
+      } else {
+        res = await fetch(
+          `/api/partners/${encodeURIComponent(provider.id)}/bills/${encodeURIComponent(editingBill.id)}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({
+              registrationNumber: editPlate.trim(),
+              vehicleModel: editModel.trim(),
+              title: editTitle.trim(),
+              date: editDate,
+              odometerKm: Number(editOdo || 0),
+              amount: Number(editAmount || 0),
+              invoiceNumber: editInvoice.trim(),
+              items: itemsList,
+              nextVisitHook: editHook.trim() || null,
+              resetsInterval: editResetsInterval,
+            }),
+          },
+        );
+      }
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Failed to update bill");
       return body as SharedBill;
@@ -627,6 +659,9 @@ export default function PartnersPage() {
       queryClient.invalidateQueries({ queryKey: ["partnerBills", provider?.id] });
       queryClient.invalidateQueries({ queryKey: ["partnerMe"] });
       setEditingBill(null);
+      setEditFile(null);
+      setEditRemoveFile(false);
+      setEditFileError("");
       toast({
         title: "Bill updated",
         description: `Saved changes for ${updated.registrationNumber}.`,
@@ -649,6 +684,20 @@ export default function PartnersPage() {
     setEditItemsText((bill.items ?? []).join("\n"));
     setEditHook(bill.nextVisitHook ?? "");
     setEditResetsInterval(bill.resetsInterval);
+    setEditFile(null);
+    setEditRemoveFile(false);
+    setEditFileError("");
+  }
+
+  async function handleEditFilePick(selected: File) {
+    setEditFileError("");
+    try {
+      const prepared = await prepareReceiptFile(selected);
+      setEditFile(prepared);
+      setEditRemoveFile(false);
+    } catch (err) {
+      setEditFileError(err instanceof Error ? err.message : "Could not prepare file.");
+    }
   }
 
   function openBillCard(bill: SharedBill) {
@@ -1345,9 +1394,24 @@ export default function PartnersPage() {
                           </span>
                           <span className="pg-plate text-[10px]">{bill.registrationNumber}</span>
                         </div>
-                        <p className="text-[11px] text-[#695C50]">
-                          {bill.vehicleModel} · <span className="pg-num">{formatInr(bill.amount)}</span> ·{" "}
-                          <span className="font-mono">Inv {bill.invoiceNumber}</span> · {bill.date}
+                        <p className="text-[11px] text-[#695C50] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <span>{bill.vehicleModel}</span>
+                          <span>·</span>
+                          <span className="pg-num">{formatInr(bill.amount)}</span>
+                          <span>·</span>
+                          <span className="font-mono">Inv {bill.invoiceNumber}</span>
+                          <span>·</span>
+                          <span>{bill.date}</span>
+                          {bill.fileUrl ? (
+                            <span className="inline-flex items-center gap-1 rounded bg-[#EDF1E1] px-1.5 py-0.5 text-[10px] font-medium text-[#55692A]">
+                              <FileText className="size-2.5" />
+                              File attached
+                            </span>
+                          ) : bill.claimStatus === "unclaimed" ? (
+                            <span className="inline-flex items-center gap-1 rounded bg-[#FAECE0] px-1.5 py-0.5 text-[10px] text-[#9B4E19]">
+                              No file
+                            </span>
+                          ) : null}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1851,6 +1915,74 @@ export default function PartnersPage() {
                   onChange={(e) => setEditHook(e.target.value)}
                   className="mt-1 h-9 border-[#CFD9B5] bg-white text-[12px]"
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <Label className="text-[12px] text-[#695C50]">
+                  Bill PDF / photo (sent to owner once claimed)
+                </Label>
+                <input
+                  ref={editFileInputRef}
+                  type="file"
+                  accept=".pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+                  className="hidden"
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0];
+                    if (picked) void handleEditFilePick(picked);
+                    if (editFileInputRef.current) editFileInputRef.current.value = "";
+                  }}
+                />
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#D2C9B8] bg-white p-3">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => editFileInputRef.current?.click()}
+                      className="h-8 border-[#D2C9B8] bg-[#F9F6F0] text-[12px]"
+                    >
+                      <Upload className="size-3.5" />
+                      {editFile || (editingBill?.fileUrl && !editRemoveFile)
+                        ? "Replace bill file"
+                        : "Attach bill PDF / photo"}
+                    </Button>
+                    {editFile ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-[#CFD9B5] bg-[#EDF1E1]/60 px-2 py-1 text-[11px] text-[#55692A]">
+                        <FileText className="size-3 shrink-0" />
+                        <span className="max-w-[180px] truncate">{editFile.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => setEditFile(null)}
+                          className="hover:text-[#473C33] cursor-pointer"
+                          aria-label="Clear new file"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    ) : editingBill?.fileUrl && !editRemoveFile ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E4DDD0] bg-[#F9F6F0] px-2 py-1 text-[11px] text-[#473C33]">
+                        <FileText className="size-3 text-[#5F7536] shrink-0" />
+                        <span className="max-w-[180px] truncate">
+                          {editingBill.fileName || "Attached bill"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEditRemoveFile(true)}
+                          className="text-[#9B4E19] hover:text-[#7a3b11] cursor-pointer"
+                          aria-label="Remove existing file"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-[#9B4E19]">
+                        {editRemoveFile ? "Current file will be removed on save." : "No file attached yet."}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {editFileError && (
+                  <p className="mt-1 text-[11px] text-[#9B4E19]">{editFileError}</p>
+                )}
               </div>
             </div>
 

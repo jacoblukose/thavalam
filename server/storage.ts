@@ -162,6 +162,8 @@ export interface IStorage {
       invoiceNumber: string;
       nextVisitHook: string | null;
       notes: string | null;
+      fileUrl?: string | null;
+      fileName?: string | null;
     },
   ): Promise<SharedBill | undefined>;
   findVehicleByRegistrationKey(userId: string, regKey: string): Promise<Vehicle | undefined>;
@@ -1074,6 +1076,8 @@ export class DbStorage implements IStorage {
       invoiceNumber: string;
       nextVisitHook: string | null;
       notes: string | null;
+      fileUrl?: string | null;
+      fileName?: string | null;
     },
   ): Promise<SharedBill | undefined> {
     const [row] = await db
