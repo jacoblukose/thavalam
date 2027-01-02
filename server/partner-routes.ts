@@ -653,6 +653,46 @@ export function registerPartnerRoutes(app: Express) {
     },
   );
 
+  // Delete an unclaimed bill issued by this firm (claimed bills stay locked)
+  app.delete("/api/partners/:providerId/bills/:billId", requireUser, async (req, res) => {
+    try {
+      const providerId = String(req.params.providerId);
+      const billId = String(req.params.billId);
+      const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
+      if (!access) {
+        return res.status(404).json({ error: "Partner shop not found" });
+      }
+
+      const existing = await storage.getSharedBillByIdForProvider(billId, providerId);
+      if (!existing) {
+        return res.status(404).json({ error: "Bill not found" });
+      }
+      if (existing.claimStatus === "claimed") {
+        return res.status(409).json({
+          error: "Claimed bills cannot be deleted because they are already saved by the customer.",
+        });
+      }
+
+      const deleted = await storage.deleteUnclaimedSharedBill(billId, providerId);
+      if (!deleted) {
+        return res.status(409).json({
+          error: "This bill was just claimed and can no longer be deleted.",
+        });
+      }
+
+      if (deleted.fileUrl) {
+        void deleteFromSupabase(deleted.fileUrl).catch((err) =>
+          console.error("Failed to delete partner bill file from storage:", err),
+        );
+      }
+
+      res.json({ deleted: true, billId });
+    } catch (error) {
+      console.error("Error deleting partner bill:", error);
+      res.status(500).json({ error: "Failed to delete bill" });
+    }
+  });
+
   // Public share-safe summary for /claim/:token (intentionally omits PII & internal file paths!)
   app.get("/api/claims/:token", async (req, res) => {
     try {

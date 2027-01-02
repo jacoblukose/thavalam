@@ -27,6 +27,7 @@ vi.mock("../server/storage", () => ({
     createSharedBill: vi.fn(),
     markSharedBillClaimed: vi.fn(),
     updateUnclaimedSharedBill: vi.fn(),
+    deleteUnclaimedSharedBill: vi.fn(),
     getVehicle: vi.fn(),
     findVehicleByRegistrationKey: vi.fn(),
     createVehicle: vi.fn(),
@@ -134,7 +135,7 @@ async function reqJson(
 ) {
   const server = createServer(app);
   return new Promise<{ status: number; body: any }>((resolve, reject) => {
-    server.listen(0, async () => {
+    server.listen(0, "127.0.0.1", async () => {
       try {
         const addr = server.address();
         const port = typeof addr === "object" && addr ? addr.port : 0;
@@ -160,7 +161,7 @@ async function reqForm(
 ) {
   const server = createServer(app);
   return new Promise<{ status: number; body: any }>((resolve, reject) => {
-    server.listen(0, async () => {
+    server.listen(0, "127.0.0.1", async () => {
       try {
         const addr = server.address();
         const port = typeof addr === "object" && addr ? addr.port : 0;
@@ -181,7 +182,8 @@ describe("partner onboarding helpers & routes", () => {
   const originalCode = process.env.PARTNER_INVITE_CODE;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    mockStorage.getPushTokensForUser.mockResolvedValue([]);
     process.env.PARTNER_INVITE_CODE = "PILOT-SECRET-2027";
   });
 
@@ -696,6 +698,43 @@ describe("partner onboarding helpers & routes", () => {
 
     mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
     expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", {})).status).toBe(500);
+  });
+
+  it("deletes unclaimed partner bills and locks claimed bills", async () => {
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/bills/bill-1")).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/bills/missing")).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce({ ...sampleBill, claimStatus: "claimed" });
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/bills/bill-1")).status).toBe(409);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    mockStorage.deleteUnclaimedSharedBill.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/bills/bill-1")).status).toBe(409);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    mockStorage.deleteUnclaimedSharedBill.mockResolvedValueOnce(sampleBill);
+    mockDelete.mockResolvedValueOnce(undefined);
+    const delOk = await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/bills/bill-1");
+    expect(delOk.status).toBe(200);
+    expect(delOk.body).toEqual({ deleted: true, billId: "bill-1" });
+    expect(mockDelete).toHaveBeenCalledWith("partners/prov-1/abc.pdf");
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    mockStorage.deleteUnclaimedSharedBill.mockResolvedValueOnce(sampleBill);
+    mockDelete.mockRejectedValueOnce(new Error("storage down"));
+    const delWarn = await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/bills/bill-1");
+    expect(delWarn.status).toBe(200);
+
+    mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/bills/bill-1")).status).toBe(500);
   });
 
   it("handles public claim preview and claim validation + auto-create vehicle", async () => {
