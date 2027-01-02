@@ -323,7 +323,7 @@ export default function Home() {
       {/* Rising Warm Linen Beige Sheet */}
       <main className="pg-top-sheet relative -mt-8 flex-1">
         {/* Features — quiet hairline directory */}
-        <section id="features" className="scroll-mt-20 mx-auto max-w-6xl px-5 pt-12 pb-10 sm:px-8 sm:pt-14">
+        <section id="features" className="scroll-mt-20 mx-auto max-w-6xl px-5 pt-10 pb-4 sm:px-8 sm:pt-12 sm:pb-6">
           <div className="max-w-xl">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#55692A]">
               Designed for everyday clarity
@@ -333,7 +333,7 @@ export default function Home() {
             </h2>
           </div>
 
-          <div className="mt-9 divide-y divide-border border-y border-border">
+          <div className="mt-7 divide-y divide-border border-y border-border">
             {[
               {
                 icon: Wrench,
@@ -399,8 +399,8 @@ export default function Home() {
         </section>
 
         {/* How it works — 3 steps highlighting AI Scan */}
-        <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-10 sm:px-8">
-          <div className="grid items-stretch gap-5 border-b border-border pb-12 sm:grid-cols-3 sm:gap-6">
+        <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-6 sm:px-8 sm:py-8">
+          <div className="grid items-stretch gap-4 sm:grid-cols-3 sm:gap-6">
             <div className="rounded-xl p-5 sm:pl-0">
               <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
                 01 / SIGN IN
@@ -409,7 +409,7 @@ export default function Home() {
                 One click into your bay
               </h3>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                Use your Google or Apple account — no extra passwords to remember.
+                Sign in with your Google or Apple account.
               </p>
             </div>
 
@@ -446,8 +446,8 @@ export default function Home() {
         </section>
 
         {/* Quiet CTA band */}
-        <section className="mx-auto max-w-6xl px-5 pb-16 pt-4 sm:px-8">
-          <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-[#CFD9B5] bg-[#EDF1E1] px-7 py-8 sm:flex-row sm:items-center">
+        <section className="mx-auto max-w-6xl px-5 pt-2 pb-12 sm:px-8 sm:pb-14">
+          <div className="flex flex-col items-start justify-between gap-5 rounded-xl border border-[#CFD9B5] bg-[#EDF1E1] px-6 py-6 sm:flex-row sm:items-center sm:px-7 sm:py-7">
             <div>
               <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#55692A]">
                 Ready in a minute

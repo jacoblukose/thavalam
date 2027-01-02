@@ -3,10 +3,11 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { z } from "zod";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema, normalizePlateKey, type ServiceRecord } from "@shared/schema";
+import { isoDateSchema, insertVehicleSchema, insertServiceRecordSchema, insertVehicleDocumentSchema, insertFuelLogSchema, insertPushTokenSchema, normalizePlateKey, type ServiceRecord } from "@shared/schema";
 import {
   computeSyncedVehicleFields,
   parseScheduleOverrides,
+  parseToIsoDate,
   serializeScheduleOverrides,
   shouldAdvanceOdometer,
 } from "@shared/service-schedule";
@@ -138,10 +139,24 @@ const MAX_SERVICE_ITEM_LEN = 200;
 const buildNoteSchema = z.object({
   key: z.string().min(1).max(200),
   value: z.string().max(2000),
-  date: z.string().nullable().optional(),
+  date: isoDateSchema.nullable().optional(),
   cost: z.number().int().nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
 });
+
+function normalizeRequiredDate(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  return parseToIsoDate(trimmed) ?? trimmed;
+}
+
+function normalizeOptionalDate(value: unknown): unknown {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return parseToIsoDate(trimmed) ?? trimmed;
+}
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!isRequestAuthenticated(req)) {
@@ -289,7 +304,16 @@ export async function registerRoutes(
 
   app.post("/api/vehicles", async (req, res) => {
     try {
-      const result = insertVehicleSchema.safeParse(req.body);
+      const rawVehicleBody = req.body ?? {};
+      const result = insertVehicleSchema.safeParse({
+        ...rawVehicleBody,
+        ...(rawVehicleBody.purchaseDate !== undefined
+          ? { purchaseDate: normalizeOptionalDate(rawVehicleBody.purchaseDate) }
+          : {}),
+        ...(rawVehicleBody.lastServiceDate !== undefined
+          ? { lastServiceDate: normalizeOptionalDate(rawVehicleBody.lastServiceDate) }
+          : {}),
+      });
       if (!result.success) {
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
@@ -302,6 +326,13 @@ export async function registerRoutes(
                 : null,
               registrationKey: result.data.registrationNumber?.trim()
                 ? normalizePlateKey(result.data.registrationNumber)
+                : null,
+            }
+          : {}),
+        ...(result.data.vin !== undefined
+          ? {
+              vin: result.data.vin?.trim()
+                ? result.data.vin.trim().toUpperCase()
                 : null,
             }
           : {}),
@@ -344,7 +375,16 @@ export async function registerRoutes(
       if (!isOwner) {
         return res.status(403).json({ error: "Only the owner can update a vehicle" });
       }
-      const result = insertVehicleSchema.partial().safeParse(req.body);
+      const rawVehicleUpdates = req.body ?? {};
+      const result = insertVehicleSchema.partial().safeParse({
+        ...rawVehicleUpdates,
+        ...(rawVehicleUpdates.purchaseDate !== undefined
+          ? { purchaseDate: normalizeOptionalDate(rawVehicleUpdates.purchaseDate) }
+          : {}),
+        ...(rawVehicleUpdates.lastServiceDate !== undefined
+          ? { lastServiceDate: normalizeOptionalDate(rawVehicleUpdates.lastServiceDate) }
+          : {}),
+      });
       if (!result.success) {
         return res.status(400).json({ error: fromError(result.error).toString() });
       }
@@ -357,6 +397,13 @@ export async function registerRoutes(
                 : null,
               registrationKey: result.data.registrationNumber?.trim()
                 ? normalizePlateKey(result.data.registrationNumber)
+                : null,
+            }
+          : {}),
+        ...(result.data.vin !== undefined
+          ? {
+              vin: result.data.vin?.trim()
+                ? result.data.vin.trim().toUpperCase()
                 : null,
             }
           : {}),
@@ -514,7 +561,7 @@ export async function registerRoutes(
           .safeParse({
             vehicleId: req.params.vehicleId,
             title: raw.title,
-            date: raw.date,
+            date: typeof raw.date === "string" ? (parseToIsoDate(raw.date) ?? raw.date) : raw.date,
             workshop: raw.workshop,
             odometerKm: coerceServiceNumber(raw.odometerKm),
             amount: raw.amount !== undefined && raw.amount !== "" ? coerceServiceNumber(raw.amount) : 0,
@@ -626,7 +673,9 @@ export async function registerRoutes(
         }
         const updates: Record<string, unknown> = {};
         if (raw.title !== undefined) updates.title = raw.title;
-        if (raw.date !== undefined) updates.date = raw.date;
+        if (raw.date !== undefined) {
+          updates.date = typeof raw.date === "string" ? (parseToIsoDate(raw.date) ?? raw.date) : raw.date;
+        }
         if (raw.workshop !== undefined) updates.workshop = raw.workshop;
         if (raw.odometerKm !== undefined) updates.odometerKm = coerceServiceNumber(raw.odometerKm);
         if (raw.amount !== undefined && raw.amount !== "") updates.amount = coerceServiceNumber(raw.amount);
@@ -747,7 +796,12 @@ export async function registerRoutes(
       if (!Array.isArray(req.body)) {
         return res.status(400).json({ error: "Expected array of notes" });
       }
-      const parsed = z.array(buildNoteSchema).safeParse(req.body);
+      const normalizedNotes = req.body.map((n: unknown) =>
+        n && typeof n === "object" && "date" in n
+          ? { ...(n as Record<string, unknown>), date: normalizeOptionalDate((n as Record<string, unknown>).date) }
+          : n,
+      );
+      const parsed = z.array(buildNoteSchema).safeParse(normalizedNotes);
       if (!parsed.success) {
         return res.status(400).json({ error: fromError(parsed.error).toString() });
       }
@@ -871,7 +925,7 @@ export async function registerRoutes(
             vehicleId: req.params.vehicleId,
             type: req.body?.type,
             label: req.body?.label || null,
-            expiryDate: req.body?.expiryDate,
+            expiryDate: normalizeRequiredDate(req.body?.expiryDate),
             notes: req.body?.notes || null,
           });
         if (!baseResult.success) {
@@ -988,7 +1042,7 @@ export async function registerRoutes(
         const updates: Record<string, unknown> = {};
         if (body.type !== undefined) updates.type = body.type;
         if (body.label !== undefined) updates.label = body.label || null;
-        if (body.expiryDate !== undefined) updates.expiryDate = body.expiryDate;
+        if (body.expiryDate !== undefined) updates.expiryDate = normalizeRequiredDate(body.expiryDate);
         if (body.notes !== undefined) updates.notes = body.notes || null;
 
         // Validate non-file fields before uploading replacement file.
@@ -1100,6 +1154,7 @@ export async function registerRoutes(
       }
       const result = insertFuelLogSchema.safeParse({
         ...req.body,
+        date: normalizeRequiredDate(req.body?.date),
         vehicleId: req.params.vehicleId,
       });
       if (!result.success) {
@@ -1119,7 +1174,10 @@ export async function registerRoutes(
       if (!(await storage.isVehicleOwner(req.params.vehicleId, req.user!.id))) {
         return res.status(403).json({ error: "Only the owner can update fuel logs" });
       }
-      const result = insertFuelLogSchema.omit({ vehicleId: true }).partial().safeParse(req.body);
+      const result = insertFuelLogSchema.omit({ vehicleId: true }).partial().safeParse({
+        ...req.body,
+        ...(req.body?.date !== undefined ? { date: normalizeRequiredDate(req.body.date) } : {}),
+      });
       if (!result.success) {
         return res.status(400).json({ error: fromError(result.error).toString() });
       }

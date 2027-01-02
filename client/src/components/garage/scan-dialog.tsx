@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TagInput } from "@/components/ui/tag-input";
+import { SERVICE_ITEM_SUGGESTIONS } from "@shared/tags";
 import {
   Select,
   SelectContent,
@@ -36,7 +38,6 @@ import {
 } from "@/lib/api";
 import {
   buildAutoFillSummary,
-  formatServiceDateFromIso,
   hasUsefulParsedFields,
   NO_USEFUL_SCAN_DETAILS_MSG,
   prepareReceiptFile,
@@ -89,7 +90,7 @@ type ServiceDraft = {
   odometerKm: string;
   amount: string;
   workshop: string;
-  items: string;
+  items: string[];
   resetsInterval: boolean;
 };
 
@@ -148,7 +149,7 @@ export function ScanReceiptDialog({
     odometerKm: "",
     amount: "",
     workshop: "",
-    items: "",
+    items: [],
     resetsInterval: false,
   });
   const [fuelDraft, setFuelDraft] = useState<FuelDraft>({
@@ -231,7 +232,7 @@ export function ScanReceiptDialog({
           odometerKm: f.odometerKm != null ? String(f.odometerKm) : "",
           amount: f.amount != null ? String(f.amount) : "",
           workshop: f.workshop ?? "",
-          items: f.items.join(", "),
+          items: f.items,
           resetsInterval: f.isPeriodicService === true,
         });
       } else if (category === "fuel") {
@@ -296,14 +297,11 @@ export function ScanReceiptDialog({
         }
         await createServiceRecord(activeVehicle.id, {
           title: serviceDraft.title.trim() || "Workshop Service",
-          date: formatServiceDateFromIso(serviceDraft.date),
+          date: serviceDraft.date,
           odometerKm: parseInt(serviceDraft.odometerKm, 10) || 0,
           amount: parseInt(serviceDraft.amount, 10) || 0,
           workshop: serviceDraft.workshop.trim(),
-          items: serviceDraft.items
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean),
+          items: serviceDraft.items,
           resetsInterval: serviceDraft.resetsInterval,
           file: scannedFile || undefined,
         });
@@ -401,7 +399,7 @@ export function ScanReceiptDialog({
                         : "border-border bg-secondary/40 text-muted-foreground hover:bg-secondary hover:text-foreground"
                     }`}
                   >
-                    {opt.label}
+                    {opt.value === "fuel" && isElectric ? "Charge" : opt.label}
                   </button>
                 );
               })}
@@ -596,13 +594,13 @@ export function ScanReceiptDialog({
                     </div>
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="scan-svc-items">Items performed (comma-separated)</Label>
-                    <Input
+                    <Label htmlFor="scan-svc-items">Items performed</Label>
+                    <TagInput
                       id="scan-svc-items"
                       value={serviceDraft.items}
-                      onChange={(e) => setServiceDraft((p) => ({ ...p, items: e.target.value }))}
-                      placeholder="Oil change, Filter replaced"
-                      className="rounded-xl"
+                      onChange={(next) => setServiceDraft((p) => ({ ...p, items: next }))}
+                      placeholder="Add item (e.g. Oil change)"
+                      suggestions={SERVICE_ITEM_SUGGESTIONS}
                     />
                   </div>
                   <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 px-3.5 py-2.5 text-xs">
@@ -677,7 +675,7 @@ export function ScanReceiptDialog({
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
-                      <Label htmlFor="scan-fuel-full">Tank fill</Label>
+                      <Label htmlFor="scan-fuel-full">{isElectric ? "Charge level" : "Tank fill"}</Label>
                       <Select
                         value={fuelDraft.fullTank ? "yes" : "no"}
                         onValueChange={(v) => setFuelDraft((p) => ({ ...p, fullTank: v === "yes" }))}
@@ -686,18 +684,18 @@ export function ScanReceiptDialog({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="yes">Full tank</SelectItem>
+                          <SelectItem value="yes">{isElectric ? "Full charge" : "Full tank"}</SelectItem>
                           <SelectItem value="no">Partial</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="grid gap-1.5">
-                      <Label htmlFor="scan-fuel-station">Station</Label>
+                      <Label htmlFor="scan-fuel-station">{isElectric ? "Charger" : "Station"}</Label>
                       <Input
                         id="scan-fuel-station"
                         value={fuelDraft.station}
                         onChange={(e) => setFuelDraft((p) => ({ ...p, station: e.target.value }))}
-                        placeholder="Station name"
+                        placeholder={isElectric ? "Charger name" : "Station name"}
                         className="rounded-xl"
                       />
                     </div>

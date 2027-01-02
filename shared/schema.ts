@@ -1,7 +1,11 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, numeric, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, numeric, boolean, timestamp, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+export const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date");
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -27,10 +31,11 @@ export const vehicles = pgTable("vehicles", {
   year: text("year").notNull(),
   registrationNumber: text("registration_number"),
   registrationKey: text("registration_key"),
-  purchaseDate: text("purchase_date"), // ISO YYYY-MM-DD ownership start date
+  vin: text("vin"),
+  purchaseDate: date("purchase_date", { mode: "string" }), // YYYY-MM-DD ownership start date
   odoKm: integer("odo_km").notNull().default(0),
   lastServiceKm: integer("last_service_km").notNull().default(0),
-  lastServiceDate: text("last_service_date"), // ISO date string
+  lastServiceDate: date("last_service_date", { mode: "string" }), // YYYY-MM-DD date string
   serviceIntervalKm: integer("service_interval_km").notNull().default(10000),
   serviceIntervalMonths: integer("service_interval_months").notNull().default(6),
   nextServiceKm: integer("next_service_km").notNull().default(0),
@@ -50,7 +55,9 @@ export const insertVehicleSchema = createInsertSchema(vehicles, {
   year: z.string().min(1).max(10),
   registrationNumber: z.string().max(32).nullable().optional(),
   registrationKey: z.string().max(20).nullable().optional(),
-  purchaseDate: z.string().max(20).nullable().optional(),
+  vin: z.string().max(32).nullable().optional(),
+  purchaseDate: isoDateSchema.nullable().optional(),
+  lastServiceDate: isoDateSchema.nullable().optional(),
   serviceScheduleOverrides: z.string().max(16000).nullable().optional(),
   location: z.string().max(200).optional().default(""),
   status: z.enum(["owned", "sold", "scrapped"]).optional().default("owned"),
@@ -68,7 +75,7 @@ export const serviceRecords = pgTable("service_records", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
-  date: text("date").notNull(),
+  date: date("date", { mode: "string" }).notNull(),
   odometerKm: integer("odometer_km").notNull(),
   amount: integer("amount").notNull().default(0),
   workshop: text("workshop").notNull(),
@@ -82,7 +89,7 @@ export const serviceRecords = pgTable("service_records", {
 export const insertServiceRecordSchema = createInsertSchema(serviceRecords, {
   title: z.string().min(1).max(200),
   workshop: z.string().max(200),
-  date: z.string().max(20),
+  date: isoDateSchema,
   resetsInterval: z.boolean().optional(),
   fileName: z.string().max(500).nullable().optional(),
   fileUrl: z.string().max(2000).nullable().optional(),
@@ -99,7 +106,7 @@ export const buildNotes = pgTable("build_notes", {
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
   key: text("key").notNull(),
   value: text("value").notNull(),
-  date: text("date"),
+  date: date("date", { mode: "string" }),
   cost: integer("cost"), // minor currency units (paise/cents)
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -127,7 +134,7 @@ export const vehicleDocuments = pgTable("vehicle_documents", {
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
   type: text("type").notNull(), // "insurance" | "puc" | "warranty"
   label: text("label"),
-  expiryDate: text("expiry_date").notNull(), // stored as ISO date string
+  expiryDate: date("expiry_date", { mode: "string" }).notNull(), // YYYY-MM-DD calendar date
   fileUrl: text("file_url"),
   fileName: text("file_name"),
   notes: text("notes"),
@@ -137,7 +144,7 @@ export const vehicleDocuments = pgTable("vehicle_documents", {
 export const insertVehicleDocumentSchema = createInsertSchema(vehicleDocuments, {
   type: z.enum(["insurance", "puc", "warranty"]),
   label: z.string().max(200).nullable().optional(),
-  expiryDate: z.string().max(20),
+  expiryDate: isoDateSchema,
   notes: z.string().max(2000).nullable().optional(),
   fileName: z.string().max(500).nullable().optional(),
   fileUrl: z.string().max(2000).nullable().optional(),
@@ -152,7 +159,7 @@ export type VehicleDocument = typeof vehicleDocuments.$inferSelect;
 export const fuelLogs = pgTable("fuel_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
-  date: text("date").notNull(), // ISO date string
+  date: date("date", { mode: "string" }).notNull(), // YYYY-MM-DD calendar date
   amount: numeric("amount").notNull(), // liters or kWh
   cost: integer("cost").notNull(), // minor currency units (paise/cents)
   odoKm: integer("odo_km").notNull(),
@@ -163,7 +170,7 @@ export const fuelLogs = pgTable("fuel_logs", {
 });
 
 export const insertFuelLogSchema = createInsertSchema(fuelLogs, {
-  date: z.string().max(20),
+  date: isoDateSchema,
   station: z.string().max(200).nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
 }).omit({
@@ -259,7 +266,7 @@ export const sharedBills = pgTable("shared_bills", {
   registrationKey: text("registration_key").notNull(),
   vehicleModel: text("vehicle_model").notNull(),
   title: text("title").notNull(),
-  date: text("date").notNull(),
+  date: date("date", { mode: "string" }).notNull(),
   odometerKm: integer("odometer_km").notNull().default(0),
   amount: integer("amount").notNull().default(0), // whole major units (INR)
   items: text("items").array().notNull().default(sql`ARRAY[]::text[]`),
@@ -280,7 +287,7 @@ export const insertSharedBillSchema = z.object({
   registrationNumber: z.string().trim().min(4).max(32),
   vehicleModel: z.string().trim().min(2).max(120),
   title: z.string().trim().min(2).max(200),
-  date: z.string().trim().min(4).max(20),
+  date: isoDateSchema,
   odometerKm: z.coerce.number().int().min(0).max(2000000),
   amount: z.coerce.number().int().min(0).max(50000000),
   items: z.array(z.string().trim().min(1).max(200)).max(40).optional().default([]),

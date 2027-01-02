@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import type { FuelType, InsertVehicleInput, Vehicle, VehicleStatus } from "@/api/types";
-import { Button, ChipSelector, ErrorBanner, ModalSheet, TextField } from "@/components/ui";
+import { Button, ChipSelector, ErrorBanner, ModalSheet, TagInput, TextField } from "@/components/ui";
 import { computeSyncedVehicleFields } from "@shared/service-schedule";
+import { VEHICLE_TAG_SUGGESTIONS } from "@shared/tags";
 
 const FUEL_OPTIONS: Array<{ value: FuelType; label: string }> = [
   { value: "petrol", label: "Petrol" },
@@ -33,12 +34,14 @@ export function VehicleFormModal({
   const [nickname, setNickname] = useState("");
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
+  const [registrationNumber, setRegistrationNumber] = useState("");
+  const [vin, setVin] = useState("");
   const [odoKm, setOdoKm] = useState("");
   const [location, setLocation] = useState("");
   const [fuelType, setFuelType] = useState<FuelType>("petrol");
   const [status, setStatus] = useState<VehicleStatus>("owned");
   const [tankCapacity, setTankCapacity] = useState("");
-  const [tags, setTags] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,22 +51,26 @@ export function VehicleFormModal({
       setNickname(initial.nickname);
       setModel(initial.model);
       setYear(initial.year);
+      setRegistrationNumber(initial.registrationNumber ?? "");
+      setVin(initial.vin ?? "");
       setOdoKm(String(initial.odoKm));
       setLocation(initial.location);
       setFuelType((initial.fuelType as FuelType) || "petrol");
       setStatus((initial.status as VehicleStatus) || "owned");
       setTankCapacity(initial.tankCapacity ?? "");
-      setTags(initial.tags.join(", "));
+      setTags(initial.tags);
     } else {
       setNickname("");
       setModel("");
       setYear(String(new Date().getFullYear()));
+      setRegistrationNumber("");
+      setVin("");
       setOdoKm("0");
       setLocation("");
       setFuelType("petrol");
       setStatus("owned");
       setTankCapacity("");
-      setTags("");
+      setTags([]);
     }
   }, [visible, initial]);
 
@@ -99,6 +106,10 @@ export function VehicleFormModal({
         nickname: nickname.trim(),
         model: model.trim(),
         year: year.trim(),
+        registrationNumber: registrationNumber.trim()
+          ? registrationNumber.trim().toUpperCase()
+          : null,
+        vin: vin.trim() ? vin.trim().toUpperCase() : null,
         ...(initial
           ? {}
           : {
@@ -114,10 +125,7 @@ export function VehicleFormModal({
         fuelType,
         status,
         tankCapacity: tankCapacity.trim() || null,
-        tags: tags
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean),
+        tags,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save vehicle.");
@@ -134,6 +142,23 @@ export function VehicleFormModal({
       <TextField label="Nickname *" value={nickname} onChangeText={setNickname} placeholder="e.g. Daily Rider" />
       <TextField label="Model *" value={model} onChangeText={setModel} placeholder="e.g. Honda CB500X" />
       <TextField label="Year *" value={year} onChangeText={setYear} placeholder="2024" keyboardType="number-pad" />
+      <TextField
+        label="Registration Number (optional)"
+        value={registrationNumber}
+        onChangeText={(t) => setRegistrationNumber(t.toUpperCase())}
+        placeholder="e.g. KA 05 AB 7788"
+        autoCapitalize="characters"
+        autoCorrect={false}
+      />
+      <TextField
+        label="VIN (optional)"
+        value={vin}
+        onChangeText={(t) => setVin(t.toUpperCase())}
+        placeholder="e.g. MBLHA10..."
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={32}
+      />
       <TextField label="Odometer (km)" value={odoKm} onChangeText={setOdoKm} keyboardType="number-pad" />
       <ChipSelector label="Fuel Type" options={FUEL_OPTIONS} value={fuelType} onChange={setFuelType} />
       <ChipSelector label="Status" options={STATUS_OPTIONS} value={status} onChange={setStatus} />
@@ -145,7 +170,13 @@ export function VehicleFormModal({
         placeholder={fuelType === "electric" ? "e.g. 40" : "e.g. 45"}
       />
       <TextField label="Location" value={location} onChangeText={setLocation} placeholder="e.g. Bengaluru" />
-      <TextField label="Tags (comma-separated)" value={tags} onChangeText={setTags} placeholder="Touring, Daily" />
+      <TagInput
+        label="Tags"
+        values={tags}
+        onChange={setTags}
+        placeholder="Add tag (e.g. Touring)"
+        suggestions={VEHICLE_TAG_SUGGESTIONS}
+      />
       <Button label={initial ? "Save Changes" : "Add Vehicle"} onPress={() => void handleSave()} loading={saving} />
     </ModalSheet>
   );

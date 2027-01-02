@@ -7,6 +7,7 @@ export type IllustrationName =
   | "emptyGarage"
   | "service"
   | "fuel"
+  | "charge"
   | "docs"
   | "build"
   | "alerts"
@@ -18,6 +19,7 @@ const ASSETS: Record<IllustrationName, number> = {
   emptyGarage: require("../../assets/illustrations/empty-garage.jpg"),
   service: require("../../assets/illustrations/feature-service.jpg"),
   fuel: require("../../assets/illustrations/feature-fuel.jpg"),
+  charge: require("../../assets/illustrations/feature-charge.jpg"),
   docs: require("../../assets/illustrations/feature-docs.jpg"),
   build: require("../../assets/illustrations/feature-build.jpg"),
   alerts: require("../../assets/illustrations/mobile-alerts.jpg"),

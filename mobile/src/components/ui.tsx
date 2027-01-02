@@ -18,6 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { Icon } from "@/components/Icon";
 import { ThemedIllustration, type IllustrationName } from "@/components/ThemedIllustration";
+import { appendUniqueTags } from "@shared/tags";
 import { fonts } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -256,6 +257,135 @@ export function ChipSelector<T extends string>({
           );
         })}
       </View>
+    </View>
+  );
+}
+
+export function TagInput({
+  label,
+  values,
+  onChange,
+  placeholder = "Add a tag...",
+  suggestions = [],
+  hint = "Tap return or comma to add",
+}: {
+  label: string;
+  values: string[];
+  onChange: (next: string[]) => void;
+  placeholder?: string;
+  suggestions?: readonly string[];
+  hint?: string;
+}) {
+  const { colors } = useTheme();
+  const [draft, setDraft] = React.useState("");
+
+  const commitDraft = (raw: string) => {
+    const next = appendUniqueTags(values, raw);
+    if (next.length !== values.length) {
+      onChange(next);
+    }
+    setDraft("");
+  };
+
+  const handleChangeText = (text: string) => {
+    if (text.includes(",")) {
+      const parts = text.split(",");
+      const remainder = parts.pop() ?? "";
+      const toCommit = parts.join(",");
+      if (toCommit.trim()) {
+        const next = appendUniqueTags(values, toCommit);
+        if (next.length !== values.length) onChange(next);
+      }
+      setDraft(remainder);
+      return;
+    }
+    setDraft(text);
+  };
+
+  const existingLower = new Set(values.map((t) => t.toLowerCase()));
+  const availableSuggestions = suggestions.filter(
+    (s) => !existingLower.has(s.toLowerCase()),
+  );
+
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{label}</Text>
+      <View
+        style={[
+          styles.tagBox,
+          {
+            backgroundColor: colors.background,
+            borderColor: colors.borderStrong,
+          },
+        ]}
+      >
+        {values.map((tag, idx) => (
+          <Pressable
+            key={`${tag}-${idx}`}
+            onPress={() => {
+              triggerLightHaptic();
+              onChange(values.filter((_, i) => i !== idx));
+            }}
+            accessibilityLabel={`Remove ${tag}`}
+            style={[
+              styles.tagPill,
+              {
+                backgroundColor: colors.sageSoft,
+                borderColor: colors.sageSoftBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.tagPillText, { color: colors.sageText }]} numberOfLines={1}>
+              {tag}
+            </Text>
+            <Text style={[styles.tagPillClose, { color: colors.sageText }]}>×</Text>
+          </Pressable>
+        ))}
+        <TextInput
+          value={draft}
+          onChangeText={handleChangeText}
+          onSubmitEditing={() => {
+            if (draft.trim()) commitDraft(draft);
+          }}
+          onBlur={() => {
+            if (draft.trim()) commitDraft(draft);
+          }}
+          blurOnSubmit={false}
+          returnKeyType="done"
+          placeholder={values.length === 0 ? placeholder : "Add another..."}
+          placeholderTextColor={colors.textMuted}
+          autoCorrect={false}
+          style={[styles.tagTextInput, { color: colors.text }]}
+        />
+      </View>
+      {availableSuggestions.length > 0 ? (
+        <View style={styles.tagSuggestionsRow}>
+          {availableSuggestions.map((s) => (
+            <Pressable
+              key={s}
+              onPress={() => {
+                triggerLightHaptic();
+                onChange(appendUniqueTags(values, s));
+              }}
+              style={({ pressed }) => [
+                styles.tagSuggestionPill,
+                {
+                  borderColor: colors.border,
+                  backgroundColor: colors.surfaceElevated,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.tagSuggestionText, { color: colors.textMuted }]}>
+                + {s}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {hint ? (
+        <Text style={[styles.tagHint, { color: colors.textMuted }]}>{hint}</Text>
+      ) : null}
     </View>
   );
 }
@@ -885,5 +1015,67 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: fonts.sansMedium,
     flexShrink: 1,
+  },
+  tagBox: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  tagPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingLeft: 10,
+    paddingRight: 8,
+    paddingVertical: 4,
+    maxWidth: "100%",
+  },
+  tagPillText: {
+    fontSize: 12.5,
+    fontFamily: fonts.sansMedium,
+    flexShrink: 1,
+  },
+  tagPillClose: {
+    fontSize: 14,
+    lineHeight: 15,
+    fontFamily: fonts.sansSemiBold,
+  },
+  tagTextInput: {
+    flexGrow: 1,
+    minWidth: 96,
+    height: 28,
+    fontSize: 14.5,
+    fontFamily: fonts.sans,
+    paddingVertical: 0,
+    paddingHorizontal: 4,
+  },
+  tagSuggestionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 6,
+  },
+  tagSuggestionPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  tagSuggestionText: {
+    fontSize: 11.5,
+    fontFamily: fonts.sansMedium,
+  },
+  tagHint: {
+    fontSize: 11.5,
+    fontFamily: fonts.sans,
+    marginTop: 4,
   },
 });
