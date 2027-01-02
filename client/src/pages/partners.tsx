@@ -233,6 +233,7 @@ export default function PartnersPage() {
 
   // Edit unclaimed bill dialog state
   const [editingBill, setEditingBill] = useState<SharedBill | null>(null);
+  const [deletingBill, setDeletingBill] = useState<SharedBill | null>(null);
   const [editPlate, setEditPlate] = useState("");
   const [editModel, setEditModel] = useState("");
   const [editTitle, setEditTitle] = useState("");
@@ -669,6 +670,31 @@ export default function PartnersPage() {
     },
     onError: (err: Error) => {
       toast({ title: "Could not update bill", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const deleteBillMutation = useMutation({
+    mutationFn: async (bill: SharedBill) => {
+      if (!provider) throw new Error("No active partner shop");
+      const res = await fetch(
+        `/api/partners/${encodeURIComponent(provider.id)}/bills/${encodeURIComponent(bill.id)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Failed to delete bill");
+      return body as { deleted: boolean; billId: string };
+    },
+    onSuccess: () => {
+      setDeletingBill(null);
+      queryClient.invalidateQueries({ queryKey: ["partnerBills", provider?.id] });
+      queryClient.invalidateQueries({ queryKey: ["partnerMe"] });
+      toast({ title: "Unclaimed bill deleted" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not delete bill", description: err.message, variant: "destructive" });
     },
   });
 
@@ -1416,14 +1442,25 @@ export default function PartnersPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         {bill.claimStatus === "unclaimed" && (
-                          <button
-                            type="button"
-                            onClick={() => openEditBill(bill)}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#D2C9B8] bg-white px-2.5 py-1 text-[11px] font-medium text-[#473C33] hover:bg-[#EDF1E1] cursor-pointer"
-                          >
-                            <Pencil className="size-3 text-[#5F7536]" />
-                            Edit
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEditBill(bill)}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#D2C9B8] bg-white px-2.5 py-1 text-[11px] font-medium text-[#473C33] hover:bg-[#EDF1E1] cursor-pointer"
+                            >
+                              <Pencil className="size-3 text-[#5F7536]" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingBill(bill)}
+                              className="inline-flex items-center justify-center rounded-md border border-[#EFCBA9] bg-white p-1.5 text-[#9B4E19] hover:bg-[#FAECE0] cursor-pointer"
+                              aria-label={`Delete ${bill.title}`}
+                              title="Delete unclaimed bill"
+                            >
+                              <Trash2 className="size-3" />
+                            </button>
+                          </>
                         )}
                         <button
                           type="button"
@@ -2006,6 +2043,32 @@ export default function PartnersPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Confirm Delete Unclaimed Bill Dialog */}
+      <AlertDialog open={Boolean(deletingBill)} onOpenChange={(open) => !open && setDeletingBill(null)}>
+        <AlertDialogContent className="bg-[#F9F6F0] border-[#E4DDD0] text-[#473C33]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="rg-title text-[18px]">
+              Delete unclaimed bill?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-[13px] text-[#695C50]">
+              This permanently removes <strong>{deletingBill?.title}</strong> ({deletingBill?.registrationNumber}) and its attached file and claim link. Only unclaimed bills can be deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-[#D2C9B8] bg-white text-[#473C33]">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deletingBill && deleteBillMutation.mutate(deletingBill)}
+              disabled={deleteBillMutation.isPending}
+              className="bg-[#9B4E19] text-white hover:bg-[#7f3e12]"
+            >
+              {deleteBillMutation.isPending ? "Deleting…" : "Yes, delete bill"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Confirm Delete Firm Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

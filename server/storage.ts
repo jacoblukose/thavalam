@@ -166,6 +166,7 @@ export interface IStorage {
       fileName?: string | null;
     },
   ): Promise<SharedBill | undefined>;
+  deleteUnclaimedSharedBill(id: string, providerId: string): Promise<SharedBill | undefined>;
   findVehicleByRegistrationKey(userId: string, regKey: string): Promise<Vehicle | undefined>;
 
   // Account cleanup
@@ -1083,6 +1084,20 @@ export class DbStorage implements IStorage {
     const [row] = await db
       .update(sharedBills)
       .set(input)
+      .where(
+        and(
+          eq(sharedBills.id, id),
+          eq(sharedBills.providerId, providerId),
+          eq(sharedBills.claimStatus, "unclaimed"),
+        ),
+      )
+      .returning();
+    return row;
+  }
+
+  async deleteUnclaimedSharedBill(id: string, providerId: string): Promise<SharedBill | undefined> {
+    const [row] = await db
+      .delete(sharedBills)
       .where(
         and(
           eq(sharedBills.id, id),
