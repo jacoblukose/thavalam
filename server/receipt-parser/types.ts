@@ -41,6 +41,9 @@ export interface ParsedServiceFields {
   workshop: string | null;
   items: string[];
   isPeriodicService: boolean | null; // true for periodic/annual/major service; false for misc/top-up/repair
+  registrationNumber?: string | null;
+  vehicleModel?: string | null;
+  invoiceNumber?: string | null;
 }
 
 export interface ParsedDocumentFields {

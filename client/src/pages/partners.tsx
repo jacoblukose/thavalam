@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
+  AlertCircle,
   BadgeCheck,
   Building2,
   CheckCircle2,
@@ -10,10 +11,13 @@ import {
   FileText,
   Gauge,
   KeyRound,
+  Loader2,
   Lock,
+  Pencil,
   Plus,
   QrCode,
   Repeat,
+  RotateCw,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -59,6 +63,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { fetchCurrentUser } from "@/lib/api";
 import { formatInr } from "@/lib/partner-demo-data";
+import { prepareReceiptFile, type ParseEntryResult } from "@/lib/receipt-scan";
 import { ShareBillDialog } from "@/components/partners/share-bill-dialog";
 import { DealerPosterPanel } from "@/components/partners/dealer-poster-tab";
 import type { ShareBillCardInput } from "@/lib/share-bill-card";
@@ -226,6 +231,19 @@ export default function PartnersPage() {
   const [addFirmOpen, setAddFirmOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
+  // Edit unclaimed bill dialog state
+  const [editingBill, setEditingBill] = useState<SharedBill | null>(null);
+  const [editPlate, setEditPlate] = useState("");
+  const [editModel, setEditModel] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editOdo, setEditOdo] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editInvoice, setEditInvoice] = useState("");
+  const [editItemsText, setEditItemsText] = useState("");
+  const [editHook, setEditHook] = useState("");
+  const [editResetsInterval, setEditResetsInterval] = useState(true);
+
   useEffect(() => {
     if (activeTab === "team" && !canManageTeam) {
       setActiveTab("issue");
@@ -258,7 +276,11 @@ export default function PartnersPage() {
   const [billNotes, setBillNotes] = useState("");
   const [resetsInterval, setResetsInterval] = useState(true);
   const [file, setFile] = useState<File | null>(null);
+  const [scanState, setScanState] = useState<"idle" | "scanning" | "done" | "error">("idle");
+  const [scanMessage, setScanMessage] = useState<string>("");
+  const [scanWarnings, setScanWarnings] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const scanSeqRef = useRef(0);
 
   // Share Card Dialog
   const [shareOpen, setShareOpen] = useState(false);
@@ -460,6 +482,9 @@ export default function PartnersPage() {
       setBillHook("");
       setBillNotes("");
       setFile(null);
+      setScanState("idle");
+      setScanMessage("");
+      setScanWarnings([]);
       toast({
         title: "Verified bill created",
         description: `Share card & live claim link ready for ${created.registrationNumber}.`,
@@ -469,6 +494,162 @@ export default function PartnersPage() {
       toast({ title: "Could not issue bill", description: err.message, variant: "destructive" });
     },
   });
+
+  async function runBillAutoScan(selected: File) {
+    const seq = ++scanSeqRef.current;
+    setScanState("scanning");
+    setScanMessage("Reading bill & auto-filling fields…");
+    setScanWarnings([]);
+
+    try {
+      const prepared = await prepareReceiptFile(selected);
+      if (seq !== scanSeqRef.current) return;
+      // Store the prepared PDF/JPEG so HEIC photos upload cleanly too.
+      setFile(prepared);
+
+      const fd = new FormData();
+      fd.append("category", "service");
+      fd.append("file", prepared);
+
+      const res = await fetch("/api/parse-entry", {
+        method: "POST",
+        credentials: "include",
+        body: fd,
+      });
+      const body = await res.json().catch(() => ({}));
+      if (seq !== scanSeqRef.current) return;
+
+      if (!res.ok) {
+        setScanState("error");
+        setScanMessage(body.error || "Could not auto-read this bill. File is still attached — fill details below.");
+        return;
+      }
+
+      const result = body as ParseEntryResult<"service">;
+      const f = result.fields;
+      const filled: string[] = [];
+
+      if (f.registrationNumber) {
+        setRegNumber(f.registrationNumber.toUpperCase());
+        filled.push("plate");
+      }
+      if (f.vehicleModel) {
+        setVehicleModel(f.vehicleModel);
+        filled.push("model");
+      }
+      if (f.title) {
+        setBillTitle(f.title);
+        filled.push("title");
+      }
+      if (f.date) {
+        setBillDate(f.date);
+        filled.push("date");
+      }
+      if (f.odometerKm != null) {
+        setBillOdo(String(f.odometerKm));
+        filled.push("odometer");
+      }
+      if (f.amount != null) {
+        setBillAmount(String(f.amount));
+        filled.push("amount");
+      }
+      if (f.invoiceNumber) {
+        setBillInvoice(f.invoiceNumber);
+        filled.push("invoice #");
+      }
+      if (Array.isArray(f.items) && f.items.length > 0) {
+        setBillItemsText(f.items.join("\n"));
+        filled.push(`${f.items.length} item${f.items.length === 1 ? "" : "s"}`);
+      }
+      if (typeof f.isPeriodicService === "boolean") {
+        setResetsInterval(f.isPeriodicService);
+      }
+
+      setScanWarnings(result.warnings ?? []);
+      if (filled.length > 0) {
+        setScanState("done");
+        setScanMessage(`Auto-filled ${filled.join(", ")} — please review before creating.`);
+      } else {
+        setScanState("error");
+        setScanMessage("No clear bill details detected. File is still attached — enter details below.");
+      }
+    } catch (err) {
+      if (seq !== scanSeqRef.current) return;
+      setScanState("error");
+      setScanMessage(
+        err instanceof Error
+          ? `${err.message} File is still attached — enter details below.`
+          : "Could not scan this file. Please enter details below.",
+      );
+    }
+  }
+
+  function clearAttachedBill() {
+    scanSeqRef.current++;
+    setFile(null);
+    setScanState("idle");
+    setScanMessage("");
+    setScanWarnings([]);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  const updateBillMutation = useMutation({
+    mutationFn: async () => {
+      if (!provider || !editingBill) throw new Error("No bill selected");
+      const res = await fetch(
+        `/api/partners/${encodeURIComponent(provider.id)}/bills/${encodeURIComponent(editingBill.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            registrationNumber: editPlate.trim(),
+            vehicleModel: editModel.trim(),
+            title: editTitle.trim(),
+            date: editDate,
+            odometerKm: Number(editOdo || 0),
+            amount: Number(editAmount || 0),
+            invoiceNumber: editInvoice.trim(),
+            items: editItemsText
+              .split("\n")
+              .map((s) => s.trim())
+              .filter(Boolean),
+            nextVisitHook: editHook.trim() || null,
+            resetsInterval: editResetsInterval,
+          }),
+        },
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Failed to update bill");
+      return body as SharedBill;
+    },
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ["partnerBills", provider?.id] });
+      queryClient.invalidateQueries({ queryKey: ["partnerMe"] });
+      setEditingBill(null);
+      toast({
+        title: "Bill updated",
+        description: `Saved changes for ${updated.registrationNumber}.`,
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not update bill", description: err.message, variant: "destructive" });
+    },
+  });
+
+  function openEditBill(bill: SharedBill) {
+    setEditingBill(bill);
+    setEditPlate(bill.registrationNumber);
+    setEditModel(bill.vehicleModel);
+    setEditTitle(bill.title);
+    setEditDate(bill.date);
+    setEditOdo(String(bill.odometerKm));
+    setEditAmount(String(bill.amount));
+    setEditInvoice(bill.invoiceNumber);
+    setEditItemsText((bill.items ?? []).join("\n"));
+    setEditHook(bill.nextVisitHook ?? "");
+    setEditResetsInterval(bill.resetsInterval);
+  }
 
   function openBillCard(bill: SharedBill) {
     if (!provider) return;
@@ -901,8 +1082,102 @@ export default function PartnersPage() {
                     Issue a verified shareable bill
                   </h3>
                   <p className="text-[12px] text-[#695C50]">
-                    Creates a clean PNG card + private <code>/claim/…</code> link. Customers don&apos;t need an account to view the summary card.
+                    Attach a bill PDF or photo to auto-fill the form, or enter details manually. Generates a clean WhatsApp card + private <code>/claim/…</code> link.
                   </p>
+                </div>
+
+                {/* Attach & Auto-Scan dropzone */}
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0];
+                      if (!picked) return;
+                      setFile(picked);
+                      void runBillAutoScan(picked);
+                    }}
+                  />
+                  <div className="rounded-xl border border-dashed border-[#CFD9B5] bg-[#EDF1E1]/40 p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={scanState === "scanning"}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="h-8 bg-white border-[#5F7536]/40 text-[12px] text-[#473C33] hover:bg-[#EDF1E1]"
+                        >
+                          {scanState === "scanning" ? (
+                            <Loader2 className="size-3.5 animate-spin text-[#5F7536]" />
+                          ) : (
+                            <Sparkles className="size-3.5 text-[#5F7536]" />
+                          )}
+                          {file ? "Replace & re-scan bill" : "Attach bill PDF / photo (auto-scan)"}
+                        </Button>
+
+                        {file && (
+                          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E4DDD0] bg-white px-2 py-1 text-[11px]">
+                            <FileText className="size-3 text-[#5F7536]" />
+                            <span className="max-w-[200px] truncate">{file.name}</span>
+                            <button
+                              type="button"
+                              onClick={clearAttachedBill}
+                              className="text-[#695C50] hover:text-[#473C33] cursor-pointer"
+                              aria-label="Remove attached bill"
+                            >
+                              <X className="size-3" />
+                            </button>
+                          </span>
+                        )}
+                      </div>
+
+                      {file && scanState !== "scanning" && (
+                        <button
+                          type="button"
+                          onClick={() => void runBillAutoScan(file)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#55692A] hover:underline cursor-pointer"
+                        >
+                          <RotateCw className="size-3" />
+                          Scan again
+                        </button>
+                      )}
+                    </div>
+
+                    {scanState === "idle" && (
+                      <p className="text-[11px] text-[#695C50]">
+                        Attaching a PDF, JPG, PNG, WebP, or iPhone photo automatically extracts plate, model, amount, odometer, invoice #, and items.
+                      </p>
+                    )}
+                    {scanState === "scanning" && (
+                      <p className="text-[11px] font-medium text-[#55692A] flex items-center gap-1.5">
+                        <Loader2 className="size-3 animate-spin" />
+                        {scanMessage}
+                      </p>
+                    )}
+                    {scanState === "done" && (
+                      <div className="space-y-1">
+                        <p className="text-[11px] font-medium text-[#55692A] flex items-center gap-1.5">
+                          <CheckCircle2 className="size-3.5 shrink-0" />
+                          {scanMessage}
+                        </p>
+                        {scanWarnings.length > 0 && (
+                          <p className="text-[11px] text-[#9B4E19]">
+                            Note: {scanWarnings.join(" ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {scanState === "error" && (
+                      <p className="text-[11px] text-[#9B4E19] flex items-start gap-1.5">
+                        <AlertCircle className="size-3.5 shrink-0 mt-0.5" />
+                        <span>{scanMessage}</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1035,49 +1310,11 @@ export default function PartnersPage() {
                       className="mt-1 h-9 border-[#CFD9B5] bg-[#EDF1E1]/40 text-[12px]"
                     />
                   </div>
-                  <div className="sm:col-span-2">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                    />
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[#D2C9B8] bg-[#F9F6F0] p-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="h-8 bg-white border-[#D2C9B8] text-[12px]"
-                      >
-                        <Upload className="size-3.5" />
-                        {file ? "Change bill PDF / photo" : "Attach bill PDF / photo"}
-                      </Button>
-                      {file ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E4DDD0] bg-white px-2 py-1 text-[11px]">
-                          <FileText className="size-3 text-[#5F7536]" />
-                          <span className="max-w-[200px] truncate">{file.name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setFile(null)}
-                            className="text-[#695C50] hover:text-[#473C33] cursor-pointer"
-                          >
-                            <X className="size-3" />
-                          </button>
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-[#695C50]">
-                          Stored privately in Supabase — unlocked only when the owner claims.
-                        </span>
-                      )}
-                    </div>
-                  </div>
                 </div>
 
                 <Button
                   type="submit"
-                  disabled={issueBillMutation.isPending}
+                  disabled={issueBillMutation.isPending || scanState === "scanning"}
                   className="w-full h-10 bg-[#FEC868] text-[#473C33] hover:bg-[#f5bd58] font-medium"
                 >
                   <Share2 className="size-4" />
@@ -1114,6 +1351,16 @@ export default function PartnersPage() {
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
+                        {bill.claimStatus === "unclaimed" && (
+                          <button
+                            type="button"
+                            onClick={() => openEditBill(bill)}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#D2C9B8] bg-white px-2.5 py-1 text-[11px] font-medium text-[#473C33] hover:bg-[#EDF1E1] cursor-pointer"
+                          >
+                            <Pencil className="size-3 text-[#5F7536]" />
+                            Edit
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => openBillCard(bill)}
@@ -1467,6 +1714,163 @@ export default function PartnersPage() {
             >
               {registerMutation.isPending ? "Adding firm…" : "Add Partner Firm"}
             </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Unclaimed Bill Dialog */}
+      <Dialog open={Boolean(editingBill)} onOpenChange={(open) => !open && setEditingBill(null)}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto bg-[#F9F6F0] border-[#E4DDD0] text-[#473C33]">
+          <DialogHeader>
+            <DialogTitle className="rg-title text-[20px]">Edit issued bill</DialogTitle>
+            <DialogDescription className="text-[12px] text-[#695C50]">
+              Fix typos in the number plate, invoice #, amount, or items before the customer claims this bill. Claimed bills are locked.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateBillMutation.mutate();
+            }}
+            className="space-y-3 pt-1"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="edit-plate" className="text-[12px] font-medium text-[#55692A]">
+                  Vehicle number plate *
+                </Label>
+                <Input
+                  id="edit-plate"
+                  required
+                  value={editPlate}
+                  onChange={(e) => setEditPlate(e.target.value.toUpperCase())}
+                  className="mt-1 h-9 border-[#CFD9B5] bg-white font-mono text-[13px]"
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-model" className="text-[12px] text-[#695C50]">
+                  Vehicle model *
+                </Label>
+                <Input
+                  id="edit-model"
+                  required
+                  value={editModel}
+                  onChange={(e) => setEditModel(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white text-[13px]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <Label htmlFor="edit-title" className="text-[12px] text-[#695C50]">
+                  Service title *
+                </Label>
+                <Input
+                  id="edit-title"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white text-[13px]"
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-odo" className="text-[12px] text-[#695C50]">
+                  Odometer (km) *
+                </Label>
+                <Input
+                  id="edit-odo"
+                  type="number"
+                  required
+                  min={0}
+                  value={editOdo}
+                  onChange={(e) => setEditOdo(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white font-mono text-[13px]"
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-amount" className="text-[12px] text-[#695C50]">
+                  Total paid (INR) *
+                </Label>
+                <Input
+                  id="edit-amount"
+                  type="number"
+                  required
+                  min={0}
+                  value={editAmount}
+                  onChange={(e) => setEditAmount(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white font-mono text-[13px]"
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-date" className="text-[12px] text-[#695C50]">
+                  Service date *
+                </Label>
+                <Input
+                  id="edit-date"
+                  type="date"
+                  required
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white text-[13px]"
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-inv" className="text-[12px] text-[#695C50]">
+                  Invoice # *
+                </Label>
+                <Input
+                  id="edit-inv"
+                  required
+                  value={editInvoice}
+                  onChange={(e) => setEditInvoice(e.target.value)}
+                  className="mt-1 h-9 border-[#D2C9B8] bg-white font-mono text-[12px]"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-center justify-between rounded-lg border border-[#E4DDD0] bg-white px-3 py-2">
+                <p className="text-[12px] font-medium text-[#473C33]">Resets service interval</p>
+                <Switch checked={editResetsInterval} onCheckedChange={setEditResetsInterval} />
+              </div>
+              <div className="sm:col-span-2">
+                <Label htmlFor="edit-items" className="text-[12px] text-[#695C50]">
+                  Line items (one per line)
+                </Label>
+                <Textarea
+                  id="edit-items"
+                  rows={3}
+                  value={editItemsText}
+                  onChange={(e) => setEditItemsText(e.target.value)}
+                  className="mt-1 border-[#D2C9B8] bg-white text-[12px]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <Label htmlFor="edit-hook" className="text-[12px] text-[#55692A]">
+                  Next-visit reminder hook (optional)
+                </Label>
+                <Input
+                  id="edit-hook"
+                  value={editHook}
+                  onChange={(e) => setEditHook(e.target.value)}
+                  className="mt-1 h-9 border-[#CFD9B5] bg-white text-[12px]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingBill(null)}
+                className="h-9 border-[#D2C9B8] bg-white text-[#473C33]"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={updateBillMutation.isPending}
+                className="h-9 bg-[#5F7536] text-white hover:bg-[#51652d]"
+              >
+                {updateBillMutation.isPending ? "Saving…" : "Save Changes"}
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

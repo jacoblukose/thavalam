@@ -156,6 +156,9 @@ const rawServiceResponseSchema = z.object({
   workshop: z.string().nullable().optional(),
   items: z.array(z.string()).nullable().optional(),
   isPeriodicService: z.boolean().nullable().optional(),
+  registrationNumber: z.string().nullable().optional(),
+  vehicleModel: z.string().nullable().optional(),
+  invoiceNumber: z.string().nullable().optional(),
   warnings: z.array(z.string()).optional(),
 });
 
@@ -169,6 +172,9 @@ Return ONLY valid JSON with these keys (use null when not clearly visible):
   "workshop": "service center or garage name or null (max 200 chars)",
   "items": ["short line item names like 'Engine oil', 'Oil filter'"],
   "isPeriodicService": boolean_or_null,
+  "registrationNumber": "vehicle number plate if visible like 'KA 05 AB 7788' or null (max 32 chars)",
+  "vehicleModel": "make and model if visible like 'Hyundai Creta SX' or null (max 120 chars)",
+  "invoiceNumber": "invoice or bill number if visible like 'INV-2026-1234' or null (max 80 chars)",
   "warnings": ["short uncertainty notes if blurry or ambiguous"]
 }
 Rules:
@@ -202,17 +208,26 @@ export const serviceParserSpec: CategoryParserSpec<"service"> = {
           .slice(0, MAX_SERVICE_ITEMS)
       : [];
 
+    const registrationNumber = normalizeText(data.registrationNumber, 32)?.toUpperCase() ?? null;
+    const vehicleModel = normalizeText(data.vehicleModel, 120);
+    const invoiceNumber = normalizeText(data.invoiceNumber, 80);
+
+    const fields: ParsedServiceFields = {
+      title: normalizeText(data.title, 200),
+      date,
+      odometerKm: odoNum !== null && odoNum > 0 ? Math.round(odoNum) : null,
+      // serviceRecords.amount is stored in whole major currency units (not minor units).
+      amount: totalNum !== null && totalNum >= 0 ? Math.round(totalNum) : null,
+      workshop: normalizeText(data.workshop, 200),
+      items,
+      isPeriodicService: typeof data.isPeriodicService === "boolean" ? data.isPeriodicService : null,
+      ...(registrationNumber ? { registrationNumber } : {}),
+      ...(vehicleModel ? { vehicleModel } : {}),
+      ...(invoiceNumber ? { invoiceNumber } : {}),
+    };
+
     return {
-      fields: {
-        title: normalizeText(data.title, 200),
-        date,
-        odometerKm: odoNum !== null && odoNum > 0 ? Math.round(odoNum) : null,
-        // serviceRecords.amount is stored in whole major currency units (not minor units).
-        amount: totalNum !== null && totalNum >= 0 ? Math.round(totalNum) : null,
-        workshop: normalizeText(data.workshop, 200),
-        items,
-        isPeriodicService: typeof data.isPeriodicService === "boolean" ? data.isPeriodicService : null,
-      },
+      fields,
       warnings: warnings.slice(0, MAX_WARNINGS),
     };
   },

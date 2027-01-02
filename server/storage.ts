@@ -146,6 +146,24 @@ export interface IStorage {
     fileName: string | null;
   }): Promise<SharedBill>;
   markSharedBillClaimed(id: string, userId: string, vehicleId: string): Promise<SharedBill | undefined>;
+  updateUnclaimedSharedBill(
+    id: string,
+    providerId: string,
+    input: {
+      registrationNumber: string;
+      registrationKey: string;
+      vehicleModel: string;
+      title: string;
+      date: string;
+      odometerKm: number;
+      amount: number;
+      items: string[];
+      resetsInterval: boolean;
+      invoiceNumber: string;
+      nextVisitHook: string | null;
+      notes: string | null;
+    },
+  ): Promise<SharedBill | undefined>;
   findVehicleByRegistrationKey(userId: string, regKey: string): Promise<Vehicle | undefined>;
 
   // Account cleanup
@@ -1036,6 +1054,38 @@ export class DbStorage implements IStorage {
         claimedAt: new Date(),
       })
       .where(and(eq(sharedBills.id, id), eq(sharedBills.claimStatus, "unclaimed")))
+      .returning();
+    return row;
+  }
+
+  async updateUnclaimedSharedBill(
+    id: string,
+    providerId: string,
+    input: {
+      registrationNumber: string;
+      registrationKey: string;
+      vehicleModel: string;
+      title: string;
+      date: string;
+      odometerKm: number;
+      amount: number;
+      items: string[];
+      resetsInterval: boolean;
+      invoiceNumber: string;
+      nextVisitHook: string | null;
+      notes: string | null;
+    },
+  ): Promise<SharedBill | undefined> {
+    const [row] = await db
+      .update(sharedBills)
+      .set(input)
+      .where(
+        and(
+          eq(sharedBills.id, id),
+          eq(sharedBills.providerId, providerId),
+          eq(sharedBills.claimStatus, "unclaimed"),
+        ),
+      )
       .returning();
     return row;
   }
