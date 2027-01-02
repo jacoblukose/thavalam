@@ -508,6 +508,94 @@ export function registerPartnerRoutes(app: Express) {
     },
   );
 
+  // Update an unclaimed bill issued by this firm (e.g., fix a typo in plate, invoice #, or amount)
+  app.patch("/api/partners/:providerId/bills/:billId", requireUser, async (req, res) => {
+    try {
+      const providerId = String(req.params.providerId);
+      const billId = String(req.params.billId);
+      const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
+      if (!access) {
+        return res.status(404).json({ error: "Partner shop not found" });
+      }
+
+      const existing = await storage.getSharedBillByIdForProvider(billId, providerId);
+      if (!existing) {
+        return res.status(404).json({ error: "Bill not found" });
+      }
+      if (existing.claimStatus === "claimed") {
+        return res.status(409).json({
+          error: "Claimed bills are locked and cannot be edited.",
+        });
+      }
+
+      const body = req.body ?? {};
+      const items = Array.isArray(body.items)
+        ? body.items.map((x: unknown) => String(x).trim()).filter(Boolean)
+        : typeof body.items === "string"
+          ? body.items.split("\n").map((x: string) => x.trim()).filter(Boolean)
+          : existing.items;
+
+      const parsed = insertSharedBillSchema.safeParse({
+        registrationNumber: body.registrationNumber ?? existing.registrationNumber,
+        vehicleModel: body.vehicleModel ?? existing.vehicleModel,
+        title: body.title ?? existing.title,
+        date:
+          typeof body.date === "string"
+            ? (parseToIsoDate(body.date) ?? body.date)
+            : existing.date,
+        odometerKm: body.odometerKm ?? existing.odometerKm,
+        amount: body.amount ?? existing.amount,
+        items,
+        resetsInterval:
+          typeof body.resetsInterval === "boolean"
+            ? body.resetsInterval
+            : existing.resetsInterval,
+        invoiceNumber:
+          typeof body.invoiceNumber === "string" && body.invoiceNumber.trim()
+            ? body.invoiceNumber.trim()
+            : existing.invoiceNumber,
+        nextVisitHook:
+          body.nextVisitHook !== undefined ? (body.nextVisitHook || null) : existing.nextVisitHook,
+        notes: body.notes !== undefined ? (body.notes || null) : existing.notes,
+      });
+
+      if (!parsed.success) {
+        return res.status(400).json({ error: fromError(parsed.error).toString() });
+      }
+
+      const registrationKey = normalizePlateKey(parsed.data.registrationNumber);
+      if (registrationKey.length < 4) {
+        return res.status(400).json({ error: "Enter a valid vehicle registration number" });
+      }
+
+      const updated = await storage.updateUnclaimedSharedBill(billId, providerId, {
+        registrationNumber: parsed.data.registrationNumber.toUpperCase(),
+        registrationKey,
+        vehicleModel: parsed.data.vehicleModel,
+        title: parsed.data.title,
+        date: parsed.data.date,
+        odometerKm: parsed.data.odometerKm,
+        amount: parsed.data.amount,
+        items: parsed.data.items,
+        resetsInterval: parsed.data.resetsInterval,
+        invoiceNumber: parsed.data.invoiceNumber || existing.invoiceNumber,
+        nextVisitHook: parsed.data.nextVisitHook ?? null,
+        notes: parsed.data.notes ?? null,
+      });
+
+      if (!updated) {
+        return res.status(409).json({
+          error: "This bill was just claimed and can no longer be edited.",
+        });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating partner bill:", error);
+      res.status(500).json({ error: "Failed to update bill" });
+    }
+  });
+
   // Public share-safe summary for /claim/:token (intentionally omits PII & internal file paths!)
   app.get("/api/claims/:token", async (req, res) => {
     try {

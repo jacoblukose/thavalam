@@ -38,6 +38,9 @@ export interface ParsedServiceFields {
   workshop: string | null;
   items: string[];
   isPeriodicService?: boolean | null;
+  registrationNumber?: string | null;
+  vehicleModel?: string | null;
+  invoiceNumber?: string | null;
 }
 
 export interface ParsedDocumentFields {

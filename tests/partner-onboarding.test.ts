@@ -20,11 +20,13 @@ vi.mock("../server/storage", () => ({
     updateProviderMemberRole: vi.fn(),
     removeProviderMember: vi.fn(),
     getSharedBillsByProvider: vi.fn(),
+    getSharedBillByIdForProvider: vi.fn(),
     getSharedBillByToken: vi.fn(),
     getUnclaimedBillsByRegistrationKey: vi.fn(),
     getUnclaimedBillById: vi.fn(),
     createSharedBill: vi.fn(),
     markSharedBillClaimed: vi.fn(),
+    updateUnclaimedSharedBill: vi.fn(),
     getVehicle: vi.fn(),
     findVehicleByRegistrationKey: vi.fn(),
     createVehicle: vi.fn(),
@@ -544,6 +546,75 @@ describe("partner onboarding helpers & routes", () => {
 
     mockStorage.getServiceProvidersByUser.mockRejectedValueOnce(new Error("db"));
     expect((await reqForm(makeApp(true), "/api/partners/bills", new FormData())).status).toBe(500);
+  });
+
+  it("edits unclaimed partner bills and locks claimed bills", async () => {
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", {})).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/missing", {})).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce({ ...sampleBill, claimStatus: "claimed" });
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", {})).status).toBe(409);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    expect(
+      (await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", { registrationNumber: "KA" })).status,
+    ).toBe(400);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    expect(
+      (await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", { registrationNumber: "----" })).status,
+    ).toBe(400);
+
+    // Claim race condition returns 409
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    mockStorage.updateUnclaimedSharedBill.mockResolvedValueOnce(undefined);
+    expect(
+      (
+        await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", {
+          registrationNumber: "KL 41 S 6771",
+          items: "Oil\nFilter",
+        })
+      ).status,
+    ).toBe(409);
+
+    // Successful update re-normalizes registrationKey
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillByIdForProvider.mockResolvedValueOnce(sampleBill);
+    mockStorage.updateUnclaimedSharedBill.mockResolvedValueOnce({
+      ...sampleBill,
+      registrationNumber: "KL 41 S 6771",
+      registrationKey: "KL41S6771",
+    });
+    const ok = await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", {
+      registrationNumber: "kl 41 s 6771",
+      items: ["SAM Coating"],
+      resetsInterval: false,
+      invoiceNumber: "KSI/0309/23-24",
+      nextVisitHook: null,
+      notes: "Fixed typo",
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.registrationKey).toBe("KL41S6771");
+    expect(mockStorage.updateUnclaimedSharedBill).toHaveBeenCalledWith(
+      "bill-1",
+      "prov-1",
+      expect.objectContaining({
+        registrationNumber: "KL 41 S 6771",
+        registrationKey: "KL41S6771",
+        resetsInterval: false,
+      }),
+    );
+
+    mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/bills/bill-1", {})).status).toBe(500);
   });
 
   it("handles public claim preview and claim validation + auto-create vehicle", async () => {

@@ -124,6 +124,22 @@ describe("receipt-parser", () => {
     expect(emptyItems.fields.isPeriodicService).toBeNull();
     expect(emptyItems.warnings).toContain("Could not verify service date format.");
 
+    const partnerFields = serviceParserSpec.normalize({
+      title: "40k Periodic Service",
+      date: "2027-01-02",
+      odometerKm: 39840,
+      totalAmount: 9250,
+      workshop: "TorqueWorks",
+      registrationNumber: "ka 05 ab 7788",
+      vehicleModel: "Hyundai Creta SX",
+      invoiceNumber: "TW-27-1234",
+      items: ["Oil change"],
+      isPeriodicService: true,
+    });
+    expect(partnerFields.fields.registrationNumber).toBe("KA 05 AB 7788");
+    expect(partnerFields.fields.vehicleModel).toBe("Hyundai Creta SX");
+    expect(partnerFields.fields.invoiceNumber).toBe("TW-27-1234");
+
     expect(() => serviceParserSpec.normalize({ items: "not-an-array" })).toThrow(ReceiptParseError);
   });
 
