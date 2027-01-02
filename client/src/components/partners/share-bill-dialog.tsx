@@ -6,9 +6,7 @@ import {
   Download,
   Lock,
   MessageCircle,
-  Repeat,
   ShieldCheck,
-  Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import {
+  billCardToPngFile,
+  buildWhatsAppShareText,
   buildWhatsAppShareUrl,
   copyBillCardPng,
   downloadBillCardPng,
@@ -48,6 +48,7 @@ export function ShareBillDialog({
 }: ShareBillDialogProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [copiedImg, setCopiedImg] = useState(false);
+  const [copiedMsg, setCopiedMsg] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -110,6 +111,59 @@ export function ShareBillDialog({
     window.setTimeout(() => setCopiedLink(false), 2000);
   }
 
+  function handleCopyMessage() {
+    if (!cardInput) return;
+    navigator.clipboard?.writeText(buildWhatsAppShareText(cardInput, claimUrl));
+    setCopiedMsg(true);
+    toast({ title: "WhatsApp message copied" });
+    window.setTimeout(() => setCopiedMsg(false), 2000);
+  }
+
+  async function handleWhatsAppShare() {
+    if (!cardInput) return;
+    const text = buildWhatsAppShareText(cardInput, claimUrl);
+    const isTouchMobile =
+      typeof navigator !== "undefined" &&
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    // 1. Mobile devices: open native share sheet WITH the PNG card image attached.
+    if (
+      isTouchMobile &&
+      typeof navigator.canShare === "function" &&
+      typeof navigator.share === "function"
+    ) {
+      try {
+        const pngFile = await billCardToPngFile(cardInput);
+        if (navigator.canShare({ files: [pngFile] })) {
+          await navigator.share({ files: [pngFile], text });
+          return;
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+      }
+    }
+
+    // 2. Desktop web: open wa.me SYNCHRONOUSLY inside the click gesture so browsers
+    //    never block it as a popup, while copying the PNG card to clipboard alongside.
+    window.open(buildWhatsAppShareUrl(cardInput, claimUrl), "_blank", "noopener,noreferrer");
+
+    let imageCopied = false;
+    try {
+      imageCopied = await copyBillCardPng(cardInput);
+    } catch {
+      imageCopied = false;
+    }
+
+    toast({
+      title: imageCopied ? "WhatsApp opened — card image copied!" : "WhatsApp opened (text only)",
+      description: imageCopied
+        ? "Press Cmd+V / Ctrl+V in the WhatsApp chat to paste the bill card image."
+        : "WhatsApp links can't auto-attach images. Click Download PNG and attach the card in chat.",
+    });
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto bg-[#FAF7F2] border-[#E4DDD0]">
@@ -157,15 +211,55 @@ export function ShareBillDialog({
               {copiedImg ? <Check className="size-3.5 text-[#5F7536]" /> : <Copy className="size-3.5" />}
               {copiedImg ? "Copied!" : "Copy Image"}
             </Button>
-            <a
-              href={buildWhatsAppShareUrl(cardInput)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-[#5F7536] px-3 text-[12px] font-medium text-white hover:bg-[#51652d] transition-colors"
+            <Button
+              type="button"
+              onClick={handleWhatsAppShare}
+              className="h-9 bg-[#5F7536] px-3 text-[12px] font-medium text-white hover:bg-[#51652d] cursor-pointer"
             >
               <MessageCircle className="size-3.5" />
               WhatsApp Share
-            </a>
+            </Button>
+          </div>
+          <div className="rounded-xl border border-[#E4DDD0] bg-white p-3.5 space-y-3">
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#55692A]">
+                How to send on WhatsApp
+              </p>
+              <ol className="space-y-1 text-[12px] leading-relaxed text-[#695C50]">
+                <li>
+                  <strong className="text-[#473C33]">1.</strong> Click{" "}
+                  <strong className="text-[#473C33]">Copy Image</strong> (or{" "}
+                  <strong className="text-[#473C33]">Download PNG</strong>) to grab the bill card.
+                </li>
+                <li>
+                  <strong className="text-[#473C33]">2.</strong> Copy the message below, or click{" "}
+                  <strong className="text-[#473C33]">WhatsApp Share</strong> to open the chat with the text pre-filled.
+                </li>
+                <li>
+                  <strong className="text-[#473C33]">3.</strong> Paste or attach the bill card image alongside the message and hit Send.{" "}
+                  <span className="text-[11px]">(WhatsApp links can&apos;t attach images automatically on web.)</span>
+                </li>
+              </ol>
+            </div>
+
+            <div className="rounded-lg border border-[#E4DDD0] bg-[#F9F6F0] p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[#473C33]">
+                  WhatsApp message preview
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyMessage}
+                  className="inline-flex items-center gap-1 rounded border border-[#D2C9B8] bg-white px-2 py-0.5 text-[10px] font-medium text-[#473C33] hover:bg-[#EDF1E1] cursor-pointer"
+                >
+                  {copiedMsg ? <Check className="size-3 text-[#5F7536]" /> : <Copy className="size-3" />}
+                  {copiedMsg ? "Copied!" : "Copy Message"}
+                </button>
+              </div>
+              <pre className="whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-[#473C33] bg-white rounded-md border border-[#E4DDD0] px-2.5 py-2">
+                {buildWhatsAppShareText(cardInput, claimUrl)}
+              </pre>
+            </div>
           </div>
 
           {/* Separate private claim link box */}
@@ -187,41 +281,26 @@ export function ShareBillDialog({
             <p className="font-mono text-[11px] text-[#473C33] break-all bg-white/80 rounded-md px-2.5 py-1.5 border border-[#CFD9B5]">
               {claimUrl}
             </p>
-            <p className="flex items-start gap-1.5 text-[11px] text-[#695C50]">
+            <div className="flex items-start gap-2 pt-0.5 text-[11px] leading-relaxed text-[#695C50]">
               <ShieldCheck className="size-3.5 shrink-0 mt-0.5 text-[#5F7536]" />
-              To view the full PDF and save it forever, the customer signs in and verifies their vehicle plate (<span className="font-mono text-[#473C33]">{cardInput.regNumber.toUpperCase()}</span>) using this one-time link or the invoice number (<span className="font-mono text-[#473C33]">{cardInput.invoiceNumber}</span>).
-            </p>
-          </div>
-
-          {/* Explicit Partner Payoff */}
-          <div className="rounded-xl border border-[#E4DDD0] bg-white p-3 space-y-2">
-            <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#55692A]">
-              Why {cardInput.workshop} wants the customer to claim this
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-              <div className="rounded-lg bg-[#F9F6F0] border border-[#E4DDD0] p-2">
-                <p className="flex items-center gap-1 font-medium text-[#473C33]">
-                  <Repeat className="size-3 text-[#5F7536]" /> Repeat alert
+              <div className="space-y-2 min-w-0">
+                <p>
+                  To view the full PDF and save it forever, the customer signs in and verifies either the vehicle plate or invoice number below.
                 </p>
-                <p className="mt-0.5 text-[#695C50] leading-snug">
-                  {nextVisitHook || "Next service reminder points straight back to your shop."}
-                </p>
-              </div>
-              <div className="rounded-lg bg-[#F9F6F0] border border-[#E4DDD0] p-2">
-                <p className="flex items-center gap-1 font-medium text-[#473C33]">
-                  <Star className="size-3 text-[#9B4E19]" /> Google review
-                </p>
-                <p className="mt-0.5 text-[#695C50] leading-snug">
-                  1-tap review prompt right after they claim &amp; love the card.
-                </p>
-              </div>
-              <div className="rounded-lg bg-[#F9F6F0] border border-[#E4DDD0] p-2">
-                <p className="flex items-center gap-1 font-medium text-[#473C33]">
-                  <ShieldCheck className="size-3 text-[#5F7536]" /> Resale brand
-                </p>
-                <p className="mt-0.5 text-[#695C50] leading-snug">
-                  Your shop stays stamped on the car — even for the next buyer.
-                </p>
+                <div className="flex flex-wrap gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#CFD9B5] bg-white px-2 py-0.5 text-[11px] text-[#695C50]">
+                    Plate:
+                    <span className="font-mono font-medium text-[#473C33]">
+                      {cardInput.regNumber.toUpperCase()}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#CFD9B5] bg-white px-2 py-0.5 text-[11px] text-[#695C50]">
+                    Invoice:
+                    <span className="font-mono font-medium text-[#473C33]">
+                      {cardInput.invoiceNumber}
+                    </span>
+                  </span>
+                </div>
               </div>
             </div>
           </div>

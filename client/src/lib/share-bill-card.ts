@@ -276,10 +276,15 @@ export async function copyBillCardPng(input: ShareBillCardInput): Promise<boolea
   return true;
 }
 
-export function buildWhatsAppShareUrl(input: ShareBillCardInput): string {
-  const claimUrl = input.claimToken
-    ? `https://pocketgarage.club/claim/${input.claimToken}`
-    : "https://pocketgarage.club/garage";
+export function buildWhatsAppShareText(
+  input: ShareBillCardInput,
+  claimUrlOverride?: string,
+): string {
+  const claimUrl =
+    claimUrlOverride ||
+    (input.claimToken
+      ? `https://pocketgarage.club/claim/${input.claimToken}`
+      : "https://pocketgarage.club/garage");
   const lines = [
     `*${input.workshop}* (${input.verifiedLabel})`,
     `Vehicle: ${input.vehicleModel} (${input.regNumber.toUpperCase()})`,
@@ -290,5 +295,21 @@ export function buildWhatsAppShareUrl(input: ShareBillCardInput): string {
     `View full PDF & save to your garage (sign in + register ${input.regNumber.toUpperCase()}):`,
     claimUrl,
   ];
-  return `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+  return lines.join("\n");
+}
+
+export function buildWhatsAppShareUrl(
+  input: ShareBillCardInput,
+  claimUrlOverride?: string,
+): string {
+  return `https://wa.me/?text=${encodeURIComponent(buildWhatsAppShareText(input, claimUrlOverride))}`;
+}
+
+export async function billCardToPngFile(input: ShareBillCardInput): Promise<File> {
+  const canvas = renderBillCardCanvas(input);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not render PNG"))), "image/png");
+  });
+  const slug = input.regNumber.toUpperCase().replace(/[^A-Z0-9]/g, "") || "bill";
+  return new File([blob], `pocket-garage-${slug}.png`, { type: "image/png" });
 }

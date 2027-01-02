@@ -16,8 +16,14 @@ export function serveStatic(app: Express) {
         if (filePath.endsWith(".webmanifest")) {
           res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
         }
-        if (path.basename(filePath) === "sw.js") {
-          res.setHeader("Cache-Control", "no-cache");
+        const base = path.basename(filePath);
+        if (base === "sw.js" || base === "index.html") {
+          res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+          return;
+        }
+        // Hashed Vite bundles in /assets/ are immutable and safe to cache long-term.
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
         }
       },
     }),
@@ -28,6 +34,11 @@ export function serveStatic(app: Express) {
     if (req.originalUrl.startsWith("/api")) {
       return next();
     }
+    // Never return index.html for missing JS/CSS/media assets (causes blank screen MIME errors).
+    if (req.path.startsWith("/assets/")) {
+      return res.status(404).end();
+    }
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 }

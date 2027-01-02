@@ -508,93 +508,150 @@ export function registerPartnerRoutes(app: Express) {
     },
   );
 
-  // Update an unclaimed bill issued by this firm (e.g., fix a typo in plate, invoice #, or amount)
-  app.patch("/api/partners/:providerId/bills/:billId", requireUser, async (req, res) => {
-    try {
-      const providerId = String(req.params.providerId);
-      const billId = String(req.params.billId);
-      const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
-      if (!access) {
-        return res.status(404).json({ error: "Partner shop not found" });
-      }
+  // Update an unclaimed bill issued by this firm (JSON or multipart/form-data to attach/replace/remove PDF/photo)
+  app.patch(
+    "/api/partners/:providerId/bills/:billId",
+    requireUser,
+    billUpload.single("file") as unknown as RequestHandler,
+    async (req, res) => {
+      try {
+        const providerId = String(req.params.providerId);
+        const billId = String(req.params.billId);
+        const access = await storage.getProviderAccess(providerId, req.user!.id, req.user!.email);
+        if (!access) {
+          return res.status(404).json({ error: "Partner shop not found" });
+        }
 
-      const existing = await storage.getSharedBillByIdForProvider(billId, providerId);
-      if (!existing) {
-        return res.status(404).json({ error: "Bill not found" });
-      }
-      if (existing.claimStatus === "claimed") {
-        return res.status(409).json({
-          error: "Claimed bills are locked and cannot be edited.",
-        });
-      }
+        const existing = await storage.getSharedBillByIdForProvider(billId, providerId);
+        if (!existing) {
+          return res.status(404).json({ error: "Bill not found" });
+        }
+        if (existing.claimStatus === "claimed") {
+          return res.status(409).json({
+            error: "Claimed bills are locked and cannot be edited.",
+          });
+        }
 
-      const body = req.body ?? {};
-      const items = Array.isArray(body.items)
-        ? body.items.map((x: unknown) => String(x).trim()).filter(Boolean)
-        : typeof body.items === "string"
-          ? body.items.split("\n").map((x: string) => x.trim()).filter(Boolean)
-          : existing.items;
+        const body = req.body ?? {};
+        let items: string[] = existing.items;
+        if (Array.isArray(body.items)) {
+          items = body.items.map((x: unknown) => String(x).trim()).filter(Boolean);
+        } else if (typeof body.items === "string") {
+          const trimmedItems = body.items.trim();
+          if (!trimmedItems) {
+            items = [];
+          } else {
+            try {
+              const parsedItems = JSON.parse(trimmedItems);
+              items = Array.isArray(parsedItems)
+                ? parsedItems.map((x: unknown) => String(x).trim()).filter(Boolean)
+                : trimmedItems.split("\n").map((x: string) => x.trim()).filter(Boolean);
+            } catch {
+              items = trimmedItems.split("\n").map((x: string) => x.trim()).filter(Boolean);
+            }
+          }
+        }
 
-      const parsed = insertSharedBillSchema.safeParse({
-        registrationNumber: body.registrationNumber ?? existing.registrationNumber,
-        vehicleModel: body.vehicleModel ?? existing.vehicleModel,
-        title: body.title ?? existing.title,
-        date:
-          typeof body.date === "string"
-            ? (parseToIsoDate(body.date) ?? body.date)
-            : existing.date,
-        odometerKm: body.odometerKm ?? existing.odometerKm,
-        amount: body.amount ?? existing.amount,
-        items,
-        resetsInterval:
+        const resetsInterval =
           typeof body.resetsInterval === "boolean"
             ? body.resetsInterval
-            : existing.resetsInterval,
-        invoiceNumber:
-          typeof body.invoiceNumber === "string" && body.invoiceNumber.trim()
-            ? body.invoiceNumber.trim()
-            : existing.invoiceNumber,
-        nextVisitHook:
-          body.nextVisitHook !== undefined ? (body.nextVisitHook || null) : existing.nextVisitHook,
-        notes: body.notes !== undefined ? (body.notes || null) : existing.notes,
-      });
+            : body.resetsInterval === "true"
+              ? true
+              : body.resetsInterval === "false"
+                ? false
+                : existing.resetsInterval;
 
-      if (!parsed.success) {
-        return res.status(400).json({ error: fromError(parsed.error).toString() });
-      }
-
-      const registrationKey = normalizePlateKey(parsed.data.registrationNumber);
-      if (registrationKey.length < 4) {
-        return res.status(400).json({ error: "Enter a valid vehicle registration number" });
-      }
-
-      const updated = await storage.updateUnclaimedSharedBill(billId, providerId, {
-        registrationNumber: parsed.data.registrationNumber.toUpperCase(),
-        registrationKey,
-        vehicleModel: parsed.data.vehicleModel,
-        title: parsed.data.title,
-        date: parsed.data.date,
-        odometerKm: parsed.data.odometerKm,
-        amount: parsed.data.amount,
-        items: parsed.data.items,
-        resetsInterval: parsed.data.resetsInterval,
-        invoiceNumber: parsed.data.invoiceNumber || existing.invoiceNumber,
-        nextVisitHook: parsed.data.nextVisitHook ?? null,
-        notes: parsed.data.notes ?? null,
-      });
-
-      if (!updated) {
-        return res.status(409).json({
-          error: "This bill was just claimed and can no longer be edited.",
+        const parsed = insertSharedBillSchema.safeParse({
+          registrationNumber: body.registrationNumber ?? existing.registrationNumber,
+          vehicleModel: body.vehicleModel ?? existing.vehicleModel,
+          title: body.title ?? existing.title,
+          date:
+            typeof body.date === "string"
+              ? (parseToIsoDate(body.date) ?? body.date)
+              : existing.date,
+          odometerKm: body.odometerKm ?? existing.odometerKm,
+          amount: body.amount ?? existing.amount,
+          items,
+          resetsInterval,
+          invoiceNumber:
+            typeof body.invoiceNumber === "string" && body.invoiceNumber.trim()
+              ? body.invoiceNumber.trim()
+              : existing.invoiceNumber,
+          nextVisitHook:
+            body.nextVisitHook !== undefined ? (body.nextVisitHook || null) : existing.nextVisitHook,
+          notes: body.notes !== undefined ? (body.notes || null) : existing.notes,
         });
-      }
 
-      res.json(updated);
-    } catch (error) {
-      console.error("Error updating partner bill:", error);
-      res.status(500).json({ error: "Failed to update bill" });
-    }
-  });
+        if (!parsed.success) {
+          return res.status(400).json({ error: fromError(parsed.error).toString() });
+        }
+
+        const registrationKey = normalizePlateKey(parsed.data.registrationNumber);
+        if (registrationKey.length < 4) {
+          return res.status(400).json({ error: "Enter a valid vehicle registration number" });
+        }
+
+        const removeFile = body.removeFile === true || body.removeFile === "true";
+        let nextFileUrl = existing.fileUrl;
+        let nextFileName = existing.fileName;
+        let oldFileToDelete: string | null = null;
+
+        if (req.file) {
+          if (!hasValidMagicBytes(req.file.buffer, req.file.mimetype)) {
+            return res.status(400).json({ error: "Uploaded file content does not match its declared type" });
+          }
+          const safeName = generateSafeFilename(req.file.originalname);
+          const objectPath = `partners/${providerId}/${safeName}`;
+          nextFileUrl = await uploadToSupabase(req.file.buffer, objectPath, req.file.mimetype);
+          nextFileName = req.file.originalname.slice(0, 200);
+          if (existing.fileUrl) oldFileToDelete = existing.fileUrl;
+        } else if (removeFile && existing.fileUrl) {
+          oldFileToDelete = existing.fileUrl;
+          nextFileUrl = null;
+          nextFileName = null;
+        }
+
+        const fileFieldsChanged = nextFileUrl !== existing.fileUrl || nextFileName !== existing.fileName;
+        const updated = await storage.updateUnclaimedSharedBill(billId, providerId, {
+          registrationNumber: parsed.data.registrationNumber.toUpperCase(),
+          registrationKey,
+          vehicleModel: parsed.data.vehicleModel,
+          title: parsed.data.title,
+          date: parsed.data.date,
+          odometerKm: parsed.data.odometerKm,
+          amount: parsed.data.amount,
+          items: parsed.data.items,
+          resetsInterval: parsed.data.resetsInterval,
+          invoiceNumber: parsed.data.invoiceNumber || existing.invoiceNumber,
+          nextVisitHook: parsed.data.nextVisitHook ?? null,
+          notes: parsed.data.notes ?? null,
+          ...(fileFieldsChanged ? { fileUrl: nextFileUrl, fileName: nextFileName } : {}),
+        });
+
+        if (!updated) {
+          if (req.file && nextFileUrl) {
+            void deleteFromSupabase(nextFileUrl).catch((err) =>
+              console.error("Failed to clean up newly uploaded bill after race:", err),
+            );
+          }
+          return res.status(409).json({
+            error: "This bill was just claimed and can no longer be edited.",
+          });
+        }
+
+        if (oldFileToDelete) {
+          void deleteFromSupabase(oldFileToDelete).catch((err) =>
+            console.error("Failed to delete replaced partner bill file:", err),
+          );
+        }
+
+        res.json(updated);
+      } catch (error) {
+        console.error("Error updating partner bill:", error);
+        res.status(500).json({ error: "Failed to update bill" });
+      }
+    },
+  );
 
   // Public share-safe summary for /claim/:token (intentionally omits PII & internal file paths!)
   app.get("/api/claims/:token", async (req, res) => {
