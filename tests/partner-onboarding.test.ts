@@ -8,8 +8,17 @@ vi.mock("../server/db", () => ({ db: {}, pool: {} }));
 vi.mock("../server/storage", () => ({
   storage: {
     getServiceProviderByOwner: vi.fn(),
+    getServiceProvidersByUser: vi.fn(),
+    getProviderAccess: vi.fn(),
     getServiceProviderById: vi.fn(),
     createServiceProvider: vi.fn(),
+    deleteServiceProvider: vi.fn(),
+    getUserSummary: vi.fn(),
+    getProviderMembers: vi.fn(),
+    getProviderMemberById: vi.fn(),
+    addProviderMember: vi.fn(),
+    updateProviderMemberRole: vi.fn(),
+    removeProviderMember: vi.fn(),
     getSharedBillsByProvider: vi.fn(),
     getSharedBillByToken: vi.fn(),
     getUnclaimedBillsByRegistrationKey: vi.fn(),
@@ -31,17 +40,19 @@ vi.mock("../server/supabase-storage", async (importOriginal) => {
     ...actual,
     uploadToSupabase: vi.fn(),
     downloadFromSupabase: vi.fn(),
+    deleteFromSupabase: vi.fn(),
   };
 });
 
 import { sanitizeOAuthReturnTo } from "../server/auth";
 import { registerPartnerRoutes, verifyPartnerInviteCode } from "../server/partner-routes";
 import { storage } from "../server/storage";
-import { downloadFromSupabase, uploadToSupabase } from "../server/supabase-storage";
+import { deleteFromSupabase, downloadFromSupabase, uploadToSupabase } from "../server/supabase-storage";
 
 const mockStorage = storage as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockUpload = uploadToSupabase as unknown as ReturnType<typeof vi.fn>;
 const mockDownload = downloadFromSupabase as unknown as ReturnType<typeof vi.fn>;
+const mockDelete = deleteFromSupabase as unknown as ReturnType<typeof vi.fn>;
 
 const testUser = { id: "user-1", email: "owner@example.com", name: "Owner" };
 const sampleProvider = {
@@ -56,6 +67,8 @@ const sampleProvider = {
   verified: false,
   status: "active",
   createdAt: new Date(),
+  role: "owner" as const,
+  isPrimaryOwner: true,
 };
 
 const sampleBill = {
@@ -210,23 +223,28 @@ describe("partner onboarding helpers & routes", () => {
     });
   });
 
-  it("guards partner endpoints and returns profile stats", async () => {
+  it("guards partner endpoints and returns profile stats (multi-firm aware)", async () => {
     const unauth = await reqJson(makeApp(false), "GET", "/api/partners/me");
     expect(unauth.status).toBe(401);
 
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(undefined);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([]);
     const noShop = await reqJson(makeApp(true), "GET", "/api/partners/me");
     expect(noShop.status).toBe(200);
     expect(noShop.body.provider).toBeNull();
+    expect(noShop.body.providers).toEqual([]);
     expect(noShop.body.onboardingLocked).toBe(true);
 
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    const secondProvider = { ...sampleProvider, id: "prov-2", name: "GlossLab", role: "manager" as const, isPrimaryOwner: false };
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider, secondProvider]);
     mockStorage.getSharedBillsByProvider.mockResolvedValueOnce([
       { ...sampleBill, claimStatus: "claimed" },
       sampleBill,
     ]);
-    const withShop = await reqJson(makeApp(true), "GET", "/api/partners/me");
+    const withShop = await reqJson(makeApp(true), "GET", "/api/partners/me?providerId=prov-2");
     expect(withShop.status).toBe(200);
+    expect(withShop.body.provider.id).toBe("prov-2");
+    expect(withShop.body.role).toBe("manager");
+    expect(withShop.body.providers).toHaveLength(2);
     expect(withShop.body.stats).toEqual({
       billsSent: 2,
       billsClaimed: 1,
@@ -234,26 +252,27 @@ describe("partner onboarding helpers & routes", () => {
       repeatPipelineInr: Math.round(9250 * 0.85),
     });
 
-    mockStorage.getServiceProviderByOwner.mockRejectedValueOnce(new Error("boom"));
+    // Falls back to first firm when requested providerId is unknown
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
+    mockStorage.getSharedBillsByProvider.mockResolvedValueOnce([]);
+    const fallbackShop = await reqJson(makeApp(true), "GET", "/api/partners/me?providerId=missing");
+    expect(fallbackShop.status).toBe(200);
+    expect(fallbackShop.body.provider.id).toBe("prov-1");
+
+    mockStorage.getServiceProvidersByUser.mockRejectedValueOnce(new Error("boom"));
     const errRes = await reqJson(makeApp(true), "GET", "/api/partners/me");
     expect(errRes.status).toBe(500);
   });
 
-  it("enforces invite code, conflict, validation, and creation on /api/partners/register", async () => {
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
-    expect((await reqJson(makeApp(true), "POST", "/api/partners/register", {})).status).toBe(409);
-
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(undefined);
+  it("enforces invite code, validation, and allows multi-firm creation on /api/partners/register", async () => {
     delete process.env.PARTNER_INVITE_CODE;
     expect((await reqJson(makeApp(true), "POST", "/api/partners/register", {})).status).toBe(503);
 
     process.env.PARTNER_INVITE_CODE = "PILOT-SECRET-2027";
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(undefined);
     expect(
       (await reqJson(makeApp(true), "POST", "/api/partners/register", { inviteCode: "wrong" })).status,
     ).toBe(403);
 
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(undefined);
     expect(
       (
         await reqJson(makeApp(true), "POST", "/api/partners/register", {
@@ -264,7 +283,6 @@ describe("partner onboarding helpers & routes", () => {
       ).status,
     ).toBe(400);
 
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(undefined);
     mockStorage.createServiceProvider.mockResolvedValueOnce(sampleProvider);
     const ok = await reqJson(makeApp(true), "POST", "/api/partners/register", {
       inviteCode: "PILOT-SECRET-2027",
@@ -274,35 +292,198 @@ describe("partner onboarding helpers & routes", () => {
     });
     expect(ok.status).toBe(201);
     expect(ok.body.id).toBe("prov-1");
+    expect(ok.body.role).toBe("owner");
+    expect(ok.body.isPrimaryOwner).toBe(true);
 
-    mockStorage.getServiceProviderByOwner.mockRejectedValueOnce(new Error("db"));
-    expect((await reqJson(makeApp(true), "POST", "/api/partners/register", {})).status).toBe(500);
+    mockStorage.createServiceProvider.mockRejectedValueOnce(new Error("db"));
+    expect(
+      (
+        await reqJson(makeApp(true), "POST", "/api/partners/register", {
+          inviteCode: "PILOT-SECRET-2027",
+          name: "Second Shop",
+          category: "detailing",
+          city: "Bengaluru",
+        })
+      ).status,
+    ).toBe(500);
+  });
+
+  it("deletes firms (primary owner only) and cleans up partner attachments", async () => {
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-x")).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce({ ...sampleProvider, role: "manager", isPrimaryOwner: false });
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1")).status).toBe(403);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.deleteServiceProvider.mockResolvedValueOnce(["partners/prov-1/a.pdf"]);
+    mockDelete.mockResolvedValueOnce(undefined);
+    const deleted = await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1");
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toEqual({ deleted: true, providerId: "prov-1" });
+    expect(mockDelete).toHaveBeenCalledWith("partners/prov-1/a.pdf");
+
+    mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1")).status).toBe(500);
+  });
+
+  it("enforces role-based team member management (owner, manager, advisor, self-leave)", async () => {
+    // List members
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "GET", "/api/partners/prov-1/members")).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce({ ...sampleProvider, role: "advisor", isPrimaryOwner: false });
+    expect((await reqJson(makeApp(true), "GET", "/api/partners/prov-1/members")).status).toBe(403);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getUserSummary.mockResolvedValueOnce({ id: "user-1", name: "Owner", email: "owner@example.com", picture: null });
+    mockStorage.getProviderMembers.mockResolvedValueOnce([
+      { id: "m-1", providerId: "prov-1", userId: null, email: "adv@example.com", role: "advisor", name: null, picture: null, createdAt: new Date() },
+    ]);
+    const listOk = await reqJson(makeApp(true), "GET", "/api/partners/prov-1/members");
+    expect(listOk.status).toBe(200);
+    expect(listOk.body.primaryOwner.email).toBe("owner@example.com");
+    expect(listOk.body.members).toHaveLength(1);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getUserSummary.mockResolvedValueOnce(undefined);
+    mockStorage.getProviderMembers.mockResolvedValueOnce([]);
+    const listNoOwnerRow = await reqJson(makeApp(true), "GET", "/api/partners/prov-1/members");
+    expect(listNoOwnerRow.status).toBe(200);
+
+    mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
+    expect((await reqJson(makeApp(true), "GET", "/api/partners/prov-1/members")).status).toBe(500);
+
+    // Add member
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "POST", "/api/partners/prov-1/members", { email: "a@b.com", role: "advisor" })).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce({ ...sampleProvider, role: "advisor", isPrimaryOwner: false });
+    expect((await reqJson(makeApp(true), "POST", "/api/partners/prov-1/members", { email: "a@b.com", role: "advisor" })).status).toBe(403);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    expect((await reqJson(makeApp(true), "POST", "/api/partners/prov-1/members", { email: "bad", role: "advisor" })).status).toBe(400);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce({ ...sampleProvider, role: "manager", isPrimaryOwner: false });
+    expect((await reqJson(makeApp(true), "POST", "/api/partners/prov-1/members", { email: "m@b.com", role: "manager" })).status).toBe(403);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getUserSummary.mockResolvedValueOnce({ id: "user-1", name: "Owner", email: "owner@example.com", picture: null });
+    expect((await reqJson(makeApp(true), "POST", "/api/partners/prov-1/members", { email: "owner@example.com", role: "manager" })).status).toBe(409);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getUserSummary.mockResolvedValueOnce({ id: "user-1", name: "Owner", email: "owner@example.com", picture: null });
+    mockStorage.addProviderMember.mockResolvedValueOnce({
+      member: { id: "m-1", email: "dup@example.com", role: "advisor" },
+      targetUserId: null,
+      alreadyExists: true,
+    });
+    expect((await reqJson(makeApp(true), "POST", "/api/partners/prov-1/members", { email: "dup@example.com", role: "advisor" })).status).toBe(409);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getUserSummary.mockResolvedValueOnce({ id: "user-1", name: "Owner", email: "owner@example.com", picture: null });
+    mockStorage.addProviderMember.mockResolvedValueOnce({
+      member: { id: "m-2", email: "adv@example.com", role: "advisor", userId: "user-2" },
+      targetUserId: "user-2",
+      alreadyExists: false,
+    });
+    mockStorage.createNotification.mockResolvedValueOnce({ id: "n-team" });
+    const added = await reqJson(makeApp(true), "POST", "/api/partners/prov-1/members", { email: "adv@example.com", role: "advisor" });
+    expect(added.status).toBe(201);
+    expect(mockStorage.createNotification).toHaveBeenCalledTimes(1);
+
+    mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
+    expect((await reqJson(makeApp(true), "POST", "/api/partners/prov-1/members", { email: "a@b.com", role: "advisor" })).status).toBe(500);
+
+    // Update role
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/members/m-1", { role: "manager" })).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce({ ...sampleProvider, role: "manager", isPrimaryOwner: false });
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/members/m-1", { role: "owner" })).status).toBe(403);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/members/m-1", { role: "superadmin" })).status).toBe(400);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getProviderMemberById.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/members/m-9", { role: "manager" })).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getProviderMemberById.mockResolvedValueOnce({ id: "m-2", role: "advisor" });
+    mockStorage.updateProviderMemberRole.mockResolvedValueOnce({ id: "m-2", role: "manager" });
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/members/m-2", { role: "manager" })).status).toBe(200);
+
+    mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
+    expect((await reqJson(makeApp(true), "PATCH", "/api/partners/prov-1/members/m-2", { role: "manager" })).status).toBe(500);
+
+    // Remove member
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/members/m-2")).status).toBe(404);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getProviderMemberById.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/members/m-9")).status).toBe(404);
+
+    // Manager cannot remove another manager
+    mockStorage.getProviderAccess.mockResolvedValueOnce({ ...sampleProvider, role: "manager", isPrimaryOwner: false });
+    mockStorage.getProviderMemberById.mockResolvedValueOnce({ id: "m-3", userId: "user-3", role: "manager" });
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/members/m-3")).status).toBe(403);
+
+    // Manager can remove advisor
+    mockStorage.getProviderAccess.mockResolvedValueOnce({ ...sampleProvider, role: "manager", isPrimaryOwner: false });
+    mockStorage.getProviderMemberById.mockResolvedValueOnce({ id: "m-2", userId: "user-2", role: "advisor" });
+    mockStorage.removeProviderMember.mockResolvedValueOnce(true);
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/members/m-2")).status).toBe(200);
+
+    // Advisor can leave themselves
+    mockStorage.getProviderAccess.mockResolvedValueOnce({ ...sampleProvider, role: "advisor", isPrimaryOwner: false });
+    mockStorage.getProviderMemberById.mockResolvedValueOnce({ id: "m-self", userId: "user-1", role: "advisor" });
+    mockStorage.removeProviderMember.mockResolvedValueOnce(true);
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/members/m-self")).status).toBe(200);
+
+    mockStorage.getProviderAccess.mockRejectedValueOnce(new Error("db"));
+    expect((await reqJson(makeApp(true), "DELETE", "/api/partners/prov-1/members/m-2")).status).toBe(500);
   });
 
   it("lists and creates partner bills with PDF upload validation", async () => {
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(undefined);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([]);
     expect((await reqJson(makeApp(true), "GET", "/api/partners/bills")).status).toBe(403);
 
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    expect((await reqJson(makeApp(true), "GET", "/api/partners/bills?providerId=bad")).status).toBe(403);
+
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getSharedBillsByProvider.mockResolvedValueOnce([sampleBill]);
+    const listByQuery = await reqJson(makeApp(true), "GET", "/api/partners/bills?providerId=prov-1");
+    expect(listByQuery.status).toBe(200);
+    expect(listByQuery.body).toHaveLength(1);
+
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     mockStorage.getSharedBillsByProvider.mockResolvedValueOnce([sampleBill]);
     const list = await reqJson(makeApp(true), "GET", "/api/partners/bills");
     expect(list.status).toBe(200);
     expect(list.body).toHaveLength(1);
 
-    mockStorage.getServiceProviderByOwner.mockRejectedValueOnce(new Error("db"));
+    mockStorage.getServiceProvidersByUser.mockRejectedValueOnce(new Error("db"));
     expect((await reqJson(makeApp(true), "GET", "/api/partners/bills")).status).toBe(500);
 
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(undefined);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([]);
     expect((await reqForm(makeApp(true), "/api/partners/bills", new FormData())).status).toBe(403);
 
+    mockStorage.getProviderAccess.mockResolvedValueOnce(undefined);
+    const badProvFd = new FormData();
+    badProvFd.append("providerId", "prov-bad");
+    expect((await reqForm(makeApp(true), "/api/partners/bills", badProvFd)).status).toBe(403);
+
     // Invalid body
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     const badFd = new FormData();
     badFd.append("registrationNumber", "KA");
     expect((await reqForm(makeApp(true), "/api/partners/bills", badFd)).status).toBe(400);
 
     // Valid body with bad plate normalization
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     const badPlateFd = new FormData();
     badPlateFd.append("registrationNumber", "----");
     badPlateFd.append("vehicleModel", "Hyundai Creta");
@@ -313,7 +494,7 @@ describe("partner onboarding helpers & routes", () => {
     expect((await reqForm(makeApp(true), "/api/partners/bills", badPlateFd)).status).toBe(400);
 
     // Bad magic bytes
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     const badFileFd = new FormData();
     badFileFd.append("registrationNumber", "KA 05 AB 7788");
     badFileFd.append("vehicleModel", "Hyundai Creta");
@@ -325,11 +506,12 @@ describe("partner onboarding helpers & routes", () => {
     badFileFd.append("file", new Blob(["not a pdf"], { type: "application/pdf" }), "fake.pdf");
     expect((await reqForm(makeApp(true), "/api/partners/bills", badFileFd)).status).toBe(400);
 
-    // Valid PDF upload + JSON items
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    // Valid PDF upload + JSON items + explicit providerId
+    mockStorage.getProviderAccess.mockResolvedValueOnce(sampleProvider);
     mockUpload.mockResolvedValueOnce("partners/prov-1/abc.pdf");
     mockStorage.createSharedBill.mockResolvedValueOnce(sampleBill);
     const okFd = new FormData();
+    okFd.append("providerId", "prov-1");
     okFd.append("registrationNumber", "KA 05 AB 7788");
     okFd.append("vehicleModel", "Hyundai Creta");
     okFd.append("title", "40k Service");
@@ -347,7 +529,7 @@ describe("partner onboarding helpers & routes", () => {
     expect(created.status).toBe(201);
     expect(mockUpload).toHaveBeenCalledTimes(1);
 
-    mockStorage.getServiceProviderByOwner.mockRejectedValueOnce(new Error("db"));
+    mockStorage.getServiceProvidersByUser.mockRejectedValueOnce(new Error("db"));
     expect((await reqForm(makeApp(true), "/api/partners/bills", new FormData())).status).toBe(500);
   });
 
@@ -528,7 +710,7 @@ describe("partner onboarding helpers & routes", () => {
 
   it("covers fallback branches for optional fields, missing provider, and copy errors", async () => {
     // Bill without file, auto-generated invoice ref, newline items, resetsInterval false
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     mockStorage.createSharedBill.mockResolvedValueOnce({ ...sampleBill, fileUrl: null, nextVisitHook: null });
     const noFileFd = new FormData();
     noFileFd.append("registrationNumber", "KA 05 AB 7788");
@@ -542,7 +724,7 @@ describe("partner onboarding helpers & routes", () => {
     expect((await reqForm(makeApp(true), "/api/partners/bills", noFileFd)).status).toBe(201);
 
     // Invalid JSON items falls back to newline split; non-array JSON also covered
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     mockStorage.createSharedBill.mockResolvedValueOnce(sampleBill);
     const jsonScalarFd = new FormData();
     jsonScalarFd.append("registrationNumber", "KA 05 AB 7788");
@@ -580,7 +762,7 @@ describe("partner onboarding helpers & routes", () => {
     expect(claimCopyFail.status).toBe(201);
 
     // Array items (multiple form fields with same key) + null-city provider
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce({ ...sampleProvider, name: "!!!", city: "" });
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([{ ...sampleProvider, name: "!!!", city: "" }]);
     mockStorage.createSharedBill.mockResolvedValueOnce(sampleBill);
     const arrFd = new FormData();
     arrFd.append("registrationNumber", "KA 05 AB 7788");
@@ -594,7 +776,7 @@ describe("partner onboarding helpers & routes", () => {
     expect((await reqForm(makeApp(true), "/api/partners/bills", arrFd)).status).toBe(201);
 
     // Unsupported MIME type rejected by multer fileFilter
-    mockStorage.getServiceProviderByOwner.mockResolvedValueOnce(sampleProvider);
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     const badMimeFd = new FormData();
     badMimeFd.append("registrationNumber", "KA 05 AB 7788");
     badMimeFd.append("vehicleModel", "Hyundai Creta");

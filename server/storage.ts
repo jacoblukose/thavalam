@@ -15,6 +15,8 @@ import {
   type ServiceProvider,
   type InsertServiceProvider,
   type SharedBill,
+  type ProviderRole,
+  type ProviderMember,
   vehicles,
   serviceRecords,
   buildNotes,
@@ -27,10 +29,14 @@ import {
   pushTokens,
   serviceProviders,
   sharedBills,
+  providerMembers,
   normalizePlateKey,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, desc, inArray, gt, count } from "drizzle-orm";
+import { eq, and, or, desc, inArray, gt, count, sql, isNull } from "drizzle-orm";
+
+export type ProviderWithRole = ServiceProvider & { role: ProviderRole; isPrimaryOwner: boolean };
+export type ProviderMemberView = ProviderMember & { name: string | null; picture: string | null };
 import { generateAlias, generateAvatarColor } from "./alias";
 import { sortServiceRecordsDesc } from "@shared/service-schedule";
 
@@ -94,14 +100,28 @@ export interface IStorage {
   // Mobile OAuth user upsert
   findOrCreateGoogleUser(input: { googleId: string; email: string; name: string; picture: string | null }): Promise<User>;
   findOrCreateAppleUser(input: { appleId: string; email: string | null; emailVerified: boolean; name: string | null }): Promise<User>;
+  getUserSummary(userId: string): Promise<{ id: string; name: string; email: string; picture: string | null } | undefined>;
 
   // Public anonymous aggregate stats
   getPublicStats(): Promise<{ users: number; vehicles: number; entries: number }>;
 
   // Service Partners & Shareable Bills
   getServiceProviderByOwner(userId: string): Promise<ServiceProvider | undefined>;
+  getServiceProvidersByUser(userId: string, email?: string | null): Promise<ProviderWithRole[]>;
+  getProviderAccess(providerId: string, userId: string, email?: string | null): Promise<ProviderWithRole | undefined>;
   getServiceProviderById(id: string): Promise<ServiceProvider | undefined>;
   createServiceProvider(ownerUserId: string, input: InsertServiceProvider): Promise<ServiceProvider>;
+  deleteServiceProvider(providerId: string): Promise<string[]>;
+  getProviderMembers(providerId: string): Promise<ProviderMemberView[]>;
+  getProviderMemberById(providerId: string, memberId: string): Promise<ProviderMember | undefined>;
+  addProviderMember(
+    providerId: string,
+    email: string,
+    role: ProviderRole,
+    invitedByUserId: string,
+  ): Promise<{ member: ProviderMemberView; targetUserId: string | null; alreadyExists: boolean }>;
+  updateProviderMemberRole(providerId: string, memberId: string, role: ProviderRole): Promise<ProviderMember | undefined>;
+  removeProviderMember(providerId: string, memberId: string): Promise<boolean>;
   getSharedBillsByProvider(providerId: string): Promise<SharedBill[]>;
   getSharedBillByIdForProvider(id: string, providerId: string): Promise<SharedBill | undefined>;
   getSharedBillByToken(claimToken: string): Promise<SharedBill | undefined>;
@@ -694,12 +714,117 @@ export class DbStorage implements IStorage {
     };
   }
 
+  async getUserSummary(userId: string): Promise<{ id: string; name: string; email: string; picture: string | null } | undefined> {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email, picture: users.picture })
+      .from(users)
+      .where(eq(users.id, userId));
+    return row;
+  }
+
   async getServiceProviderByOwner(userId: string): Promise<ServiceProvider | undefined> {
     const [row] = await db
       .select()
       .from(serviceProviders)
       .where(eq(serviceProviders.ownerUserId, userId));
     return row;
+  }
+
+  async getServiceProvidersByUser(userId: string, email?: string | null): Promise<ProviderWithRole[]> {
+    const normalizedEmail = email?.trim().toLowerCase() || "";
+
+    // Attach userId to any pending email-based invites once that user signs in.
+    if (normalizedEmail) {
+      await db
+        .update(providerMembers)
+        .set({ userId })
+        .where(
+          and(
+            eq(providerMembers.email, normalizedEmail),
+            isNull(providerMembers.userId),
+          ),
+        );
+    }
+
+    const owned = await db
+      .select()
+      .from(serviceProviders)
+      .where(eq(serviceProviders.ownerUserId, userId))
+      .orderBy(desc(serviceProviders.createdAt));
+
+    const memberships = await db
+      .select()
+      .from(providerMembers)
+      .where(
+        normalizedEmail
+          ? or(eq(providerMembers.userId, userId), eq(providerMembers.email, normalizedEmail))
+          : eq(providerMembers.userId, userId),
+      );
+
+    const byId = new Map<string, ProviderWithRole>();
+    for (const p of owned) {
+      byId.set(p.id, { ...p, role: "owner", isPrimaryOwner: true });
+    }
+
+    const sharedIds = memberships
+      .map((m) => m.providerId)
+      .filter((id) => !byId.has(id));
+
+    if (sharedIds.length > 0) {
+      const sharedProviders = await db
+        .select()
+        .from(serviceProviders)
+        .where(inArray(serviceProviders.id, sharedIds))
+        .orderBy(desc(serviceProviders.createdAt));
+
+      const roleByProviderId = new Map<string, ProviderRole>();
+      for (const m of memberships) {
+        const r = (m.role === "owner" || m.role === "manager" || m.role === "advisor")
+          ? m.role
+          : "advisor";
+        roleByProviderId.set(m.providerId, r);
+      }
+
+      for (const p of sharedProviders) {
+        byId.set(p.id, {
+          ...p,
+          role: roleByProviderId.get(p.id) ?? "advisor",
+          isPrimaryOwner: p.ownerUserId === userId,
+        });
+      }
+    }
+
+    return Array.from(byId.values());
+  }
+
+  async getProviderAccess(
+    providerId: string,
+    userId: string,
+    email?: string | null,
+  ): Promise<ProviderWithRole | undefined> {
+    const provider = await this.getServiceProviderById(providerId);
+    if (!provider) return undefined;
+    if (provider.ownerUserId === userId) {
+      return { ...provider, role: "owner", isPrimaryOwner: true };
+    }
+    const normalizedEmail = email?.trim().toLowerCase() || "";
+    const [member] = await db
+      .select()
+      .from(providerMembers)
+      .where(
+        and(
+          eq(providerMembers.providerId, providerId),
+          normalizedEmail
+            ? or(eq(providerMembers.userId, userId), eq(providerMembers.email, normalizedEmail))
+            : eq(providerMembers.userId, userId),
+        ),
+      );
+    if (!member) return undefined;
+    const role: ProviderRole =
+      member.role === "owner" || member.role === "manager" || member.role === "advisor"
+        ? member.role
+        : "advisor";
+    return { ...provider, role, isPrimaryOwner: false };
   }
 
   async getServiceProviderById(id: string): Promise<ServiceProvider | undefined> {
@@ -726,6 +851,110 @@ export class DbStorage implements IStorage {
       })
       .returning();
     return row;
+  }
+
+  async deleteServiceProvider(providerId: string): Promise<string[]> {
+    const bills = await db
+      .select({ fileUrl: sharedBills.fileUrl })
+      .from(sharedBills)
+      .where(eq(sharedBills.providerId, providerId));
+    const fileUrls = bills.map((b) => b.fileUrl).filter((u): u is string => Boolean(u));
+
+    await db.delete(providerMembers).where(eq(providerMembers.providerId, providerId));
+    await db.delete(sharedBills).where(eq(sharedBills.providerId, providerId));
+    await db.delete(serviceProviders).where(eq(serviceProviders.id, providerId));
+    return fileUrls;
+  }
+
+  async getProviderMembers(providerId: string): Promise<ProviderMemberView[]> {
+    const rows = await db
+      .select({
+        member: providerMembers,
+        name: users.name,
+        picture: users.picture,
+      })
+      .from(providerMembers)
+      .leftJoin(users, eq(providerMembers.userId, users.id))
+      .where(eq(providerMembers.providerId, providerId))
+      .orderBy(desc(providerMembers.createdAt));
+
+    return rows.map((r) => ({
+      ...r.member,
+      name: r.name ?? null,
+      picture: r.picture ?? null,
+    }));
+  }
+
+  async getProviderMemberById(providerId: string, memberId: string): Promise<ProviderMember | undefined> {
+    const [row] = await db
+      .select()
+      .from(providerMembers)
+      .where(and(eq(providerMembers.providerId, providerId), eq(providerMembers.id, memberId)));
+    return row;
+  }
+
+  async addProviderMember(
+    providerId: string,
+    email: string,
+    role: ProviderRole,
+    invitedByUserId: string,
+  ): Promise<{ member: ProviderMemberView; targetUserId: string | null; alreadyExists: boolean }> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const [existing] = await db
+      .select()
+      .from(providerMembers)
+      .where(and(eq(providerMembers.providerId, providerId), eq(providerMembers.email, normalizedEmail)));
+
+    const [matchedUser] = await db
+      .select({ id: users.id, name: users.name, picture: users.picture })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${normalizedEmail}`);
+
+    if (existing) {
+      return {
+        member: { ...existing, name: matchedUser?.name ?? null, picture: matchedUser?.picture ?? null },
+        targetUserId: matchedUser?.id ?? existing.userId ?? null,
+        alreadyExists: true,
+      };
+    }
+
+    const [created] = await db
+      .insert(providerMembers)
+      .values({
+        providerId,
+        userId: matchedUser?.id ?? null,
+        email: normalizedEmail,
+        role,
+        invitedByUserId,
+      })
+      .returning();
+
+    return {
+      member: { ...created, name: matchedUser?.name ?? null, picture: matchedUser?.picture ?? null },
+      targetUserId: matchedUser?.id ?? null,
+      alreadyExists: false,
+    };
+  }
+
+  async updateProviderMemberRole(
+    providerId: string,
+    memberId: string,
+    role: ProviderRole,
+  ): Promise<ProviderMember | undefined> {
+    const [row] = await db
+      .update(providerMembers)
+      .set({ role })
+      .where(and(eq(providerMembers.providerId, providerId), eq(providerMembers.id, memberId)))
+      .returning();
+    return row;
+  }
+
+  async removeProviderMember(providerId: string, memberId: string): Promise<boolean> {
+    const deleted = await db
+      .delete(providerMembers)
+      .where(and(eq(providerMembers.providerId, providerId), eq(providerMembers.id, memberId)))
+      .returning({ id: providerMembers.id });
+    return deleted.length > 0;
   }
 
   async getSharedBillsByProvider(providerId: string): Promise<SharedBill[]> {
@@ -835,6 +1064,7 @@ export class DbStorage implements IStorage {
 
     // Remove shares where this user was a shared-to user
     await db.delete(vehicleShares).where(eq(vehicleShares.userId, userId));
+    await db.delete(providerMembers).where(eq(providerMembers.userId, userId));
     await db.delete(notifications).where(eq(notifications.userId, userId));
     await db.delete(pushTokens).where(eq(pushTokens.userId, userId));
     await db.delete(authTokens).where(eq(authTokens.userId, userId));

@@ -37,8 +37,8 @@ Companion doc: [partner-sync-proposal.md](./partner-sync-proposal.md)
 
 | Tier | Indicative Pricing | What's Included | What Drives Upgrade |
 | --- | --- | --- | --- |
-| **Starter (Free)** | **₹0 / mo** | Standard Sage & Honey UI, Shareable Bill Card PNG, `/claim/:token` links, basic armed next-visit hook, **1 owner login**, **unlimited manual/structured entries** (soft monthly cap on AI auto-parse) | Removes all friction to adopt & build vehicle density |
-| **Growth / Pro Shop** | **₹999–₹2,499 / mo / branch** | Multi-staff logins (`owner / manager / advisor`), **Light Co-Brand** (shop logo + 1 accent bar on PNG card & `/claim/` page), automated WhatsApp / Email BCC ingestion, higher AI auto-parse quota, **Google Review booster**, **monthly attribution report** (*"19 cars booked back · ₹1.18L revenue"*) | Pays for itself with **1 recovered service visit/month** |
+| **Starter (Free)** | **₹0 / mo** | Standard Sage & Honey UI, Shareable Bill Card PNG, `/claim/:token` links, basic armed next-visit hook, **unlimited manual/structured entries** (soft monthly cap on AI auto-parse). **Pilot bonus (currently tagged Free — future gating TBD):** multi-firm registration & switcher, team role sharing (`owner / manager / advisor`), and self-serve firm delete. | Removes all friction to adopt & build vehicle density |
+| **Growth / Pro Shop** | **₹999–₹2,499 / mo / branch** | Expanded multi-branch & team seat controls *(once moved out of free pilot)*, **Light Co-Brand** (shop logo + 1 accent bar on PNG card & `/claim/` page), automated WhatsApp / Email BCC ingestion, higher AI auto-parse quota, **Google Review booster**, **monthly attribution report** (*"19 cars booked back · ₹1.18L revenue"*) | Pays for itself with **1 recovered service visit/month** |
 | **Lead & Bay-Fill Fees** *(Performance)* | **₹150–₹400 per opted-in booking** *(or small % on PPI/group drops)* | **Idle-Bay Flash Drops**, **Service-Due Matches**, **Free Inspection Camps**, **Apartment/Club Group Drops** (strictly anonymous until owner opts in) | Zero wasted ad spend; partner pays only for high-intent local bookings |
 
 > [!IMPORTANT]
@@ -90,3 +90,4 @@ Do **not** pitch pilots as *"it's free"* — always anchor standard commercial p
 2. For **PPI marketplace**, flat fee (`₹999` bikes / `₹1,999` cars) with 80/20 split to the inspecting shop?
 3. Should **Resale Passport** be priced per-export (`₹299–₹499`) or bundled inside Pocket Garage Plus?
 4. **White-label subdomain vs in-app edition:** Do OEMs prefer `brand.pocketgarage.club` or a standalone app wrapper?
+5. **Multi-firm & team seat limits:** Right now **multiple firms**, **firm switcher**, **self-serve delete**, and **team roles (`owner / manager / advisor`)** are all tagged **Free** during pilot. After pilot data, decide free cap (e.g., 1 firm / 1 owner vs. Pro per extra branch & extra staff seats).
