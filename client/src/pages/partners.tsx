@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -196,6 +196,9 @@ export default function PartnersPage() {
     queryFn: () => fetchPartnerMe(selectedProviderId),
     enabled: Boolean(user),
     retry: false,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 
   const provider = partnerMe?.provider ?? null;
@@ -215,11 +218,19 @@ export default function PartnersPage() {
     queryKey: ["partnerMembers", provider?.id],
     queryFn: () => fetchPartnerMembers(provider!.id),
     enabled: Boolean(provider && canManageTeam),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
   const [activeTab, setActiveTab] = useState<"issue" | "bills" | "team" | "poster">("issue");
   const [addFirmOpen, setAddFirmOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === "team" && !canManageTeam) {
+      setActiveTab("issue");
+    }
+  }, [activeTab, canManageTeam]);
 
   // Team invite form state
   const [inviteEmail, setInviteEmail] = useState("");
@@ -787,16 +798,18 @@ export default function PartnersPage() {
                   </span>
                 </div>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAddFirmOpen(true)}
-                  className="h-8 border-[#D2C9B8] bg-[#F9F6F0] text-[12px] text-[#473C33] hover:bg-[#EDF1E1]"
-                >
-                  <Plus className="size-3.5" />
-                  Add another firm
-                </Button>
+                {isOwner && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAddFirmOpen(true)}
+                    className="h-8 border-[#D2C9B8] bg-[#F9F6F0] text-[12px] text-[#473C33] hover:bg-[#EDF1E1]"
+                  >
+                    <Plus className="size-3.5" />
+                    Add another firm
+                  </Button>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">

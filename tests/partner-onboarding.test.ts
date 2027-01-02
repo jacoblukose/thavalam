@@ -265,14 +265,25 @@ describe("partner onboarding helpers & routes", () => {
   });
 
   it("enforces invite code, validation, and allows multi-firm creation on /api/partners/register", async () => {
+    // Advisor/manager-only users cannot register new firms
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([
+      { ...sampleProvider, role: "advisor", isPrimaryOwner: false },
+    ]);
+    expect(
+      (await reqJson(makeApp(true), "POST", "/api/partners/register", { inviteCode: "PILOT-SECRET-2027" })).status,
+    ).toBe(403);
+
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([]);
     delete process.env.PARTNER_INVITE_CODE;
     expect((await reqJson(makeApp(true), "POST", "/api/partners/register", {})).status).toBe(503);
 
     process.env.PARTNER_INVITE_CODE = "PILOT-SECRET-2027";
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([]);
     expect(
       (await reqJson(makeApp(true), "POST", "/api/partners/register", { inviteCode: "wrong" })).status,
     ).toBe(403);
 
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     expect(
       (
         await reqJson(makeApp(true), "POST", "/api/partners/register", {
@@ -283,6 +294,7 @@ describe("partner onboarding helpers & routes", () => {
       ).status,
     ).toBe(400);
 
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([sampleProvider]);
     mockStorage.createServiceProvider.mockResolvedValueOnce(sampleProvider);
     const ok = await reqJson(makeApp(true), "POST", "/api/partners/register", {
       inviteCode: "PILOT-SECRET-2027",
@@ -295,6 +307,7 @@ describe("partner onboarding helpers & routes", () => {
     expect(ok.body.role).toBe("owner");
     expect(ok.body.isPrimaryOwner).toBe(true);
 
+    mockStorage.getServiceProvidersByUser.mockResolvedValueOnce([]);
     mockStorage.createServiceProvider.mockRejectedValueOnce(new Error("db"));
     expect(
       (
