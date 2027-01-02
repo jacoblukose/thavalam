@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Logo } from "@/components/logo";
+import { GoogleIcon } from "@/components/auth-modal";
 import { ThemedIllustration } from "@/components/themed-illustration";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SiteHeader } from "@/components/site-header";
@@ -215,20 +215,31 @@ export default function Garage() {
             Loading your garage...
           </div>
         ) : !user ? (
-          <div className="mx-auto mt-14 flex max-w-md flex-col items-center text-center">
-            <div className="grid size-16 place-items-center rounded-2xl border border-[#CFD9B5] bg-[#EDF1E1] text-[#55692A]">
-              <Logo className="size-8" />
-            </div>
-            <h2 className="rg-title mt-6 text-2xl font-medium">Step inside your garage</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Sign in to view your vehicles, service history, fuel logs, and renewal alerts.
+          <section className="mx-auto flex max-w-md flex-col items-center py-20 text-center sm:py-28">
+            <h1 className="rg-title text-[28px] leading-[1.12] font-medium tracking-tight text-[#473C33] sm:text-[32px]">
+              Step inside your garage
+            </h1>
+            <p className="mt-2.5 max-w-sm text-[14.5px] leading-relaxed text-[#695C50]">
+              Service history, fuel logs, and renewal alerts — all in one calm place.
             </p>
-            <a href="/api/auth/google" className="mt-6">
-              <Button className="h-11 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground cursor-pointer">
-                Continue to garage
+            <a href="/api/auth/google?returnTo=/garage" className="mt-7 w-full max-w-[260px]">
+              <Button className="h-11 w-full justify-center gap-2.5 rounded-lg bg-[#FEC868] text-[13.5px] font-medium text-[#473C33] shadow-none transition-colors hover:bg-[#f5bd58] cursor-pointer">
+                <span className="grid size-5 place-items-center rounded-full bg-white">
+                  <GoogleIcon className="size-3.5" />
+                </span>
+                Continue with Google
               </Button>
             </a>
-          </div>
+            <p className="mt-5 text-[12px] text-[#695C50]">
+              Workshop or dealer?{" "}
+              <Link
+                href="/partners"
+                className="font-medium text-[#55692A] underline underline-offset-4 hover:text-[#473C33]"
+              >
+                Partner sign in
+              </Link>
+            </p>
+          </section>
         ) : isError ? (
           <div className="py-20 text-center text-sm text-destructive">
             Could not load vehicles. Please refresh the page.
@@ -403,6 +414,36 @@ export default function Garage() {
                       {activeVehicle.nickname}
                     </h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">{activeVehicle.model}</p>
+                    {(activeVehicle.registrationNumber || activeVehicle.vin) && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        {activeVehicle.registrationNumber && (
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[#E4DDD0] bg-[#F1ECE2] px-2.5 py-1 text-[12px] text-[#473C33]"
+                            title="Registration number"
+                          >
+                            <span className="font-sans text-[11px] font-medium text-[#695C50]">
+                              Reg no:
+                            </span>
+                            <span className="font-mono font-medium tracking-[0.04em]">
+                              {activeVehicle.registrationNumber}
+                            </span>
+                          </span>
+                        )}
+                        {activeVehicle.vin && (
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[#E4DDD0] bg-[#F1ECE2] px-2.5 py-1 text-[12px] text-[#473C33]"
+                            title="Vehicle Identification Number (VIN / Chassis No.)"
+                          >
+                            <span className="font-sans text-[11px] font-medium text-[#695C50]">
+                              VIN:
+                            </span>
+                            <span className="font-mono font-medium tracking-[0.04em] select-all">
+                              {activeVehicle.vin}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {activeVehicle.userId === user.id && (
@@ -649,7 +690,7 @@ export default function Garage() {
                       value="fuel"
                       className="rounded-none border-b-2 border-transparent px-0 pb-3 pt-1 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Fuel log
+                      {activeVehicle.fuelType === "electric" ? "Charge log" : "Fuel log"}
                     </TabsTrigger>
                     <TabsTrigger
                       value="build"

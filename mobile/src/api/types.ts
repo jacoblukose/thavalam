@@ -44,6 +44,8 @@ export interface InsertVehicleInput {
   nickname: string;
   model: string;
   year: string;
+  registrationNumber?: string | null;
+  vin?: string | null;
   purchaseDate?: string | null;
   odoKm?: number;
   lastServiceKm?: number;

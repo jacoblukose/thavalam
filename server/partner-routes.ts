@@ -13,6 +13,7 @@ import { storage } from "./storage";
 import { isRequestAuthenticated } from "./mobile-tokens";
 import { downloadFromSupabase, uploadToSupabase } from "./supabase-storage";
 import { sendPushToUser } from "./push-notifications";
+import { parseToIsoDate } from "@shared/service-schedule";
 
 const ALLOWED_MIME_TYPES = [
   "application/pdf",
@@ -227,7 +228,10 @@ export function registerPartnerRoutes(app: Express) {
           registrationNumber: req.body?.registrationNumber,
           vehicleModel: req.body?.vehicleModel,
           title: req.body?.title,
-          date: req.body?.date,
+          date:
+            typeof req.body?.date === "string"
+              ? (parseToIsoDate(req.body.date) ?? req.body.date)
+              : req.body?.date,
           odometerKm: req.body?.odometerKm,
           amount: req.body?.amount,
           items,

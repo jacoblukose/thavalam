@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TagInput } from "@/components/ui/tag-input";
+import { SERVICE_ITEM_SUGGESTIONS, VEHICLE_TAG_SUGGESTIONS } from "@shared/tags";
 import {
   Popover,
   PopoverContent,
@@ -88,12 +90,13 @@ export function AddVehicleDialog({
     model: "",
     year: "",
     registrationNumber: "",
+    vin: "",
     odoKm: "",
     location: "",
-    tags: "",
     fuelType: "petrol",
     tankCapacity: "",
   });
+  const [tags, setTags] = useState<string[]>([]);
 
   const mutation = useMutation({
     mutationFn: createVehicle,
@@ -105,12 +108,13 @@ export function AddVehicleDialog({
         model: "",
         year: "",
         registrationNumber: "",
+        vin: "",
         odoKm: "",
         location: "",
-        tags: "",
         fuelType: "petrol",
         tankCapacity: "",
       });
+      setTags([]);
     },
   });
 
@@ -136,6 +140,7 @@ export function AddVehicleDialog({
       registrationNumber: form.registrationNumber.trim()
         ? form.registrationNumber.trim().toUpperCase()
         : null,
+      vin: form.vin.trim() ? form.vin.trim().toUpperCase() : null,
       purchaseDate: null,
       odoKm,
       lastServiceKm: 0,
@@ -144,10 +149,7 @@ export function AddVehicleDialog({
       serviceIntervalMonths: 6,
       nextServiceKm: synced.nextServiceKm,
       location: form.location,
-      tags: form.tags
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      tags,
       fuelType: form.fuelType as "petrol" | "diesel" | "electric" | "cng" | "hybrid",
       status: "owned",
       tankCapacity: form.tankCapacity || null,
@@ -199,15 +201,28 @@ export function AddVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="registrationNumber">Registration Number (optional)</Label>
-            <Input
-              id="registrationNumber"
-              placeholder="e.g. KA 05 AB 7788"
-              value={form.registrationNumber}
-              onChange={(e) => update("registrationNumber", e.target.value.toUpperCase())}
-              className="rounded-xl font-mono"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="registrationNumber">Registration Number (optional)</Label>
+              <Input
+                id="registrationNumber"
+                placeholder="e.g. KA 05 AB 7788"
+                value={form.registrationNumber}
+                onChange={(e) => update("registrationNumber", e.target.value.toUpperCase())}
+                className="rounded-xl font-mono"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="vin">VIN (optional)</Label>
+              <Input
+                id="vin"
+                placeholder="e.g. MBLHA10..."
+                value={form.vin}
+                onChange={(e) => update("vin", e.target.value.toUpperCase())}
+                maxLength={32}
+                className="rounded-xl font-mono"
+              />
+            </div>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="odoKm">Odometer (km)</Label>
@@ -220,27 +235,25 @@ export function AddVehicleDialog({
               className="rounded-xl pg-num"
             />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="location">City</Label>
-              <Input
-                id="location"
-                placeholder="e.g. Kochi"
-                value={form.location}
-                onChange={(e) => update("location", e.target.value)}
-                className="rounded-xl"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="tags">Tags (comma-separated)</Label>
-              <Input
-                id="tags"
-                placeholder="Motorcycle, Touring"
-                value={form.tags}
-                onChange={(e) => update("tags", e.target.value)}
-                className="rounded-xl"
-              />
-            </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="location">City</Label>
+            <Input
+              id="location"
+              placeholder="e.g. Kochi"
+              value={form.location}
+              onChange={(e) => update("location", e.target.value)}
+              className="rounded-xl"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="tags">Tags</Label>
+            <TagInput
+              id="tags"
+              value={tags}
+              onChange={setTags}
+              placeholder="Add tag (e.g. Touring)"
+              suggestions={VEHICLE_TAG_SUGGESTIONS}
+            />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
@@ -309,13 +322,14 @@ export function EditVehicleDialog({
     model: vehicle.model,
     year: vehicle.year,
     registrationNumber: vehicle.registrationNumber ?? "",
+    vin: vehicle.vin ?? "",
     odoKm: String(vehicle.odoKm),
     location: vehicle.location,
-    tags: vehicle.tags.join(", "),
     status: vehicle.status,
     fuelType: vehicle.fuelType,
     tankCapacity: vehicle.tankCapacity ?? "",
   });
+  const [tags, setTags] = useState<string[]>(vehicle.tags);
 
   useEffect(() => {
     if (open) {
@@ -324,13 +338,14 @@ export function EditVehicleDialog({
         model: vehicle.model,
         year: vehicle.year,
         registrationNumber: vehicle.registrationNumber ?? "",
+        vin: vehicle.vin ?? "",
         odoKm: String(vehicle.odoKm),
         location: vehicle.location,
-        tags: vehicle.tags.join(", "),
         status: vehicle.status,
         fuelType: vehicle.fuelType,
         tankCapacity: vehicle.tankCapacity ?? "",
       });
+      setTags(vehicle.tags);
     }
   }, [open, vehicle]);
 
@@ -366,13 +381,11 @@ export function EditVehicleDialog({
       registrationNumber: form.registrationNumber.trim()
         ? form.registrationNumber.trim().toUpperCase()
         : null,
+      vin: form.vin.trim() ? form.vin.trim().toUpperCase() : null,
       odoKm,
       nextServiceKm: synced.nextServiceKm,
       location: form.location,
-      tags: form.tags
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      tags,
       status: form.status as "owned" | "sold" | "scrapped",
       fuelType: form.fuelType as "petrol" | "diesel" | "electric" | "cng" | "hybrid",
       tankCapacity: form.tankCapacity || null,
@@ -421,15 +434,28 @@ export function EditVehicleDialog({
               />
             </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="edit-registrationNumber">Registration Number (optional)</Label>
-            <Input
-              id="edit-registrationNumber"
-              placeholder="e.g. KA 05 AB 7788"
-              value={form.registrationNumber}
-              onChange={(e) => update("registrationNumber", e.target.value.toUpperCase())}
-              className="rounded-xl font-mono"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-registrationNumber">Registration Number (optional)</Label>
+              <Input
+                id="edit-registrationNumber"
+                placeholder="e.g. KA 05 AB 7788"
+                value={form.registrationNumber}
+                onChange={(e) => update("registrationNumber", e.target.value.toUpperCase())}
+                className="rounded-xl font-mono"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-vin">VIN (optional)</Label>
+              <Input
+                id="edit-vin"
+                placeholder="e.g. MBLHA10..."
+                value={form.vin}
+                onChange={(e) => update("vin", e.target.value.toUpperCase())}
+                maxLength={32}
+                className="rounded-xl font-mono"
+              />
+            </div>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="edit-odoKm">Odometer (km)</Label>
@@ -442,25 +468,24 @@ export function EditVehicleDialog({
               required
             />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="edit-location">City</Label>
-              <Input
-                id="edit-location"
-                value={form.location}
-                onChange={(e) => update("location", e.target.value)}
-                className="rounded-xl"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="edit-tags">Tags (comma-separated)</Label>
-              <Input
-                id="edit-tags"
-                value={form.tags}
-                onChange={(e) => update("tags", e.target.value)}
-                className="rounded-xl"
-              />
-            </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="edit-location">City</Label>
+            <Input
+              id="edit-location"
+              value={form.location}
+              onChange={(e) => update("location", e.target.value)}
+              className="rounded-xl"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="edit-tags">Tags</Label>
+            <TagInput
+              id="edit-tags"
+              value={tags}
+              onChange={setTags}
+              placeholder="Add tag (e.g. Touring)"
+              suggestions={VEHICLE_TAG_SUGGESTIONS}
+            />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
@@ -547,8 +572,8 @@ export function AddMaintenanceDialog({
     odometerKm: "",
     amount: "",
     workshop: "",
-    items: "",
   });
+  const [items, setItems] = useState<string[]>([]);
   const [resetsInterval, setResetsInterval] = useState(false);
 
   useEffect(() => {
@@ -583,8 +608,8 @@ export function AddMaintenanceDialog({
         odometerKm: f.odometerKm != null ? String(f.odometerKm) : "",
         amount: f.amount != null ? String(f.amount) : "",
         workshop: f.workshop ?? "",
-        items: f.items.join(", "),
       });
+      setItems(f.items);
       setResetsInterval(f.isPeriodicService === true);
       setSelectedDate(parseIsoDateToLocalDate(f.date));
       setAutoFillInfo(buildAutoFillSummary(result));
@@ -602,7 +627,8 @@ export function AddMaintenanceDialog({
       queryClient.invalidateQueries({ queryKey: ["serviceRecords", vehicleId] });
       queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       onOpenChange(false);
-      setForm({ title: "", odometerKm: "", amount: "", workshop: "", items: "" });
+      setForm({ title: "", odometerKm: "", amount: "", workshop: "" });
+      setItems([]);
       setResetsInterval(false);
       setBillFile(null);
       setSelectedDate(new Date());
@@ -616,14 +642,11 @@ export function AddMaintenanceDialog({
     if (!selectedDate) return;
     mutation.mutate({
       title: form.title,
-      date: format(selectedDate, "dd MMM yyyy"),
+      date: format(selectedDate, "yyyy-MM-dd"),
       odometerKm: parseInt(form.odometerKm) || 0,
       amount: parseInt(form.amount) || 0,
       workshop: form.workshop,
-      items: form.items
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      items,
       resetsInterval,
       file: billFile || undefined,
     });
@@ -747,13 +770,13 @@ export function AddMaintenanceDialog({
             </div>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="svc-items">Items performed (comma-separated)</Label>
-            <Input
+            <Label htmlFor="svc-items">Items performed</Label>
+            <TagInput
               id="svc-items"
-              placeholder="Oil change, Filter replaced, Chain lubed"
-              value={form.items}
-              onChange={(e) => update("items", e.target.value)}
-              className="rounded-xl"
+              value={items}
+              onChange={setItems}
+              placeholder="Add item (e.g. Oil change)"
+              suggestions={SERVICE_ITEM_SUGGESTIONS}
             />
           </div>
           <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 px-3.5 py-2.5 text-xs">
@@ -829,16 +852,16 @@ export function EditMaintenanceDialog({
   record: ServiceRecord;
 }) {
   const queryClient = useQueryClient();
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
-    record.date ? new Date(record.date) : undefined,
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(() =>
+    parseIsoDateToLocalDate(record.date),
   );
   const [form, setForm] = useState({
     title: record.title,
     odometerKm: String(record.odometerKm),
     amount: String(record.amount),
     workshop: record.workshop,
-    items: record.items.join(", "),
   });
+  const [items, setItems] = useState<string[]>(record.items);
   const [resetsInterval, setResetsInterval] = useState(record.resetsInterval !== false);
   const [billFile, setBillFile] = useState<File | null>(null);
   const [removeExistingBill, setRemoveExistingBill] = useState(false);
@@ -850,12 +873,12 @@ export function EditMaintenanceDialog({
         odometerKm: String(record.odometerKm),
         amount: String(record.amount),
         workshop: record.workshop,
-        items: record.items.join(", "),
       });
+      setItems(record.items);
       setResetsInterval(record.resetsInterval !== false);
       setBillFile(null);
       setRemoveExistingBill(false);
-      setSelectedDate(record.date ? new Date(record.date) : undefined);
+      setSelectedDate(parseIsoDateToLocalDate(record.date));
     }
   }, [open, record]);
 
@@ -874,14 +897,11 @@ export function EditMaintenanceDialog({
     if (!selectedDate) return;
     mutation.mutate({
       title: form.title,
-      date: format(selectedDate, "dd MMM yyyy"),
+      date: format(selectedDate, "yyyy-MM-dd"),
       odometerKm: parseInt(form.odometerKm) || 0,
       amount: parseInt(form.amount) || 0,
       workshop: form.workshop,
-      items: form.items
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      items,
       resetsInterval,
       file: billFile || undefined,
       removeFile: removeExistingBill && !billFile,
@@ -971,12 +991,13 @@ export function EditMaintenanceDialog({
             </div>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="edit-svc-items">Items (comma-separated)</Label>
-            <Input
+            <Label htmlFor="edit-svc-items">Items</Label>
+            <TagInput
               id="edit-svc-items"
-              value={form.items}
-              onChange={(e) => update("items", e.target.value)}
-              className="rounded-xl"
+              value={items}
+              onChange={setItems}
+              placeholder="Add item (e.g. Oil change)"
+              suggestions={SERVICE_ITEM_SUGGESTIONS}
             />
           </div>
           <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 px-3.5 py-2.5 text-xs">

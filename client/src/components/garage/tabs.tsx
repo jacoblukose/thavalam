@@ -12,6 +12,7 @@ import {
   Trash2,
   Wrench,
   X,
+  Zap,
 } from "lucide-react";
 import {
   Bar,
@@ -53,6 +54,8 @@ import {
   ServiceFilePreviewDialog,
 } from "./dialogs";
 import {
+  formatShortDateLabel,
+  parseToIsoDate,
   SERVICE_LOG_SORT_OPTIONS,
   sortServiceRecords,
   type ServiceLogSortMode,
@@ -77,7 +80,10 @@ export function km(n: number) {
 export function expiryStatus(expiryDate: string, warningDays = 30) {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
-  const expiry = new Date(expiryDate);
+  const trimmed = expiryDate.trim();
+  const expiry = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T00:00:00`)
+    : new Date(trimmed);
   const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) return { label: `Expired ${Math.abs(diffDays)}d ago`, tone: "text-destructive", urgent: true };
@@ -191,47 +197,69 @@ export function ServiceHistoryTab({
 
   return (
     <div className="space-y-3">
-      {records.length > 1 && (
-        <div className="flex items-center justify-end gap-2">
-          <span className="text-xs text-muted-foreground">Sort by</span>
-          <Select
-            value={sortMode}
-            onValueChange={(v) => setSortMode(v as ServiceLogSortMode)}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+            onClick={onAdd}
           >
-            <SelectTrigger className="h-8 w-[140px] rounded-xl text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SERVICE_LOG_SORT_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
+            Log maintenance
+          </Button>
+          {onScan && (
+            <Button
+              variant="outline"
+              className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+              onClick={onScan}
+            >
+              <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
+              Scan bill
+            </Button>
+          )}
         </div>
-      )}
+        {records.length > 1 && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Sort by</span>
+            <Select
+              value={sortMode}
+              onValueChange={(v) => setSortMode(v as ServiceLogSortMode)}
+            >
+              <SelectTrigger className="h-8 w-[140px] rounded-xl text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SERVICE_LOG_SORT_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </div>
       <div className="overflow-x-auto rounded-2xl border border-border">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[920px] text-left text-sm">
           <thead>
             <tr className="border-b border-border bg-secondary/45 text-xs font-medium text-muted-foreground">
-              <th className="px-4 py-3">Date</th>
-              <th className="px-4 py-3">Service</th>
-              <th className="px-4 py-3 text-right">Odometer</th>
-              <th className="px-4 py-3">Workshop</th>
-              <th className="px-4 py-3">Items</th>
-              <th className="px-4 py-3">Bill</th>
-              <th className="px-4 py-3 text-right">Cost</th>
-              <th className="w-24 px-3 py-3"></th>
+              <th className="w-[104px] whitespace-nowrap px-4 py-3">Date</th>
+              <th className="w-[24%] min-w-[200px] px-4 py-3">Service</th>
+              <th className="w-[96px] whitespace-nowrap px-3 py-3 text-right">Odometer</th>
+              <th className="w-[15%] min-w-[130px] px-3 py-3">Workshop</th>
+              <th className="w-[30%] min-w-[240px] px-4 py-3">Items</th>
+              <th className="w-[120px] whitespace-nowrap px-3 py-3">Bill</th>
+              <th className="w-[92px] whitespace-nowrap px-3 py-3 text-right">Cost</th>
+              <th className="w-[72px] px-2.5 py-3"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {sortedRecords.map((r) => (
               <tr key={r.id} className="group transition-colors hover:bg-secondary/35">
-                <td className="pg-num whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
-                  {r.date}
+                <td className="pg-num align-top whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                  {formatShortDateLabel(parseToIsoDate(r.date) ?? r.date)}
                 </td>
-                <td className="px-4 py-3 font-medium text-foreground">
+                <td className="align-top px-4 py-3 font-medium leading-snug text-foreground">
                   <span className="inline-flex flex-wrap items-center gap-2">
                     <span>{r.title}</span>
                     {r.resetsInterval === false && (
@@ -241,31 +269,34 @@ export function ServiceHistoryTab({
                     )}
                   </span>
                 </td>
-                <td className="pg-num whitespace-nowrap px-4 py-3 text-right text-xs text-muted-foreground">
+                <td className="pg-num align-top whitespace-nowrap px-3 py-3 text-right text-xs text-muted-foreground">
                   {km(r.odometerKm)}
                 </td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">{r.workshop}</td>
-                <td className="max-w-[220px] truncate px-4 py-3 text-xs text-muted-foreground">
+                <td className="align-top px-3 py-3 text-xs leading-snug text-muted-foreground">
+                  {r.workshop || "—"}
+                </td>
+                <td className="align-top px-4 py-3 text-xs leading-relaxed text-muted-foreground">
                   {r.items.length > 0 ? r.items.join(" · ") : "—"}
                 </td>
-                <td className="px-4 py-3 text-xs whitespace-nowrap">
+                <td className="align-top px-3 py-3 text-xs whitespace-nowrap">
                   {r.fileUrl ? (
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 text-[#55692A] underline-offset-2 hover:underline cursor-pointer"
+                      title={r.fileName || "View bill"}
+                      className="inline-flex max-w-[112px] items-center gap-1 text-[#55692A] underline-offset-2 hover:underline cursor-pointer"
                       onClick={() => setPreviewRecord(r)}
                     >
                       <FileText className="size-3.5 shrink-0" strokeWidth={1.7} />
-                      {r.fileName || "View"}
+                      <span className="truncate">{r.fileName || "View"}</span>
                     </button>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
                 </td>
-                <td className="pg-num whitespace-nowrap px-4 py-3 text-right text-xs font-medium text-foreground">
+                <td className="pg-num align-top whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-foreground">
                   {r.amount === 0 ? "Free" : formatMoney(r.amount, currency)}
                 </td>
-                <td className="px-3 py-2.5 text-right">
+                <td className="align-top px-2.5 py-2.5 text-right">
                   {confirmId === r.id ? (
                     <div className="inline-flex items-center gap-1">
                       <button
@@ -308,26 +339,6 @@ export function ServiceHistoryTab({
             ))}
           </tbody>
         </table>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-          onClick={onAdd}
-        >
-          <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
-          Log maintenance
-        </Button>
-        {onScan && (
-          <Button
-            variant="outline"
-            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-            onClick={onScan}
-          >
-            <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
-            Scan bill
-          </Button>
-        )}
       </div>
       <ServiceFilePreviewDialog
         open={!!previewRecord}
@@ -391,6 +402,26 @@ export function DocumentsTab({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+          onClick={onAdd}
+        >
+          <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
+          Add document
+        </Button>
+        {onScan && (
+          <Button
+            variant="outline"
+            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+            onClick={onScan}
+          >
+            <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
+            Scan document
+          </Button>
+        )}
+      </div>
       <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
           <thead>
@@ -480,26 +511,6 @@ export function DocumentsTab({
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-          onClick={onAdd}
-        >
-          <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
-          Add document
-        </Button>
-        {onScan && (
-          <Button
-            variant="outline"
-            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-            onClick={onScan}
-          >
-            <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
-            Scan document
-          </Button>
-        )}
-      </div>
 
       {editingDoc && (
         <EditDocumentDialog
@@ -549,8 +560,9 @@ export function FuelTab({
 }) {
   const queryClient = useQueryClient();
   const ft = vehicle?.fuelType ?? "petrol";
-  const unit = ft === "electric" ? "kWh" : "L";
-  const effUnit = ft === "electric" ? "km/kWh" : "km/L";
+  const isElectric = ft === "electric";
+  const unit = isElectric ? "kWh" : "L";
+  const effUnit = isElectric ? "km/kWh" : "km/L";
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -680,7 +692,7 @@ export function FuelTab({
         </Select>
       </td>
       <td className="px-3 py-2">
-        <Input value={form.station} onChange={(e) => setForm((p) => ({ ...p, station: e.target.value }))} placeholder="Station" className="h-8 rounded-lg text-xs" />
+        <Input value={form.station} onChange={(e) => setForm((p) => ({ ...p, station: e.target.value }))} placeholder={isElectric ? "Charger / Station" : "Station"} className="h-8 rounded-lg text-xs" />
       </td>
       <td className="px-3 py-2 text-right">
         <div className="inline-flex items-center gap-1">
@@ -710,11 +722,15 @@ export function FuelTab({
   if (logs.length === 0 && !adding) {
     return (
       <EmptyTabState
-        icon={<Fuel className="size-5" strokeWidth={1.7} />}
-        illustration="/illustrations/feature-fuel.jpg"
-        title="No fuel logs yet"
-        description="Log fill-ups or charges to track real-world efficiency and running cost."
-        actionLabel="Add fuel log"
+        icon={isElectric ? <Zap className="size-5" strokeWidth={1.7} /> : <Fuel className="size-5" strokeWidth={1.7} />}
+        illustration={isElectric ? "/illustrations/feature-charge.jpg" : "/illustrations/feature-fuel.jpg"}
+        title={isElectric ? "No charge logs yet" : "No fuel logs yet"}
+        description={
+          isElectric
+            ? "Log charging sessions to track real-world efficiency and running cost."
+            : "Log fill-ups to track real-world efficiency and running cost."
+        }
+        actionLabel={isElectric ? "Add charge log" : "Add fuel log"}
         onAction={() => {
           setEditingId(null);
           setForm(emptyForm);
@@ -728,6 +744,33 @@ export function FuelTab({
 
   return (
     <div className="space-y-5">
+      {!adding && !editingId && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+            onClick={() => {
+              setEditingId(null);
+              setForm(emptyForm);
+              setAdding(true);
+            }}
+          >
+            <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
+            {isElectric ? "Add charge log" : "Add fuel log"}
+          </Button>
+          {onScan && (
+            <Button
+              variant="outline"
+              className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+              onClick={onScan}
+            >
+              <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
+              Scan receipt
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* Unboxed inline summary row */}
       <div className="grid grid-cols-3 divide-x divide-border/70 border-b border-border/70 pb-4 sm:pb-5">
         <div className="pr-2 sm:pr-4">
@@ -743,7 +786,9 @@ export function FuelTab({
           </div>
         </div>
         <div className="pl-2 sm:pl-4">
-          <div className="text-[11px] text-muted-foreground sm:text-xs">Total fuel</div>
+          <div className="text-[11px] text-muted-foreground sm:text-xs">
+            {isElectric ? "Total charging" : "Total fuel"}
+          </div>
           <div className="pg-num mt-1 text-base font-semibold text-foreground sm:text-lg">
             {formatMoney(totalCost / 100, currency)}
           </div>
@@ -801,12 +846,13 @@ export function FuelTab({
               <th className="px-4 py-3 text-right">{unit}</th>
               <th className="px-4 py-3 text-right">Cost</th>
               <th className="px-4 py-3 text-right">Odometer</th>
-              <th className="px-4 py-3">Full</th>
-              <th className="px-4 py-3">Station</th>
+              <th className="px-4 py-3">{isElectric ? "Full charge" : "Full"}</th>
+              <th className="px-4 py-3">{isElectric ? "Charger" : "Station"}</th>
               <th className="w-24 px-3 py-3"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
+            {adding && formRow(() => createMut.mutate(toPayload()))}
             {logs.map((log) =>
               editingId === log.id ? (
                 formRow(() => updateMut.mutate({ id: log.id, data: toPayload() }))
@@ -848,7 +894,7 @@ export function FuelTab({
                       <div className="inline-flex items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
                         <button
                           type="button"
-                          aria-label="Edit fuel log"
+                          aria-label={isElectric ? "Edit charge log" : "Edit fuel log"}
                           onClick={() => startEdit(log)}
                           className="rounded-full p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
                         >
@@ -868,37 +914,9 @@ export function FuelTab({
                 </tr>
               ),
             )}
-            {adding && formRow(() => createMut.mutate(toPayload()))}
           </tbody>
         </table>
       </div>
-
-      {!adding && !editingId && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-            onClick={() => {
-              setEditingId(null);
-              setForm(emptyForm);
-              setAdding(true);
-            }}
-          >
-            <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
-            Add fuel log
-          </Button>
-          {onScan && (
-            <Button
-              variant="outline"
-              className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-              onClick={onScan}
-            >
-              <ScanLine className="mr-1.5 size-3.5 text-[#55692A]" strokeWidth={1.85} />
-              Scan receipt
-            </Button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -1025,14 +1043,32 @@ export function BuildNotesTab({
 
   return (
     <div className="space-y-4">
-      {totalCost > 0 && (
-        <div className="text-sm text-muted-foreground">
-          Total invested in build:{" "}
-          <span className="pg-num font-semibold text-foreground">
-            {formatMoney(totalCost / 100, currency)}
-          </span>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {!adding && editingIdx === null ? (
+          <Button
+            variant="outline"
+            className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
+            onClick={() => {
+              setEditingIdx(null);
+              setEditForm(emptyRow);
+              setAdding(true);
+            }}
+          >
+            <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
+            Add build note
+          </Button>
+        ) : (
+          <div />
+        )}
+        {totalCost > 0 && (
+          <div className="text-sm text-muted-foreground">
+            Total invested in build:{" "}
+            <span className="pg-num font-semibold text-foreground">
+              {formatMoney(totalCost / 100, currency)}
+            </span>
+          </div>
+        )}
+      </div>
 
       <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
@@ -1047,6 +1083,7 @@ export function BuildNotesTab({
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
+            {adding && editRow}
             {notes.map((note, i) =>
               editingIdx === i ? (
                 editRow
@@ -1109,25 +1146,9 @@ export function BuildNotesTab({
                 </tr>
               ),
             )}
-            {adding && editRow}
           </tbody>
         </table>
       </div>
-
-      {!adding && editingIdx === null && (
-        <Button
-          variant="outline"
-          className="h-9 rounded-full px-4 text-xs font-medium cursor-pointer"
-          onClick={() => {
-            setEditingIdx(null);
-            setEditForm(emptyRow);
-            setAdding(true);
-          }}
-        >
-          <Plus className="mr-1.5 size-3.5" strokeWidth={2} />
-          Add build note
-        </Button>
-      )}
     </div>
   );
 }

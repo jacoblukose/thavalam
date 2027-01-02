@@ -199,9 +199,61 @@ describe("Input length validation", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("rejects non-ISO text values for calendar date columns", () => {
+    expect(
+      insertServiceRecordSchema.safeParse({
+        vehicleId: "v1",
+        title: "Service",
+        date: "24 Dec 2026",
+        odometerKm: 5000,
+        workshop: "Shop",
+      }).success,
+    ).toBe(false);
+    expect(
+      insertVehicleDocumentSchema.safeParse({
+        vehicleId: "v1",
+        type: "insurance",
+        expiryDate: "not-a-date",
+      }).success,
+    ).toBe(false);
+    expect(
+      insertFuelLogSchema.safeParse({
+        vehicleId: "v1",
+        date: "",
+        amount: "5.0",
+        cost: 50000,
+        odoKm: 37000,
+      }).success,
+    ).toBe(false);
+    expect(
+      insertVehicleSchema.safeParse({
+        nickname: "Car",
+        model: "Taigun",
+        year: "2024",
+        purchaseDate: "soon",
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe("Database table foreign keys", () => {
+  it("uses Postgres date type for all calendar-date columns", () => {
+    const dateColumns = [
+      { table: vehicles, cols: ["purchase_date", "last_service_date"] },
+      { table: serviceRecords, cols: ["date"] },
+      { table: buildNotes, cols: ["date"] },
+      { table: vehicleDocuments, cols: ["expiry_date"] },
+      { table: fuelLogs, cols: ["date"] },
+    ];
+    for (const entry of dateColumns) {
+      const config = getTableConfig(entry.table);
+      for (const colName of entry.cols) {
+        const col = config.columns.find((c) => c.name === colName);
+        expect(col?.getSQLType()).toBe("date");
+      }
+    }
+  });
   it("cascades deletes from parent users and vehicles tables", () => {
     const cases = [
       { table: vehicles, parent: users, column: "id" },

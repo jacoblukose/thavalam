@@ -276,6 +276,26 @@ export default function VehicleDetailScreen() {
               {vehicle.model}
               {vehicle.location ? ` · ${vehicle.location}` : ""}
             </Text>
+            {vehicle.registrationNumber || vehicle.vin ? (
+              <View style={styles.idBadgeRow}>
+                {vehicle.registrationNumber ? (
+                  <View style={styles.idBadge}>
+                    <Text style={[styles.idBadgeLabel, { color: colors.headerSub }]}>Reg no:</Text>
+                    <Text style={[styles.idBadgeText, { color: colors.headerInk }]} selectable>
+                      {vehicle.registrationNumber}
+                    </Text>
+                  </View>
+                ) : null}
+                {vehicle.vin ? (
+                  <View style={styles.idBadge}>
+                    <Text style={[styles.idBadgeLabel, { color: colors.headerSub }]}>VIN:</Text>
+                    <Text style={[styles.idBadgeText, { color: colors.headerInk }]} selectable>
+                      {vehicle.vin}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
           </View>
 
           <View style={[styles.metricsRow, { borderTopColor: colors.headerLine }]}>
@@ -565,6 +585,32 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     fontFamily: fonts.sans,
+  },
+  idBadgeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 6,
+  },
+  idBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.38)",
+    backgroundColor: "rgba(255,255,255,0.14)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  idBadgeLabel: {
+    fontSize: 11.5,
+    fontFamily: fonts.sansMedium,
+  },
+  idBadgeText: {
+    fontSize: 12.5,
+    fontFamily: fonts.mono,
+    letterSpacing: 0.4,
   },
   metricsRow: {
     flexDirection: "row",

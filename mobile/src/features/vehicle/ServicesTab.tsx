@@ -22,6 +22,7 @@ import {
   ErrorBanner,
   ModalSheet,
   MoreMenuButton,
+  TagInput,
   TextField,
   triggerSuccessHaptic,
 } from "@/components/ui";
@@ -31,6 +32,7 @@ import {
   sortServiceRecords,
   type ServiceLogSortMode,
 } from "@shared/service-schedule";
+import { SERVICE_ITEM_SUGGESTIONS } from "@shared/tags";
 import { fonts, tabularNums } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatKm, formatMajorMoney, todayIsoDate } from "@/utils/format";
@@ -67,7 +69,7 @@ export function ServicesTab({
   const [odometerKm, setOdometerKm] = useState("");
   const [amount, setAmount] = useState("");
   const [workshop, setWorkshop] = useState("");
-  const [items, setItems] = useState("");
+  const [items, setItems] = useState<string[]>([]);
   const [serviceKind, setServiceKind] = useState<ServiceKind>("misc");
   const [billFile, setBillFile] = useState<UploadFileAsset | null>(null);
   const [removeExistingBill, setRemoveExistingBill] = useState(false);
@@ -96,10 +98,7 @@ export function ServicesTab({
         odometerKm: parseInt(odometerKm, 10) || 0,
         amount: parseInt(amount, 10) || 0,
         workshop: workshop.trim(),
-        items: items
-          .split(",")
-          .map((i) => i.trim())
-          .filter(Boolean),
+        items,
         resetsInterval: serviceKind === "periodic",
         file: billFile || undefined,
         ...(editing && removeExistingBill && !billFile ? { removeFile: true } : {}),
@@ -131,7 +130,7 @@ export function ServicesTab({
     setOdometerKm("");
     setAmount("");
     setWorkshop("");
-    setItems("");
+    setItems([]);
     setServiceKind("misc");
     setBillFile(null);
     setRemoveExistingBill(false);
@@ -147,7 +146,7 @@ export function ServicesTab({
     setOdometerKm(String(record.odometerKm));
     setAmount(String(record.amount));
     setWorkshop(record.workshop);
-    setItems(record.items.join(", "));
+    setItems(record.items);
     setServiceKind(record.resetsInterval === false ? "misc" : "periodic");
     setBillFile(null);
     setRemoveExistingBill(false);
@@ -219,7 +218,7 @@ export function ServicesTab({
         setOdometerKm("");
         setAmount("");
         setWorkshop("");
-        setItems("");
+        setItems([]);
         setServiceKind("misc");
         setBillFile(null);
         setRemoveExistingBill(false);
@@ -266,7 +265,7 @@ export function ServicesTab({
       setWorkshop(parsed.fields.workshop ?? "");
       if (parsed.fields.workshop) filled.push("workshop");
 
-      setItems(parsed.fields.items.join(", "));
+      setItems(parsed.fields.items);
       if (parsed.fields.items.length > 0) filled.push("items");
       const periodic = parsed.fields.isPeriodicService === true;
       setServiceKind(periodic ? "periodic" : "misc");
@@ -443,11 +442,12 @@ export function ServicesTab({
         <TextField label="Odometer (km)" value={odometerKm} onChangeText={setOdometerKm} keyboardType="number-pad" />
         <TextField label={`Amount (${currency})`} value={amount} onChangeText={setAmount} keyboardType="number-pad" />
         <TextField label="Workshop" value={workshop} onChangeText={setWorkshop} placeholder="Service center name" />
-        <TextField
-          label="Items (comma-separated)"
-          value={items}
-          onChangeText={setItems}
-          placeholder="Engine oil, Filter"
+        <TagInput
+          label="Items performed"
+          values={items}
+          onChange={setItems}
+          placeholder="Add item (e.g. Engine oil)"
+          suggestions={SERVICE_ITEM_SUGGESTIONS}
         />
         <ChipSelector<ServiceKind>
           label="Service type"

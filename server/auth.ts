@@ -417,6 +417,13 @@ export function setupAuth(app: Express) {
       (req, _res, next) => {
         if (req.session) {
           req.session.oauthReturnTo = sanitizeOAuthReturnTo(req.query.returnTo);
+          req.session.save((err) => {
+            if (err) {
+              console.error("Failed to save oauthReturnTo in session:", err);
+            }
+            next();
+          });
+          return;
         }
         next();
       },
@@ -427,12 +434,18 @@ export function setupAuth(app: Express) {
 
     app.get(
       "/api/auth/google/callback",
+      (req, res, next) => {
+        // Capture oauthReturnTo BEFORE passport.authenticate runs, because Passport 0.7
+        // calls req.session.regenerate() internally inside req.login() and wipes session fields.
+        res.locals.oauthReturnTo = sanitizeOAuthReturnTo(req.session?.oauthReturnTo);
+        next();
+      },
       passport.authenticate("google", {
         failureRedirect: "/?error=auth",
       }) as RequestHandler,
       (req, res) => {
         const user = req.user;
-        const returnTo = sanitizeOAuthReturnTo(req.session?.oauthReturnTo);
+        const returnTo = sanitizeOAuthReturnTo(res.locals.oauthReturnTo ?? req.session?.oauthReturnTo);
         req.session.regenerate((err) => {
           if (err) {
             console.error("Session regeneration failed:", err);

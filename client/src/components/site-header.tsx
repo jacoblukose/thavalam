@@ -264,7 +264,7 @@ export function SiteHeader({
               Sign in
             </Button>
           ) : (
-            <a href="/api/auth/google">
+            <a href={isPartners ? "/api/auth/google?returnTo=/partners" : "/api/auth/google?returnTo=/garage"}>
               <Button className="h-8 rounded-md bg-[#FEC868] px-3.5 text-[12px] font-medium text-[#473C33] hover:bg-[#fbd180] cursor-pointer whitespace-nowrap shrink-0 sm:px-4">
                 Sign in
               </Button>

@@ -3,15 +3,14 @@ import { Car, Lock, Store } from "lucide-react";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
+  DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Logo } from "@/components/logo";
 
-function GoogleIcon() {
+export function GoogleIcon({ className = "size-4 shrink-0" }: { className?: string }) {
   return (
-    <svg className="size-4.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
       <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
       <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
@@ -29,77 +28,92 @@ export function AuthModal({
   onOpenChange: (open: boolean) => void;
   mode: "signin" | "signup";
 }) {
+  const isSignup = mode === "signup";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md rounded-xl border border-border bg-background p-8 text-foreground shadow-lg">
-        <DialogHeader className="items-center text-center">
-          <div className="mx-auto mb-2 grid size-14 place-items-center rounded-2xl bg-secondary text-primary">
-            <Logo className="size-8" />
-          </div>
-          <DialogTitle className="rg-title text-2xl font-semibold text-foreground">
-            {mode === "signup" ? "Choose your account" : "Sign in to Pocket Garage"}
+      <DialogContent
+        overlayClassName="bg-[#2E261F]/50 backdrop-blur-[2px]"
+        className="w-[calc(100%-2rem)] max-w-[420px] gap-0 rounded-2xl border border-[#E4DDD0] bg-[#F9F6F0] p-7 text-[#473C33] shadow-[0_24px_60px_-20px_rgba(71,60,51,0.3)] sm:p-8"
+      >
+        <div className="text-center">
+          <DialogTitle className="rg-title text-[23px] leading-[1.15] font-medium tracking-tight text-[#473C33]">
+            {isSignup ? "Start your garage" : "Sign in to Pocket Garage"}
           </DialogTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Continue as a vehicle owner or as a service partner.
-          </p>
-        </DialogHeader>
-
-        <div className="mt-6 space-y-3">
-          {/* Option 1: Vehicle Owner */}
-          <a href="/api/auth/google?returnTo=/garage" className="block">
-            <Button
-              variant="outline"
-              className="h-auto w-full items-center justify-between gap-3 rounded-xl border-border bg-white px-4 py-3.5 text-left transition-all hover:border-[#5F7536] hover:bg-[#EDF1E1]/50 cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#EDF1E1] text-[#5F7536]">
-                  <Car className="size-4.5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#473C33]">Vehicle Owner</p>
-                  <p className="text-[11px] font-normal text-[#695C50]">
-                    Track cars, bikes, fuel, bills &amp; renewals
-                  </p>
-                </div>
-              </div>
-              <GoogleIcon />
-            </Button>
-          </a>
-
-          {/* Option 2: Service Partner */}
-          <a href="/api/auth/google?returnTo=/partners" className="block">
-            <Button
-              variant="outline"
-              className="h-auto w-full items-center justify-between gap-3 rounded-xl border-border bg-white px-4 py-3.5 text-left transition-all hover:border-[#5F7536] hover:bg-[#FAECE0]/45 cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#FAECE0] text-[#9B4E19]">
-                  <Store className="size-4.5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-[#473C33]">
-                    Service Partner
-                    <span className="inline-flex items-center gap-0.5 rounded-full border border-[#EFCBA9] bg-[#FAECE0] px-1.5 py-0.5 text-[10px] font-medium text-[#9B4E19]">
-                      <Lock className="size-2.5" /> Invite-only
-                    </span>
-                  </p>
-                  <p className="text-[11px] font-normal text-[#695C50]">
-                    Workshops, detailing, wash centres &amp; dealers
-                  </p>
-                </div>
-              </div>
-              <GoogleIcon />
-            </Button>
-          </a>
+          <DialogDescription className="mt-1.5 text-[13.5px] leading-relaxed text-[#695C50]">
+            Choose your account type.
+          </DialogDescription>
         </div>
 
-        <p className="mt-5 text-center text-xs text-muted-foreground">
+        <div className="mt-6 space-y-3">
+          {/* Vehicle Owner */}
+          <div className="rounded-xl border border-[#CFD9B5] bg-white p-4">
+            <div className="flex items-center gap-3">
+              <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#EDF1E1] text-[#55692A]">
+                <Car className="size-4.5" strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[14px] font-medium text-[#473C33]">Vehicle Owner</p>
+                <p className="text-[12px] text-[#695C50]">
+                  Cars, bikes, service bills &amp; renewals
+                </p>
+              </div>
+            </div>
+            <a href="/api/auth/google?returnTo=/garage" className="mt-3.5 block">
+              <Button className="h-10 w-full justify-center gap-2.5 rounded-lg bg-[#FEC868] text-[13px] font-medium text-[#473C33] shadow-none transition-colors hover:bg-[#f5bd58] cursor-pointer">
+                <span className="grid size-5 place-items-center rounded-full bg-white">
+                  <GoogleIcon className="size-3.5" />
+                </span>
+                Continue with Google
+              </Button>
+            </a>
+          </div>
+
+          {/* Service Partner */}
+          <div className="rounded-xl border border-[#E4DDD0] bg-[#FAF7F2] p-4">
+            <div className="flex items-center gap-3">
+              <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#FAECE0] text-[#9B4E19]">
+                <Store className="size-4" strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-[14px] font-medium text-[#473C33]">Service Partner</p>
+                  <span className="inline-flex items-center gap-0.5 rounded-full border border-[#EFCBA9] bg-[#FAECE0] px-1.5 py-0.5 text-[10px] font-medium text-[#9B4E19]">
+                    <Lock className="size-2.5" /> Invite-only
+                  </span>
+                </div>
+                <p className="text-[12px] text-[#695C50]">
+                  Workshops, detailing studios &amp; dealers
+                </p>
+              </div>
+            </div>
+            <a href="/api/auth/google?returnTo=/partners" className="mt-3.5 block">
+              <Button
+                variant="outline"
+                className="h-10 w-full justify-center gap-2.5 rounded-lg border-[#D2C9B8] bg-white text-[13px] font-medium text-[#473C33] shadow-none transition-colors hover:border-[#9B4E19]/45 hover:bg-[#FAECE0]/35 cursor-pointer"
+              >
+                <GoogleIcon className="size-3.5" />
+                Continue with Google
+              </Button>
+            </a>
+          </div>
+        </div>
+
+        <p className="mt-5 text-center text-[11px] leading-relaxed text-[#695C50]">
           By continuing, you agree to our{" "}
-          <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">
+          <Link
+            href="/terms"
+            onClick={() => onOpenChange(false)}
+            className="underline underline-offset-2 hover:text-[#473C33]"
+          >
             Terms
           </Link>{" "}
           and{" "}
-          <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+          <Link
+            href="/privacy"
+            onClick={() => onOpenChange(false)}
+            className="underline underline-offset-2 hover:text-[#473C33]"
+          >
             Privacy Policy
           </Link>
           .

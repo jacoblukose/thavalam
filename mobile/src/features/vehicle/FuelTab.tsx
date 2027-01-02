@@ -301,10 +301,18 @@ export function FuelTab({
 
       {logs.length === 0 ? (
         <EmptyState
-          illustration="fuel"
-          title="No logs yet"
-          message={isOwner ? "Log fill-ups or charges to track spending and efficiency." : "No fuel logs yet."}
-          actionLabel={isOwner ? "Add first log" : undefined}
+          illustration={vehicle.fuelType === "electric" ? "charge" : "fuel"}
+          title={vehicle.fuelType === "electric" ? "No charge logs yet" : "No fuel logs yet"}
+          message={
+            isOwner
+              ? vehicle.fuelType === "electric"
+                ? "Log charging sessions to track spending and efficiency."
+                : "Log fill-ups to track spending and efficiency."
+              : vehicle.fuelType === "electric"
+                ? "No charge logs yet."
+                : "No fuel logs yet."
+          }
+          actionLabel={isOwner ? (vehicle.fuelType === "electric" ? "Add charge log" : "Add first log") : undefined}
           onAction={isOwner ? openAdd : undefined}
         />
       ) : (
@@ -350,7 +358,15 @@ export function FuelTab({
 
       <ModalSheet
         visible={modalOpen}
-        title={editing ? "Edit Fuel Log" : "Add Fuel Log"}
+        title={
+          editing
+            ? vehicle.fuelType === "electric"
+              ? "Edit Charge Log"
+              : "Edit Fuel Log"
+            : vehicle.fuelType === "electric"
+              ? "Add Charge Log"
+              : "Add Fuel Log"
+        }
         onClose={() => setModalOpen(false)}
       >
         <ErrorBanner message={error} />
@@ -369,10 +385,17 @@ export function FuelTab({
         <TextField label={`Total Cost (${currency}) *`} value={cost} onChangeText={setCost} keyboardType="decimal-pad" />
         <TextField label="Odometer (km) *" value={odoKm} onChangeText={setOdoKm} keyboardType="number-pad" />
         <View style={styles.switchRow}>
-          <Text style={[styles.switchLabel, { color: colors.text }]}>Full tank / Full charge</Text>
+          <Text style={[styles.switchLabel, { color: colors.text }]}>
+            {vehicle.fuelType === "electric" ? "Full charge" : "Full tank"}
+          </Text>
           <Switch value={fullTank} onValueChange={setFullTank} trackColor={{ true: colors.primary }} />
         </View>
-        <TextField label="Station" value={station} onChangeText={setStation} placeholder="Optional" />
+        <TextField
+          label={vehicle.fuelType === "electric" ? "Charger / Station" : "Station"}
+          value={station}
+          onChangeText={setStation}
+          placeholder="Optional"
+        />
         <TextField label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Optional" />
         <Button label={editing ? "Save Changes" : "Add Log"} onPress={() => void handleSave()} loading={saveMut.isPending} />
       </ModalSheet>

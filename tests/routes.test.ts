@@ -163,6 +163,7 @@ describe("Vehicle routes", () => {
       model: "VW Taigun",
       year: "2023",
       registrationNumber: "ka 05 ab 7788",
+      vin: " mblha10ewn9123456 ",
       fuelType: "petrol",
     });
     expect(res.status).toBe(201);
@@ -171,15 +172,17 @@ describe("Vehicle routes", () => {
       expect.objectContaining({
         registrationNumber: "KA 05 AB 7788",
         registrationKey: "KA05AB7788",
+        vin: "MBLHA10EWN9123456",
       }),
     );
 
-    mockStorage.createVehicle.mockResolvedValueOnce({ ...newVehicle, registrationNumber: null, registrationKey: null });
+    mockStorage.createVehicle.mockResolvedValueOnce({ ...newVehicle, registrationNumber: null, registrationKey: null, vin: null });
     const cleared = await request(app, "POST", "/api/vehicles", {
       nickname: "Taigun",
       model: "VW Taigun",
       year: "2023",
       registrationNumber: "   ",
+      vin: "   ",
       fuelType: "petrol",
     });
     expect(cleared.status).toBe(201);
@@ -188,6 +191,7 @@ describe("Vehicle routes", () => {
       expect.objectContaining({
         registrationNumber: null,
         registrationKey: null,
+        vin: null,
       }),
     );
   });
@@ -201,10 +205,12 @@ describe("Vehicle routes", () => {
       year: "2023",
       registrationNumber: "KA 03 MN 4829",
       registrationKey: "KA03MN4829",
+      vin: "MEXB22CW9PT012345",
     });
     const app = buildApp();
     const res = await request(app, "PATCH", "/api/vehicles/v2", {
       registrationNumber: "ka-03-mn-4829",
+      vin: "mexb22cw9pt012345",
     });
     expect(res.status).toBe(200);
     expect(mockStorage.updateVehicle).toHaveBeenCalledWith(
@@ -213,12 +219,13 @@ describe("Vehicle routes", () => {
       expect.objectContaining({
         registrationNumber: "KA-03-MN-4829",
         registrationKey: "KA03MN4829",
+        vin: "MEXB22CW9PT012345",
       }),
     );
 
     mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
-    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v2", registrationNumber: null, registrationKey: null });
-    const resClear = await request(app, "PATCH", "/api/vehicles/v2", { registrationNumber: "" });
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v2", registrationNumber: null, registrationKey: null, vin: null });
+    const resClear = await request(app, "PATCH", "/api/vehicles/v2", { registrationNumber: "", vin: "" });
     expect(resClear.status).toBe(200);
     expect(mockStorage.updateVehicle).toHaveBeenLastCalledWith(
       "v2",
@@ -226,6 +233,7 @@ describe("Vehicle routes", () => {
       expect.objectContaining({
         registrationNumber: null,
         registrationKey: null,
+        vin: null,
       }),
     );
   });
@@ -1843,5 +1851,88 @@ describe("Signed document URL and push token routes", () => {
         }
       });
     });
+  });
+
+  it("normalizes calendar date fields to YYYY-MM-DD and rejects invalid text dates", async () => {
+    const app = buildApp();
+
+    // Vehicles POST + PATCH
+    mockStorage.createVehicle.mockResolvedValueOnce({ id: "v-date", purchaseDate: "2024-01-15", lastServiceDate: null });
+    const vCreate = await request(app, "POST", "/api/vehicles", {
+      nickname: "DateCar",
+      model: "Taigun",
+      year: "2024",
+      purchaseDate: "15 Jan 2024",
+      lastServiceDate: "   ",
+    });
+    expect(vCreate.status).toBe(201);
+    expect(mockStorage.createVehicle).toHaveBeenLastCalledWith(
+      "user-1",
+      expect.objectContaining({ purchaseDate: "2024-01-15", lastServiceDate: null }),
+    );
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.updateVehicle.mockClear();
+    mockStorage.updateVehicle.mockResolvedValueOnce({ id: "v-date", purchaseDate: null, lastServiceDate: "2025-05-10" });
+    const vPatch = await request(app, "PATCH", "/api/vehicles/v-date", {
+      purchaseDate: "",
+      lastServiceDate: "10 May 2025",
+    });
+    expect(vPatch.status).toBe(200);
+    expect(mockStorage.updateVehicle).toHaveBeenNthCalledWith(
+      1,
+      "v-date",
+      "user-1",
+      expect.objectContaining({ purchaseDate: null, lastServiceDate: "2025-05-10" }),
+    );
+
+    // Build notes PUT
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.upsertBuildNotes.mockResolvedValueOnce([]);
+    const nRes = await request(app, "PUT", "/api/vehicles/v-date/notes", [
+      { key: "Tyres", value: "Primacy 4", date: "09 Apr 2023" },
+      { key: "Horn", value: "Hella", date: "" },
+    ]);
+    expect(nRes.status).toBe(200);
+    expect(mockStorage.upsertBuildNotes).toHaveBeenLastCalledWith("v-date", [
+      expect.objectContaining({ key: "Tyres", date: "2023-04-09" }),
+      expect.objectContaining({ key: "Horn", date: null }),
+    ]);
+
+    // Fuel logs POST + PATCH
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.createFuelLog.mockResolvedValueOnce({ id: "f-date", odoKm: 12000, date: "2026-03-09" });
+    const fCreate = await request(app, "POST", "/api/vehicles/v-date/fuel-logs", {
+      date: "09 Mar 2026",
+      amount: "20",
+      cost: 200000,
+      odoKm: 12000,
+    });
+    expect(fCreate.status).toBe(201);
+    expect(mockStorage.createFuelLog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: "2026-03-09" }),
+    );
+
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    mockStorage.updateFuelLog.mockResolvedValueOnce({ id: "f-date", odoKm: 12050, date: "2026-03-10" });
+    const fPatch = await request(app, "PATCH", "/api/vehicles/v-date/fuel-logs/f-date", {
+      date: "10 Mar 2026",
+    });
+    expect(fPatch.status).toBe(200);
+    expect(mockStorage.updateFuelLog).toHaveBeenLastCalledWith(
+      "f-date",
+      "v-date",
+      expect.objectContaining({ date: "2026-03-10" }),
+    );
+
+    // Rejects invalid freeform date text
+    mockStorage.isVehicleOwner.mockResolvedValueOnce(true);
+    const badFuel = await request(app, "POST", "/api/vehicles/v-date/fuel-logs", {
+      date: "yesterday",
+      amount: "10",
+      cost: 100000,
+      odoKm: 12100,
+    });
+    expect(badFuel.status).toBe(400);
   });
 });
